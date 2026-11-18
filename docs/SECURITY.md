@@ -1,6 +1,6 @@
 # Security
 
-Underwrite is an experimental reference with no production support or
+Matinee is an experimental reference with no production support or
 independent security audit. The current maintained code is the default branch.
 This document describes the trust boundaries and the gaps a host must close.
 
@@ -15,7 +15,7 @@ This document describes the trust boundaries and the gaps a host must close.
 | Ledger                  | Host      | The demo ledger is in memory. Production needs a transactional store. |
 | Ad network proof        | Missing   | A real deployment must add one.                                       |
 
-## What Underwrite checks
+## What Matinee checks
 
 - The claim belongs to the published ad and reward.
 - The session id and nonce have a bounded shape.
@@ -95,16 +95,18 @@ component to disguise an ad as a message from the model.
 
 ### An injected creative
 
-The host should supply a logo, image, video or text through the normal slot. Do
-not build a path that injects arbitrary remote HTML, script or untrusted iframes
-into the card.
+The host should supply a logo, image, film or text through the normal slot or the
+`src` and `poster` attributes. Prefer a local film over a remote URL. Do not
+build a path that injects arbitrary remote HTML, script or untrusted iframes into
+the card.
 
 ### Privacy
 
-The demo makes no network requests, sets no cookies and stores no local state.
-The page CSP sets `connect-src 'none'`. A production integration must publish its
-data policy, keep targeting optional and avoid placing sensitive conversation
-content in an ad request.
+The demo makes no external network requests, sets no cookies and stores no local state.
+The page CSP sets `connect-src 'none'` and `media-src 'self'`. The film and
+poster are local files; no remote media is loaded. A production integration must
+publish its data policy, keep targeting optional and avoid placing sensitive
+conversation content in an ad request.
 
 ## Production checklist
 

@@ -14,7 +14,9 @@ const required = [
   "examples/ad.json",
   "examples/still-ad.mjs",
   "assets/mark.svg",
-  "assets/underwrite-og.png",
+  "assets/matinee-og.png",
+  "assets/still-matinee.mp4",
+  "assets/still-matinee.jpg",
   "assets/demo.png",
   "assets/hosts.png",
 ];
@@ -62,14 +64,24 @@ for (const file of sources) {
 }
 
 const html = await readFile("index.html", "utf8");
-if (!html.includes("<underwrite-card"))
-  failures.push("index.html does not mount <underwrite-card>.");
+if (!html.includes("<matinee-card"))
+  failures.push("index.html does not mount <matinee-card>.");
 if (!html.includes("connect-src 'none'"))
   failures.push("index.html must keep connect-src 'none' in its CSP.");
+if (!html.includes("media-src 'self'"))
+  failures.push("index.html must allow the local film with media-src 'self'.");
 if (!html.includes("Content-Security-Policy"))
   failures.push("index.html must declare a Content Security Policy.");
 if (!html.includes('lang="en"'))
   failures.push("index.html must declare its language.");
+
+try {
+  const film = await stat("assets/still-matinee.mp4");
+  if (film.size < 100_000)
+    failures.push("assets/still-matinee.mp4 is too small to be the film.");
+} catch {
+  failures.push("Missing required film: assets/still-matinee.mp4");
+}
 
 const hosts = await readFile("hosts.html", "utf8");
 if (!hosts.includes("connect-src 'none'"))
@@ -82,10 +94,10 @@ if (!hosts.includes("trademarks"))
   failures.push("hosts.html must disclose the host trademarks.");
 
 const css = await readFile("styles.css", "utf8");
-if (!css.includes(".uw-device"))
-  failures.push("styles.css is missing the demo layout.");
-if (!css.includes(".uw-film-sun"))
-  failures.push("styles.css is missing the sponsor film.");
+if (!css.includes(".mt-app"))
+  failures.push("styles.css is missing the app shell.");
+if (!css.includes(".mt-ad"))
+  failures.push("styles.css is missing the sponsored film card.");
 
 if (failures.length > 0) {
   process.stderr.write(`${failures.join("\n")}\n`);

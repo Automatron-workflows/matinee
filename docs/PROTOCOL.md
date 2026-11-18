@@ -2,12 +2,12 @@
 
 The protocol has four roles. They are deliberately separate.
 
-| Role      | Owns                                                  | In this repository           |
-| --------- | ----------------------------------------------------- | ---------------------------- |
-| Component | Attention, visibility, elapsed time, completion claim | `src/element.mjs`            |
-| Host      | User, balance, UI, session cap                        | `app.mjs`                    |
-| Issuer    | Validation, receipt identity, signature               | `src/issuer.mjs` (demo only) |
-| Ledger    | Single use credit movement                            | `src/protocol.mjs`           |
+| Role      | Owns                                                                 | In this repository           |
+| --------- | -------------------------------------------------------------------- | ---------------------------- |
+| Component | Film playback, attention, visibility, elapsed time, completion claim | `src/element.mjs`            |
+| Host      | User, balance, UI, session cap                                       | `app.mjs`                    |
+| Issuer    | Validation, receipt identity, signature                              | `src/issuer.mjs` (demo only) |
+| Ledger    | Single use credit movement                                           | `src/protocol.mjs`           |
 
 The component never knows a balance. The host never trusts a balance supplied
 by the component. The issuer signs a proof. The ledger refuses to use it twice.
@@ -37,11 +37,11 @@ The host must keep the claim out of the balance until verification returns.
 ```json
 {
   "version": 1,
-  "adId": "still-launch",
+  "adId": "still-matinee",
   "sessionId": "ses_example",
   "startedAt": 1794926880661,
   "completedAt": 1794926895688,
-  "elapsedMs": 15000,
+  "elapsedMs": 8000,
   "reward": 40,
   "nonce": "80sDPOch2cgTN0d5c_uYfRZq"
 }
@@ -69,11 +69,11 @@ ad. The demo player sets elapsed time to the exact duration.
 ```json
 {
   "version": 1,
-  "adId": "still-launch",
+  "adId": "still-matinee",
   "sessionId": "ses_example",
   "startedAt": 1794926880661,
   "completedAt": 1794926895688,
-  "elapsedMs": 15000,
+  "elapsedMs": 8000,
   "reward": 40,
   "nonce": "80sDPOch2cgTN0d5c_uYfRZq",
   "receiptId": "rcpt_mjzrBuiNBWzJlBOQizjLs3",
@@ -126,5 +126,5 @@ the contract, not a visual nicety.
 
 ## Versioning
 
-`UNDERWRITE_VERSION` is `1`. A breaking claim or receipt shape requires a new
+`MATINEE_VERSION` is `1`. A breaking claim or receipt shape requires a new
 version and an explicit migration. Do not silently accept an older shape.

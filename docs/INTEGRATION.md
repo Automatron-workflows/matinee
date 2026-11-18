@@ -1,7 +1,7 @@
 # Integration
 
-`<underwrite-card>` is a framework independent custom element. It owns the
-watch. The host owns verification and credits.
+`<matinee-card>` is a framework independent custom element. It owns the film
+and the watch. The host owns verification and credits.
 
 ## Install the source
 
@@ -9,8 +9,8 @@ The component is one module. Import it from this repository, or copy
 `src/element.mjs` and `src/protocol.mjs` into the host.
 
 ```js
-import { registerUnderwrite } from "./src/element.mjs";
-registerUnderwrite();
+import { registerMatinee } from "./src/element.mjs";
+registerMatinee();
 ```
 
 ## Inline placement
@@ -21,14 +21,15 @@ not inside a model answer:
 ```html
 <div class="conversation">
   <assistant-message>...</assistant-message>
-  <underwrite-card
-    ad-id="still-inline"
+  <matinee-card
+    ad-id="still-matinee"
     sponsor="Still"
+    title="A quieter way to start."
+    src="assets/still-matinee.mp4"
+    poster="assets/still-matinee.jpg"
     duration="8"
     reward="40"
-  >
-    <!-- brand logo, image or video -->
-  </underwrite-card>
+  ></matinee-card>
   <assistant-message>...</assistant-message>
 </div>
 ```
@@ -37,16 +38,13 @@ Keep the card visibly labelled. It must not copy the assistant bubble, avatar or
 voice. The host should name the model scope where the credits can be used, for
 example `Sage Mini`, in the host bar and the surrounding copy.
 
-The demo uses a wide stage inside the conversation:
+The demo uses a 16:9 film inside the conversation:
 
 ```css
-.conversation underwrite-card {
-  --uw-stage-ratio: 16 / 5;
-}
-@media (max-width: 640px) {
-  .conversation underwrite-card {
-    --uw-stage-ratio: 16 / 9;
-  }
+.conversation matinee-card {
+  --mt-stage-ratio: 16 / 9;
+  --mt-radius: 0px;
+  --mt-line: transparent;
 }
 ```
 
@@ -55,37 +53,46 @@ below it. The sample exchange is authored; the assistant answer is labelled.
 The card is not recreated on each message; that would reset the watch. Keep the
 sponsored node stable while the conversation appends.
 
-## Mark up the slot
+## Use a film
 
 ```html
-<underwrite-card
-  ad-id="still-inline"
+<matinee-card
+  ad-id="still-matinee"
   sponsor="Still"
   title="A quieter way to start."
+  src="assets/still-matinee.mp4"
+  poster="assets/still-matinee.jpg"
   duration="8"
   reward="40"
->
-  <!-- the sponsor creative supplied by the ad network -->
-</underwrite-card>
+></matinee-card>
 ```
 
-The creative is optional. Without it, the component renders an honest fallback
-card using the sponsor, title and reward. The creative is slotted into the
-component and is dimmed while idle and completed.
+`src` and `poster` are local paths. The component creates a real `<video>`
+element, starts muted, and exposes a sound control. The poster should be a clean
+frame, not a frame with the film's titles baked in.
 
-Use a logo, image, video or text creative supplied by the host. The demo uses a
-typographic brand film. Do not inject arbitrary remote HTML into the slot.
+The slot is still available for a host supplied logo, image or custom video:
+
+```html
+<matinee-card ad-id="still-matinee" sponsor="Still" duration="8" reward="40">
+  <!-- the sponsor creative supplied by the ad network -->
+</matinee-card>
+```
+
+The creative is optional. Without a film or a slot, the component renders an
+honest fallback card using the sponsor, title and reward. Do not inject
+arbitrary remote HTML into the slot.
 
 ## Listen for completion
 
 ```js
-const player = document.querySelector("underwrite-card");
+const player = document.querySelector("matinee-card");
 
-player.addEventListener("underwrite:completed", async (event) => {
+player.addEventListener("matinee:completed", async (event) => {
   const claim = event.detail.claim;
 
   // Production: send the claim to your server. Do not verify on the client.
-  const response = await fetch("/api/underwrite/redeem", {
+  const response = await fetch("/api/matinee/redeem", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ claim, sessionId: currentSession() }),
@@ -102,7 +109,8 @@ is inspectable. That is a demo choice, not the production recommendation.
 
 ## Host checklist
 
-- Render the sponsor, duration, reward and model scope before the watch starts.
+- Render the sponsor, film, duration, reward and model scope before the watch
+  starts.
 - Place the card between turns, not inside a model answer.
 - Keep the credit balance visible in the host bar. Keep the receipt and trace
   available without making them a prerequisite.
@@ -111,6 +119,7 @@ is inspectable. That is a demo choice, not the production recommendation.
 - Bind the receipt to one account, one ad, one model scope and one session.
 - Enforce the session and frequency caps on the server.
 - Keep the transcript available.
+- Use a local film and a clean poster. The film starts muted; sound is explicit.
 - Refuse to start a watch at the cap.
 - Replace the demo issuer before accepting real value.
 - Do not use the component to hide price, permissions or consequences.
@@ -120,28 +129,30 @@ is inspectable. That is a demo choice, not the production recommendation.
 
 ## Attributes
 
-| Attribute  | Default                      | Notes                               |
-| ---------- | ---------------------------- | ----------------------------------- |
-| `ad-id`    | `sponsored-message`          | Required for a real claim.          |
-| `sponsor`  | `Sponsor`                    | Shown in the chrome.                |
-| `title`    | `A short sponsored message.` | Shown in the idle state.            |
-| `duration` | `15`                         | Seconds, 5 through 120.             |
-| `reward`   | `40`                         | Credits, 1 through 1000.            |
-| `disabled` | absent                       | Closes the player for this session. |
+| Attribute  | Default                   | Notes                               |
+| ---------- | ------------------------- | ----------------------------------- |
+| `ad-id`    | `sponsored-message`       | Required for a real claim.          |
+| `sponsor`  | `Sponsor`                 | Shown in the chrome.                |
+| `title`    | `A short sponsored film.` | Shown in the idle state.            |
+| `src`      | absent                    | Local video source.                 |
+| `poster`   | absent                    | Clean poster frame.                 |
+| `duration` | `15`                      | Seconds, 5 through 120.             |
+| `reward`   | `40`                      | Credits, 1 through 1000.            |
+| `disabled` | absent                    | Closes the player for this session. |
 
 ## Events
 
 All events bubble and cross the shadow boundary. `detail` is a plain object.
 
-| Event                  | Detail                                      |
-| ---------------------- | ------------------------------------------- |
-| `underwrite:ready`     | `{ adId, durationMs, reward }`              |
-| `underwrite:started`   | `{ adId, durationMs, reward, attempt }`     |
-| `underwrite:progress`  | `{ adId, elapsedMs, durationMs, progress }` |
-| `underwrite:paused`    | `{ adId, elapsedMs, reason }`               |
-| `underwrite:resumed`   | `{ adId, elapsedMs }`                       |
-| `underwrite:completed` | `{ claim }`                                 |
-| `underwrite:reset`     | `{ adId }`                                  |
+| Event               | Detail                                      |
+| ------------------- | ------------------------------------------- |
+| `matinee:ready`     | `{ adId, durationMs, reward }`              |
+| `matinee:started`   | `{ adId, durationMs, reward, attempt }`     |
+| `matinee:progress`  | `{ adId, elapsedMs, durationMs, progress }` |
+| `matinee:paused`    | `{ adId, elapsedMs, reason }`               |
+| `matinee:resumed`   | `{ adId, elapsedMs }`                       |
+| `matinee:completed` | `{ claim }`                                 |
+| `matinee:reset`     | `{ adId }`                                  |
 
 `reason` is `user`, `hidden`, `offscreen` or `disabled`.
 
@@ -152,12 +163,14 @@ player.start();
 player.pause("user");
 player.resume();
 player.reset();
+player.toggleMute();
 
 player.status; // idle | playing | paused | completed
 player.elapsedMs; // active watch time
 player.claim; // the last completion claim or null
 player.durationMs;
 player.reward;
+player.muted; // true at start
 ```
 
 The host can call `start()` from its own "Earn credits" action. The element does
@@ -168,19 +181,19 @@ not auto play.
 The shadow DOM consumes inherited custom properties:
 
 ```css
-underwrite-card {
-  --uw-accent: #e9d5a7;
-  --uw-ink: #f4f2ec;
-  --uw-surface: #131312;
-  --uw-line: #2f2f2c;
-  --uw-stage-ratio: 16 / 10;
-  --uw-chrome-right: 52px;
-  --uw-font: "Helvetica Neue", Arial, sans-serif;
+matinee-card {
+  --mt-accent: #c94f3d;
+  --mt-ink: #f7f1e3;
+  --mt-surface: #0d0d0c;
+  --mt-line: transparent;
+  --mt-radius: 0px;
+  --mt-stage-ratio: 16 / 9;
+  --mt-font: "Helvetica Neue", Arial, sans-serif;
 }
 ```
 
-`--uw-chrome-right` reserves space for a host close button. `--uw-stage-ratio`
-changes the creative frame. Keep contrast and focus visible.
+`--mt-stage-ratio` changes the film frame. `--mt-radius` and `--mt-line` let the
+host card supply the outer radius and border. Keep contrast and focus visible.
 
 ## React and other frameworks
 
@@ -196,11 +209,18 @@ useEffect(() => {
     const claim = (event as CustomEvent).detail.claim;
     void redeem(claim);
   };
-  player.addEventListener("underwrite:completed", completed);
-  return () => player.removeEventListener("underwrite:completed", completed);
+  player.addEventListener("matinee:completed", completed);
+  return () => player.removeEventListener("matinee:completed", completed);
 }, []);
 return (
-  <underwrite-card ref={ref} ad-id="still-launch" duration="15" reward="40" />
+  <matinee-card
+    ref={ref}
+    ad-id="still-matinee"
+    src="assets/still-matinee.mp4"
+    poster="assets/still-matinee.jpg"
+    duration="8"
+    reward="40"
+  />
 );
 ```
 

@@ -1,12 +1,12 @@
 export {
-  UNDERWRITE_VERSION,
-  UnderwriteError,
+  MATINEE_VERSION,
+  MatineeError,
   assertValidClaim,
   canSpend,
   createLedger,
   creditReceipt,
   formatCredits,
-  isUnderwriteError,
+  isMatineeError,
   rejectReceipt,
   remainingAds,
   spendCredits,
@@ -14,4 +14,4 @@ export {
 
 export { DEMO_ISSUER_SECRET, issueReceipt, verifyReceipt } from "./issuer.mjs";
 
-export { UnderwriteElement, registerUnderwrite } from "./element.mjs";
+export { MatineeElement, registerMatinee } from "./element.mjs";

@@ -29,7 +29,12 @@ for (const file of ["ad.json", "still-ad.mjs"]) {
     resolve(output, "examples", file),
   );
 }
-for (const file of ["mark.svg", "underwrite-og.png", "underwrite-poster.svg"]) {
+for (const file of [
+  "mark.svg",
+  "matinee-og.png",
+  "still-matinee.mp4",
+  "still-matinee.jpg",
+]) {
   await copyFile(
     resolve(root, "assets", file),
     resolve(output, "assets", file),

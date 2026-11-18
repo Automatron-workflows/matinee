@@ -1,17 +1,15 @@
 export const stillAd = {
-  id: "still-launch",
+  id: "still-matinee",
   sponsor: "Still",
   title: "A quieter way to start.",
-  durationMs: 15_000,
+  durationMs: 8_000,
   reward: 40,
   transcript: [
-    "Still.",
-    "A quieter way to start.",
+    "The morning starts before the feed.",
     "One task.",
-    "One timer. No feed.",
-    "Four hours.",
-    "Kept.",
-    "Try a week.",
+    "One hour.",
+    "A quieter way to start.",
+    "Try a week free.",
     "still.example",
   ],
 };

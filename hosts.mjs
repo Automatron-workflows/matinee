@@ -3,22 +3,28 @@ const HOSTS = {
     id: "claude",
     name: "Claude",
     model: "Sonnet",
+    domain: "claude.ai",
     initial: "C",
-    placeholder: "Reply to Claude…",
+    placeholder: "Message Claude",
+    history: ["Deep work", "Launch plan", "Reading list"],
   },
   chatgpt: {
     id: "chatgpt",
     name: "ChatGPT",
     model: "GPT-5",
+    domain: "chatgpt.com",
     initial: "C",
-    placeholder: "Ask anything…",
+    placeholder: "Ask anything",
+    history: ["Deep work", "Launch plan", "Reading list"],
   },
   gemini: {
     id: "gemini",
     name: "Gemini",
     model: "2.5 Flash",
+    domain: "gemini.google.com",
     initial: "G",
-    placeholder: "Ask Gemini…",
+    placeholder: "Ask Gemini",
+    history: ["Deep work", "Launch plan", "Reading list"],
   },
 };
 
@@ -37,63 +43,85 @@ const hostButtons = [...document.querySelectorAll("[data-host]")];
 const viewButtons = [...document.querySelectorAll("[data-view]")];
 
 function genericCard() {
-  return `<div class="host-card host-generic" role="group" aria-label="Illustrative Underwrite sponsored card">
-    <div class="host-generic-media" aria-hidden="true"><span class="host-generic-sun"></span></div>
-    <div class="host-generic-chrome"><span>STILL</span><span>SPONSORED · 8S</span></div>
-    <div class="host-generic-copy">
-      <p>A quieter way to start.</p>
-      <span class="host-generic-action">Watch 8s <span>+40 credits</span></span>
-      <span class="host-generic-hint">Pause any time. Leaving this tab pauses the film.</span>
+  return `<div class="host-card host-generic" role="group" aria-label="Illustrative generic display ad">
+    <div class="host-generic-media">
+      <span class="host-generic-sponsored">Sponsored</span>
+      <div class="host-generic-copy">
+        <span class="host-generic-brand">still</span>
+        <p>A quieter way to start.</p>
+        <span class="host-generic-cta">Learn more</span>
+      </div>
     </div>
   </div>`;
 }
 
 function nativeCard() {
-  return `<div class="host-card host-native" role="group" aria-label="Illustrative native sponsored card">
-    <div class="host-native-media" aria-hidden="true">
-      <span class="host-native-sun"></span>
-      <span class="host-native-mark">still</span>
+  return `<div class="host-card host-native" role="group" aria-label="Illustrative native sponsored film">
+    <div class="host-native-media">
+      <div class="host-native-shade"></div>
+      <div class="host-native-top"><span>Still</span><span>Sponsored · 0:08</span></div>
+      <a class="host-native-play" href="./" aria-label="Play the working film on the demo"><span></span></a>
+      <div class="host-native-bottom">
+        <div class="host-native-copy"><b>A quieter way to start.</b><span>Still · a fictional focus app</span></div>
+        <span class="host-native-reward">Watch 8s · +40 credits</span>
+      </div>
     </div>
-    <div class="host-native-body">
-      <div class="host-native-top"><span>Still</span><span>Sponsored</span></div>
-      <p>A quieter way to start.</p>
-      <span class="host-native-action">Watch 8s · +40 free credits <span aria-hidden="true">↗</span></span>
-    </div>
+    <div class="host-native-foot"><span>Still</span><span>Why this ad?</span></div>
   </div>`;
 }
 
 function render() {
   const host = HOSTS[state.host];
   const native = state.view === "after";
-  stage.innerHTML = `<article class="host-shell" data-host="${host.id}" data-view="${state.view}" aria-label="${host.name} style host preview">
-    <header class="host-bar">
-      <span class="host-brand">${host.name}</span>
-      <span class="host-model">${host.model}</span>
-      <span class="host-tag">Illustrative</span>
-    </header>
-    <div class="host-chat">
-      <div class="host-msg host-user">
-        <div class="host-bubble"><p>${SAMPLE.question}</p></div>
-      </div>
-      <div class="host-msg host-assistant">
-        <span class="host-avatar" aria-hidden="true">${host.initial}</span>
-        <div class="host-answer">
-          <p>${SAMPLE.answer}</p>
-          <span class="host-label">Illustrative response</span>
+  stage.innerHTML = `<div class="host-window" data-host="${host.id}">
+    <div class="host-window-bar">
+      <span class="host-window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="host-domain">${host.domain}</span>
+      <span class="host-illustrative">Illustrative</span>
+    </div>
+    <div class="host-shell">
+      <aside class="host-sidebar" aria-label="${host.name} conversations">
+        <div class="host-side-head">
+          <span class="host-brand">${host.name}</span>
+          <span class="host-new" aria-hidden="true">+</span>
         </div>
+        <div class="host-side-list">
+          <p>Today</p>
+          ${host.history
+            .map(
+              (item, index) =>
+                `<div class="host-side-item${index === 0 ? " is-active" : ""}">${item}</div>`,
+            )
+            .join("")}
+        </div>
+        <div class="host-side-foot">
+          <span class="host-avatar">${host.initial}</span>
+          <span>Free plan</span>
+          <span class="host-more" aria-hidden="true">···</span>
+        </div>
+      </aside>
+      <div class="host-main">
+        <header class="host-chat-head">
+          <div class="host-chat-title"><b>${host.name}</b><span>${host.model}</span></div>
+          <span class="host-chat-tag">Illustrative</span>
+        </header>
+        <div class="host-chat">
+          <div class="host-msg host-user"><div class="host-bubble">${SAMPLE.question}</div></div>
+          <div class="host-msg host-assistant">
+            <span class="host-msg-avatar">${host.initial}</span>
+            <div class="host-answer"><p>${SAMPLE.answer}</p><span>Illustrative response</span></div>
+          </div>
+          <div class="host-ad">${native ? nativeCard() : genericCard()}</div>
+        </div>
+        <div class="host-composer"><span>${host.placeholder}…</span><span class="host-send" aria-hidden="true">↑</span></div>
       </div>
-      <div class="host-ad">${native ? nativeCard() : genericCard()}</div>
     </div>
-    <div class="host-composer">
-      <span>${host.placeholder}</span>
-      <span class="host-send" aria-hidden="true">↑</span>
-    </div>
-  </article>`;
+  </div>`;
 
   caption.textContent = native
-    ? `After · ${host.name} native card`
-    : "Before · Underwrite media card";
-  announcer.textContent = `${host.name}, ${native ? "native card" : "Underwrite media card"}`;
+    ? `After · ${host.name} native film`
+    : `Before · ${host.name} display card`;
+  announcer.textContent = `${host.name}, ${native ? "native film" : "display card"}`;
 
   for (const button of hostButtons)
     button.setAttribute(

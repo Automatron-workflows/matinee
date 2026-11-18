@@ -1,4 +1,4 @@
-# Working on Underwrite
+# Working on Matinee
 
 Read [README.md](README.md) for the product and [docs/PROTOCOL.md](docs/PROTOCOL.md)
 before changing the claim or ledger rules. The repository is self contained. No
@@ -6,10 +6,11 @@ account, ad network, paid model, API key or hosted backend is needed.
 
 ## Scope and evidence
 
-Underwrite is a working reference for inline sponsored credits in LLM chat. A
-labelled card sits between turns. The component owns a visible, pausable watch
-and produces a completion claim. The host owns the conversation, the model
-scope, verification, receipts and the credit ledger. The demo is one host.
+Matinee is a working reference for inline sponsored films and model credits in
+LLM chat. A labelled film card sits between turns. The component owns the film,
+the visible, pausable watch and the completion claim. The host owns the
+conversation, the model scope, verification, receipts and the credit ledger.
+The demo is one host.
 
 The card is a placement, not a model answer. It must never copy the assistant
 bubble, avatar or voice, and the model must never be presented as endorsing the
@@ -63,7 +64,9 @@ the demo issuer is public, the sponsor is fictional and credits are not money.
   and return a new state. Duplicate receipts, short watches, stale claims,
   tampered signatures and session caps are never credited.
 - Keep the demo free of `fetch`, `XMLHttpRequest`, cookies and local storage.
-  The CSP must keep `connect-src 'none'`.
+  The CSP must keep `connect-src 'none'` and `media-src 'self'`.
+- The film and poster are local files. The component never calls the network and
+  never accepts remote HTML. A film starts muted; sound is explicit.
 
 ## Design rules
 
@@ -73,30 +76,36 @@ not reintroduce introductory prose, feature pills, numbered contract sections or
 duplicated verification status above the demo. Read
 [the review](docs/FUNCTIONAL-MINIMALISM.md) before changing the composition.
 
-Preserve the dark Automatron composition: a plain wordmark, one headline, one
-task line, one primary action at each stage, the credit chip in the host bar and
-the sponsored card inside the conversation. Do not reintroduce a side rail.
-Put the exchange, placement rules and boundary behind **How it works**. Put the
-receipt, event trace, inline placement snippet and host verification behind
-**Developer**. Opening either control pauses a playing sponsor message.
+Preserve the Matinee composition: warm paper, a compact wordmark bar, a light
+app shell with a quiet sidebar, a cinema red mark, the film card inside the
+conversation and the model scoped credit chip in the chat header. Do not
+reintroduce a side rail or a dark developer page.
 
-The sponsor film is typographic, not a fake product demo. Keep it honest,
-labelled and readable. The Still sponsor is fictional. The demo uses an 8 second
-explicit watch; do not add autoplay with credits.
+The app shell is the usable object. The hero stays short. One primary action at
+each stage: play the film, resume it or send a reply. Put the exchange,
+placement rules and boundary behind **How it works**. Put the receipt, event
+trace, inline placement snippet and host verification behind **Developer**.
+Opening either control pauses a playing film.
+
+The sponsor film is a real 8 second cut, not a typographic placeholder. The
+poster is a clean frame, not a frame with the film's titles baked in. Keep the
+player chrome, the card copy and the end card from colliding. The Still sponsor
+is fictional. The film starts muted; do not add autoplay with credits.
 
 The component should remain themeable through CSS custom properties, including
-`--uw-accent`, `--uw-stage-ratio` and `--uw-chrome-right`. Do not bake the demo
-page's layout into the shadow DOM beyond the component frame.
+`--mt-accent`, `--mt-stage-ratio`, `--mt-radius` and `--mt-line`. Do not bake the
+demo page's layout into the shadow DOM beyond the component frame.
 
 Use no dash punctuation in prose. Preserve syntax in commands, identifiers and
 URLs. Keep labels, values, consequences, errors and recovery visible. Motion
 must survive reduced motion and a static frame.
 
 For UI changes, run `npm run dev` and inspect desktop and 390 pixel layouts,
-the inline placement, the model scoped credit chip, keyboard focus, pause and
-resume, hidden or offscreen pause, completion, receipt replay, reset, the
-transcript, How it works, the Developer dialog and the host previews. State
-explicitly when a browser check was unavailable.
+the app shell, the film poster and playback, the model scoped credit chip,
+keyboard focus, pause, resume, sound, hidden or offscreen pause, completion,
+receipt replay, reset, the transcript, How it works, the Developer dialog, the
+Why this ad dialog and the host previews. State explicitly when a browser check
+was unavailable.
 
 ## Host previews
 
@@ -108,9 +117,9 @@ working component. The working component and reward flow stay on `index.html`.
   endorsement.
 - Keep the host rail, the Before and After comparison and the card states
   keyboard reachable.
-- The Before card is the full media card. The After card is a compact host-native
-  card. Do not let the comparison turn into a product claim the working demo
-  cannot support.
+- The Before card is a generic display card. The After card is a host-native
+  film card. Do not let the comparison turn into a product claim the working
+  demo cannot support.
 - The browser check covers the host rail, the comparison and the 390 pixel
   layout. Keep those assertions.
 

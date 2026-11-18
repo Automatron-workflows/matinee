@@ -1,12 +1,15 @@
-import { UNDERWRITE_VERSION } from "./protocol.mjs";
+import { MATINEE_VERSION } from "./protocol.mjs";
 
 /**
- * <underwrite-card> is the portable attention component.
+ * <matinee-card> is the portable sponsored film component.
  *
  * It owns the watch contract: a visible, pausable, monotonic playback window
  * that produces a completion claim. It does not own the balance, the receipt
  * signature or the credit decision. The host app does. That boundary is what
  * makes the component safe to drop into a chat product.
+ *
+ * The component can play a video through `src` and `poster`, or accept a host
+ * supplied creative in the default slot. It never calls the network itself.
  */
 
 const HTMLElementBase = globalThis.HTMLElement ?? class {};
@@ -23,15 +26,18 @@ const PROGRESS_EMIT_MS = 250;
 const template = `
 <style>
   :host {
-    --uw-accent: #e9d5a7;
-    --uw-ink: #f4f2ec;
-    --uw-muted: #a5a49d;
-    --uw-surface: #131312;
-    --uw-line: #2f2f2c;
+    --mt-accent: #d24a36;
+    --mt-ink: #f7f1e3;
+    --mt-muted: #b9b5a9;
+    --mt-surface: #0d0d0c;
+    --mt-line: #2f2f2c;
+    --mt-radius: 14px;
+    --mt-stage-ratio: 16 / 9;
+    --mt-font: "Helvetica Neue", Arial, sans-serif;
     display: block;
     min-width: 0;
-    color: var(--uw-ink);
-    font-family: var(--uw-font, "Helvetica Neue", Arial, sans-serif);
+    color: var(--mt-ink);
+    font-family: var(--mt-font);
     -webkit-font-smoothing: antialiased;
     container-type: inline-size;
   }
@@ -40,23 +46,28 @@ const template = `
   .frame {
     position: relative;
     overflow: hidden;
-    border: 1px solid var(--uw-line);
-    border-radius: 14px;
-    background: var(--uw-surface);
+    border: 1px solid var(--mt-line);
+    border-radius: var(--mt-radius);
+    background: var(--mt-surface);
     isolation: isolate;
   }
-  .stage { position: relative; aspect-ratio: var(--uw-stage-ratio, 4 / 3); overflow: hidden; }
+  .stage {
+    position: relative;
+    aspect-ratio: var(--mt-stage-ratio);
+    overflow: hidden;
+    background: #0d0d0c;
+  }
+  .media,
   ::slotted(*) {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
-    transition: filter .45s ease, transform .7s cubic-bezier(.2,.7,.2,1);
+    object-fit: cover;
   }
-  :host([data-status="idle"]) ::slotted(*),
-  :host([data-status="completed"]) ::slotted(*) {
-    filter: saturate(.7) brightness(.52);
-    transform: scale(1.015);
+  .media[hidden],
+  .fallback[hidden] {
+    display: none;
   }
   .fallback {
     position: absolute;
@@ -68,131 +79,216 @@ const template = `
     padding: 28px;
     text-align: center;
     background:
-      radial-gradient(120% 100% at 70% 15%, #3a3426 0%, transparent 55%),
-      linear-gradient(150deg, #1b1b18, #0f0f0e);
+      radial-gradient(110% 100% at 72% 18%, #3b3426 0%, transparent 56%),
+      linear-gradient(150deg, #1a1a16, #0d0d0c);
   }
-  .fallback-mark {
-    display: grid;
-    place-items: center;
-    width: 54px;
-    height: 54px;
-    border: 1px solid #ffffff2e;
-    border-radius: 50%;
-    color: var(--uw-accent);
-    font: 500 12px/1 ui-monospace, Menlo, monospace;
-    letter-spacing: .12em;
+  .fallback-sponsor {
+    color: var(--mt-accent);
+    font: 500 10px/1.2 ui-monospace, Menlo, monospace;
+    letter-spacing: .16em;
+    text-transform: uppercase;
   }
   .fallback-title {
     max-width: 22ch;
     margin: 0;
-    font-size: 18px;
-    line-height: 1.25;
-    letter-spacing: -.03em;
     color: #dedbd1;
+    font: 500 20px/1.2 var(--mt-font);
+    letter-spacing: -.03em;
+    text-wrap: balance;
   }
-  .scrim {
+  .fallback-reward {
+    color: #d9d6cb;
+    font: 500 10px/1.2 ui-monospace, Menlo, monospace;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .shade {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: linear-gradient(180deg, #00000073, transparent 32%, transparent 55%, #080807d9);
+    background: linear-gradient(
+      180deg,
+      #00000080 0%,
+      transparent 24%,
+      transparent 58%,
+      #080807cc 100%
+    );
   }
   .chrome {
     position: absolute;
     inset: 0 0 auto;
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
     gap: 12px;
     padding: 14px 16px;
-    padding-right: var(--uw-chrome-right, 16px);
     pointer-events: none;
+    color: #f7f1e3;
     font: 500 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
-    letter-spacing: .1em;
+    letter-spacing: .11em;
     text-transform: uppercase;
-    color: #d9d6cb;
     text-shadow: 0 1px 8px #000a;
   }
-  .sponsor { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tag { color: #b5b2a7; white-space: nowrap; }
-  .idle,
-  .paused,
-  .complete {
+  .sponsor {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tag { color: #dedbd1; white-space: nowrap; }
+  .idle {
     position: absolute;
     inset: 0;
     display: grid;
-    align-content: end;
-    gap: 10px;
-    padding: 18px;
+    place-items: center;
+    pointer-events: none;
   }
-  .paused,
-  .complete {
-    place-content: center;
-    justify-items: center;
-    text-align: center;
-    background: #0a0a09c4;
-    backdrop-filter: blur(7px);
+  .play {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #fffdf8;
+    color: #17150f;
+    box-shadow: 0 12px 34px #0006;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: transform .2s ease, background .2s ease;
   }
-  .eyebrow {
-    margin: 0;
-    font: 500 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-    color: var(--uw-accent);
+  .play:hover { transform: scale(1.05); }
+  .play:active { transform: scale(.98); }
+  .play-icon {
+    width: 0;
+    height: 0;
+    margin-left: 4px;
+    border-top: 10px solid transparent;
+    border-bottom: 10px solid transparent;
+    border-left: 16px solid currentColor;
   }
-  .reward {
-    margin: 0;
-    font: 500 34px/1 "Helvetica Neue", Arial, sans-serif;
-    letter-spacing: -.055em;
-    color: var(--uw-ink);
-  }
-  .idle-title {
-    max-width: 19ch;
-    margin: 0;
-    font: 500 22px/1.08 "Helvetica Neue", Arial, sans-serif;
-    letter-spacing: -.035em;
-    color: var(--uw-ink);
-    text-wrap: balance;
-    text-shadow: 0 1px 10px #0009;
-  }
-  .reward small {
-    margin-left: 6px;
-    font-size: 12px;
-    letter-spacing: 0;
-    color: var(--uw-muted);
-  }
-  .primary {
-    display: inline-flex;
+  .idle-foot {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
-    width: 100%;
-    min-height: 48px;
-    padding: 13px 16px;
-    border: 0;
-    border-radius: 999px;
-    background: var(--uw-accent);
-    color: #17150f;
-    font-weight: 600;
-    font-size: 14px;
-    cursor: pointer;
-    transition: background .18s ease, transform .18s ease;
+    gap: 12px;
   }
-  .primary:hover:enabled { background: #f2e2bd; }
-  .primary:active:enabled { transform: translateY(1px); }
-  .primary:disabled { cursor: default; opacity: .48; }
-  .badge {
-    padding-left: 14px;
-    border-left: 1px solid #17150f33;
-    font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-    letter-spacing: .02em;
+  .watch-line {
+    color: #e9e4d8;
+    font: 500 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    text-shadow: 0 1px 8px #000a;
+  }
+  .watch-line b { color: #f7f1e3; font-weight: 600; }
+  .reward {
+    padding: 8px 11px;
+    border-radius: 999px;
+    background: #f3e7c8;
+    color: #17150f;
+    font: 600 11px/1 var(--mt-font);
     white-space: nowrap;
   }
-  .hint {
-    margin: 0;
-    font-size: 11px;
-    line-height: 1.45;
-    color: #c2bfb3;
-    text-shadow: 0 1px 6px #000a;
+  .limit {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 54px;
+    padding: 9px 10px;
+    border: 1px solid #ffffff26;
+    border-radius: 8px;
+    background: #080807b8;
+    color: #e9e4d8;
+    font: 500 10px/1.35 ui-monospace, Menlo, monospace;
+    text-align: center;
+  }
+  .paused {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 10px;
+    background: #08080766;
+    backdrop-filter: blur(2px);
+    pointer-events: none;
+  }
+  .paused-play {
+    display: grid;
+    place-items: center;
+    width: 54px;
+    height: 54px;
+    padding: 0;
+    border: 1px solid #ffffff33;
+    border-radius: 50%;
+    background: #f7f1e3;
+    color: #17150f;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .paused-play .play-icon {
+    border-top-width: 9px;
+    border-bottom-width: 9px;
+    border-left-width: 14px;
+  }
+  .paused-label {
+    color: #f7f1e3;
+    font: 500 9px/1 ui-monospace, Menlo, monospace;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    text-shadow: 0 1px 8px #000a;
+  }
+  .complete {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    top: 38px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid #ffffff26;
+    border-radius: 12px;
+    background: #0b0b09cc;
+    color: #f7f1e3;
+    backdrop-filter: blur(8px);
+    pointer-events: none;
+  }
+  .complete-check {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #e9d5a7;
+    color: #17150f;
+    font-size: 13px;
+  }
+  .complete-copy { display: grid; gap: 2px; min-width: 0; }
+  .complete-copy b { font: 600 12px/1.1 var(--mt-font); }
+  .complete-copy span {
+    color: #b9b5a9;
+    font: 500 8px/1.2 ui-monospace, Menlo, monospace;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .complete-replay {
+    margin-left: auto;
+    padding: 6px 9px;
+    border: 1px solid #ffffff33;
+    border-radius: 999px;
+    background: transparent;
+    color: #f7f1e3;
+    font: 500 9px/1 ui-monospace, Menlo, monospace;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    pointer-events: auto;
   }
   .controls {
     position: absolute;
@@ -200,174 +296,138 @@ const template = `
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 12px 14px 13px;
-    background: linear-gradient(transparent, #080807e8);
+    padding: 26px 14px 10px;
+    background: linear-gradient(transparent, #080807d9);
+    color: #f7f1e3;
+    pointer-events: auto;
   }
-  .icon {
+  .control {
     display: grid;
     place-items: center;
-    width: 34px;
-    height: 34px;
+    min-width: 28px;
+    min-height: 28px;
     padding: 0;
-    border: 1px solid #ffffff3d;
-    border-radius: 50%;
-    background: #111111a6;
-    color: var(--uw-ink);
+    border: 0;
+    background: transparent;
+    color: inherit;
     cursor: pointer;
+    font: 500 9px/1 ui-monospace, Menlo, monospace;
+    letter-spacing: .04em;
   }
-  .icon:hover { background: #ffffff1f; }
-  .icon svg { width: 13px; height: 13px; fill: currentColor; }
-  .remaining {
-    min-width: 52px;
-    font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-    color: #d6d3c8;
-    font-variant-numeric: tabular-nums;
+  .pause-icon {
+    width: 10px;
+    height: 12px;
+    border-left: 3px solid currentColor;
+    border-right: 3px solid currentColor;
   }
   .meter {
-    position: relative;
     flex: 1;
     height: 3px;
     overflow: hidden;
-    border-radius: 3px;
-    background: #ffffff2b;
+    border-radius: 999px;
+    background: #ffffff3d;
   }
   .meter span {
     display: block;
     width: 0;
     height: 100%;
-    border-radius: inherit;
-    background: var(--uw-accent);
+    background: #f3e7c8;
   }
-  .check {
-    display: grid;
-    place-items: center;
-    width: 46px;
-    height: 46px;
-    margin-bottom: 2px;
-    border: 1px solid #ffffff3a;
-    border-radius: 50%;
-    background: #ffffff0f;
-    color: var(--uw-accent);
+  .time {
+    color: #d9d6cb;
+    font: 500 9px/1 ui-monospace, Menlo, monospace;
+    letter-spacing: .04em;
+    white-space: nowrap;
   }
-  .check svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; }
-  .complete .reward { font-size: 30px; }
-  .ghost {
-    min-height: 40px;
-    margin-top: 4px;
-    padding: 8px 14px;
-    border: 1px solid #ffffff33;
-    border-radius: 999px;
-    background: transparent;
-    color: #d8d5ca;
-    font-size: 12px;
-    cursor: pointer;
+  .sound {
+    min-width: 52px;
+    text-align: right;
   }
-  .ghost:hover:enabled { background: #ffffff12; }
-  .ghost:disabled { cursor: default; opacity: .45; }
-  .limit {
-    margin: 0;
-    font-size: 11px;
-    line-height: 1.45;
-    color: #d7b49a;
-  }
-  .live {
+  .sr-only {
     position: absolute;
     width: 1px;
     height: 1px;
+    padding: 0;
+    margin: -1px;
     overflow: hidden;
-    clip: rect(0 0 0 0);
-    clip-path: inset(50%);
+    clip: rect(0, 0, 0, 0);
     white-space: nowrap;
+    border: 0;
   }
   .hidden { display: none !important; }
-  button:focus-visible { outline: 2px solid var(--uw-accent); outline-offset: 3px; }
-  @container (max-width: 320px) {
-    .chrome { padding: 12px 13px; }
-    .idle, .paused, .complete { padding: 14px; }
-    .reward { font-size: 28px; }
-    .primary { font-size: 13px; }
-  }
+  button:focus-visible { outline: 2px solid var(--mt-accent); outline-offset: 3px; }
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { transition: none !important; }
+    .play, .paused-play, .complete-replay { transition: none; }
   }
 </style>
 <div class="frame" part="frame">
   <div class="stage" part="stage">
-    <slot>
-      <div class="fallback" aria-hidden="true">
-        <span class="fallback-mark">AD</span>
-        <p class="fallback-title"></p>
-      </div>
-    </slot>
-    <div class="scrim" aria-hidden="true"></div>
-    <div class="chrome">
+    <video class="media" part="video" playsinline preload="metadata" muted></video>
+    <slot></slot>
+    <div class="fallback" hidden>
+      <span class="fallback-sponsor"></span>
+      <p class="fallback-title"></p>
+      <span class="fallback-reward"></span>
+    </div>
+    <div class="shade"></div>
+    <div class="chrome" part="chrome">
       <span class="sponsor"></span>
       <span class="tag"></span>
     </div>
     <div class="idle">
-      <p class="idle-title"></p>
-      <button class="primary" type="button" data-action="start">
-        <span class="start-label">Watch 15 seconds</span>
-        <span class="badge">+40 credits</span>
+      <button class="play" type="button" data-action="start" aria-label="Play sponsored film">
+        <span class="play-icon" aria-hidden="true"></span>
       </button>
-      <p class="hint">Pause any time. Leaving this tab pauses the film.</p>
+      <div class="idle-foot">
+        <span class="watch-line">Watch <b></b></span>
+        <span class="reward"></span>
+      </div>
+      <p class="limit" hidden>Session limit reached. No further credits this session.</p>
     </div>
     <div class="paused hidden">
-      <p class="eyebrow">Paused</p>
-      <p class="reward"><span class="paused-remaining">12</span><small>seconds left</small></p>
-      <button class="primary paused-resume" type="button" data-action="resume">
-        <span>Resume</span>
-        <span class="badge">Keep the credits</span>
+      <button class="paused-play" type="button" data-action="resume" aria-label="Resume sponsored film">
+        <span class="play-icon" aria-hidden="true"></span>
       </button>
-      <p class="hint paused-reason"></p>
+      <span class="paused-label">Paused</span>
     </div>
     <div class="complete hidden">
-      <span class="check" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg>
-      </span>
-      <p class="eyebrow">Watched</p>
-      <p class="reward complete-reward">+40<small>credits</small></p>
-      <button class="ghost" type="button" data-action="replay">Watch again</button>
-      <p class="limit" hidden></p>
+      <span class="complete-check" aria-hidden="true">✓</span>
+      <div class="complete-copy">
+        <b class="complete-reward"></b>
+        <span>Receipt verified</span>
+      </div>
+      <button class="complete-replay" type="button" data-action="replay">Watch again</button>
     </div>
-    <div class="controls hidden">
-      <button class="icon" type="button" data-action="pause" aria-label="Pause sponsored message">
-        <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="2.6" height="9" rx=".6"/><rect x="7.4" y="1.5" width="2.6" height="9" rx=".6"/></svg>
+    <div class="controls hidden" part="controls">
+      <button class="control" type="button" data-action="pause" aria-label="Pause sponsored film">
+        <span class="pause-icon" aria-hidden="true"></span>
       </button>
-      <span class="remaining">15s left</span>
-      <div class="meter" role="progressbar" aria-label="Sponsored message progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="meter" role="progressbar" aria-label="Sponsored film progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <span></span>
       </div>
+      <span class="time"></span>
+      <button class="control sound" type="button" data-action="mute" aria-label="Turn sound on">Sound off</button>
     </div>
-    <p class="live" role="status" aria-live="polite"></p>
+    <span class="live sr-only" aria-live="polite"></span>
   </div>
 </div>
 `;
 
-/**
- * @param {number} value
- * @param {number} min
- * @param {number} max
- * @returns {number}
- */
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-/**
- * @param {number} length
- * @returns {string}
- */
-function randomToken(length) {
-  const bytes = new Uint8Array(length);
-  if (globalThis.crypto?.getRandomValues)
-    globalThis.crypto.getRandomValues(bytes);
-  else
-    for (let index = 0; index < length; index += 1)
-      bytes[index] = Math.floor(Math.random() * 256);
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary)
+function formatClock(seconds) {
+  const whole = Math.max(0, Math.floor(seconds));
+  const minutes = Math.floor(whole / 60);
+  const rest = String(whole % 60).padStart(2, "0");
+  return `${minutes}:${rest}`;
+}
+
+function randomToken(bytes) {
+  const buffer = new Uint8Array(bytes);
+  globalThis.crypto.getRandomValues(buffer);
+  return btoa(String.fromCharCode(...buffer))
     .replaceAll("+", "-")
     .replaceAll("/", "_")
     .replaceAll("=", "");
@@ -385,7 +445,7 @@ function emit(element, name, detail) {
   );
 }
 
-export class UnderwriteElement extends HTMLElementBase {
+export class MatineeElement extends HTMLElementBase {
   /** @type {"idle" | "playing" | "paused" | "completed"} */
   #status = "idle";
   #elapsedMs = 0;
@@ -399,6 +459,7 @@ export class UnderwriteElement extends HTMLElementBase {
   #lastPaint = 0;
   #lastEmit = 0;
   #observer;
+  #muted = true;
 
   /** @type {ShadowRoot} */
   #root;
@@ -416,37 +477,43 @@ export class UnderwriteElement extends HTMLElementBase {
      */
     const query = (selector) => {
       const found = this.#root.querySelector(selector);
-      if (!found) throw new Error(`underwrite template is missing ${selector}`);
+      if (!found)
+        throw new Error(`matinee-card template is missing ${selector}`);
       return /** @type {T} */ (found);
     };
     this.#refs = {
+      frame: query(".frame"),
+      video: query("video"),
+      fallback: query(".fallback"),
+      fallbackSponsor: query(".fallback-sponsor"),
+      fallbackTitle: query(".fallback-title"),
+      fallbackReward: query(".fallback-reward"),
       sponsor: query(".sponsor"),
       tag: query(".tag"),
       idle: query(".idle"),
+      play: query("[data-action='start']"),
+      watchLine: query(".watch-line b"),
+      reward: query(".idle .reward"),
+      limit: query(".limit"),
       paused: query(".paused"),
+      pausedPlay: query("[data-action='resume']"),
       complete: query(".complete"),
-      controls: query(".controls"),
-      primary: query("[data-action='start']"),
-      startLabel: query(".start-label"),
-      idleTitle: query(".idle-title"),
-      badge: query(".badge"),
-      pausedRemaining: query(".paused-remaining"),
-      pausedResume: query(".paused-resume"),
-      pausedReason: query(".paused-reason"),
       completeReward: query(".complete-reward"),
       replay: query("[data-action='replay']"),
-      limit: query(".limit"),
+      controls: query(".controls"),
       pause: query("[data-action='pause']"),
-      remaining: query(".remaining"),
       meter: query(".meter"),
       meterFill: query(".meter span"),
+      time: query(".time"),
+      mute: query("[data-action='mute']"),
       live: query(".live"),
-      fallbackTitle: query(".fallback-title"),
     };
-    this.#refs.primary.addEventListener("click", () => this.start());
-    this.#refs.pausedResume.addEventListener("click", () => this.resume());
+    this.#refs.play.addEventListener("click", () => this.start());
+    this.#refs.pausedPlay.addEventListener("click", () => this.resume());
     this.#refs.replay.addEventListener("click", () => this.start());
     this.#refs.pause.addEventListener("click", () => this.pause("user"));
+    this.#refs.mute.addEventListener("click", () => this.toggleMute());
+    this.#refs.video.addEventListener("error", this.#onVideoError);
   }
 
   static observedAttributes = [
@@ -455,6 +522,8 @@ export class UnderwriteElement extends HTMLElementBase {
     "title",
     "duration",
     "reward",
+    "src",
+    "poster",
     "disabled",
   ];
 
@@ -471,6 +540,11 @@ export class UnderwriteElement extends HTMLElementBase {
   /** @returns {import("./protocol.mjs").CompletionClaim | null} */
   get claim() {
     return this.#claim;
+  }
+
+  /** @returns {boolean} */
+  get muted() {
+    return this.#muted;
   }
 
   /** @returns {import("./protocol.mjs").AdDefinition} */
@@ -538,7 +612,7 @@ export class UnderwriteElement extends HTMLElementBase {
 
   /** @returns {string} */
   get #title() {
-    return this.getAttribute("title") || "A short sponsored message.";
+    return this.getAttribute("title") || "A short sponsored film.";
   }
 
   /** @returns {boolean} */
@@ -552,6 +626,7 @@ export class UnderwriteElement extends HTMLElementBase {
   }
 
   connectedCallback() {
+    this.#syncMedia();
     this.#setStatus(this.#status);
     this.#paintChrome();
     document.addEventListener("visibilitychange", this.#onVisibility);
@@ -561,7 +636,7 @@ export class UnderwriteElement extends HTMLElementBase {
       });
       this.#observer.observe(this);
     }
-    emit(this, "underwrite:ready", {
+    emit(this, "matinee:ready", {
       adId: this.adId,
       durationMs: this.durationMs,
       reward: this.reward,
@@ -575,7 +650,8 @@ export class UnderwriteElement extends HTMLElementBase {
     this.#observer = undefined;
   }
 
-  attributeChangedCallback() {
+  attributeChangedCallback(name) {
+    if (name === "src" || name === "poster") this.#syncMedia();
     this.#paintChrome();
     if (this.disabled && this.#status === "playing") this.pause("disabled");
   }
@@ -597,10 +673,11 @@ export class UnderwriteElement extends HTMLElementBase {
     this.#lastEmit = 0;
     this.#setStatus("playing");
     this.#paintProgress();
+    this.#playVideo();
     this.#announce(
-      `Sponsored message started. ${Math.round(this.durationMs / 1000)} seconds.`,
+      `Sponsored film started. ${Math.round(this.durationMs / 1000)} seconds.`,
     );
-    emit(this, "underwrite:started", {
+    emit(this, "matinee:started", {
       adId: this.adId,
       durationMs: this.durationMs,
       reward: this.reward,
@@ -616,20 +693,16 @@ export class UnderwriteElement extends HTMLElementBase {
     this.#status = "paused";
     this.#setStatus("paused");
     this.#paintProgress();
-    this.#refs.pausedReason.textContent =
+    this.#pauseVideo();
+    this.#refs.live.textContent =
       reason === "hidden"
-        ? "The tab was hidden, so the clock stopped."
+        ? "Paused. The tab was hidden."
         : reason === "offscreen"
-          ? "The player left the screen, so the clock stopped."
+          ? "Paused. The film left the screen."
           : reason === "disabled"
-            ? "This session has reached its sponsored message limit."
-            : "Your time is not counting while the film is paused.";
-    this.#announce(
-      reason === "hidden" || reason === "offscreen"
-        ? "Paused. The sponsored message clock stopped."
-        : "Paused.",
-    );
-    emit(this, "underwrite:paused", {
+            ? "Paused. This session reached its sponsored film limit."
+            : "Paused.";
+    emit(this, "matinee:paused", {
       adId: this.adId,
       elapsedMs: this.elapsedMs,
       reason,
@@ -641,8 +714,9 @@ export class UnderwriteElement extends HTMLElementBase {
     this.#status = "playing";
     this.#lastFrame = performance.now();
     this.#setStatus("playing");
+    this.#playVideo();
     this.#announce("Resumed.");
-    emit(this, "underwrite:resumed", {
+    emit(this, "matinee:resumed", {
       adId: this.adId,
       elapsedMs: this.elapsedMs,
     });
@@ -658,7 +732,14 @@ export class UnderwriteElement extends HTMLElementBase {
     this.#setStatus("idle");
     this.#paintProgress();
     this.#refs.live.textContent = "";
-    emit(this, "underwrite:reset", { adId: this.adId });
+    this.#resetVideo();
+    emit(this, "matinee:reset", { adId: this.adId });
+  }
+
+  toggleMute() {
+    this.#muted = !this.#muted;
+    this.#refs.video.muted = this.#muted;
+    this.#paintSound();
   }
 
   #tick = () => {
@@ -679,7 +760,7 @@ export class UnderwriteElement extends HTMLElementBase {
     }
     if (now - this.#lastEmit >= PROGRESS_EMIT_MS) {
       this.#lastEmit = now;
-      emit(this, "underwrite:progress", {
+      emit(this, "matinee:progress", {
         adId: this.adId,
         elapsedMs: this.elapsedMs,
         durationMs: this.durationMs,
@@ -698,7 +779,7 @@ export class UnderwriteElement extends HTMLElementBase {
     this.#cancel();
     this.#status = "completed";
     this.#claim = {
-      version: UNDERWRITE_VERSION,
+      version: MATINEE_VERSION,
       adId: this.adId,
       sessionId: this.#sessionId,
       startedAt: this.#startedAt,
@@ -707,10 +788,11 @@ export class UnderwriteElement extends HTMLElementBase {
       reward: this.reward,
       nonce: randomToken(18),
     };
+    this.#pauseVideo();
     this.#setStatus("completed");
     this.#paintProgress();
     this.#announce(`Watched. ${this.reward} credits ready for verification.`);
-    emit(this, "underwrite:completed", { claim: this.#claim });
+    emit(this, "matinee:completed", { claim: this.#claim });
   }
 
   #onVisibility = () => {
@@ -724,9 +806,41 @@ export class UnderwriteElement extends HTMLElementBase {
       this.pause("offscreen");
   };
 
+  #onVideoError = () => {
+    this.#refs.video.hidden = true;
+    this.#refs.fallback.hidden = false;
+    this.#paintChrome();
+  };
+
   #cancel() {
     if (this.#timer !== undefined) clearTimeout(this.#timer);
     this.#timer = undefined;
+  }
+
+  #playVideo() {
+    const video = this.#refs.video;
+    if (!video.getAttribute("src")) return;
+    video.muted = this.#muted;
+    const playing = video.play();
+    if (playing && typeof playing.catch === "function")
+      playing.catch(() => {
+        this.#refs.live.textContent =
+          "The film could not start. Check the video source.";
+      });
+  }
+
+  #pauseVideo() {
+    this.#refs.video.pause();
+  }
+
+  #resetVideo() {
+    const video = this.#refs.video;
+    video.pause();
+    try {
+      video.currentTime = 0;
+    } catch {
+      // A source may not be loaded yet. The next start resets it.
+    }
   }
 
   /** @param {"idle" | "playing" | "paused" | "completed"} status */
@@ -736,27 +850,67 @@ export class UnderwriteElement extends HTMLElementBase {
     this.#refs.idle.classList.toggle("hidden", status !== "idle");
     this.#refs.paused.classList.toggle("hidden", status !== "paused");
     this.#refs.complete.classList.toggle("hidden", status !== "completed");
-    this.#refs.controls.classList.toggle("hidden", status !== "playing");
-    this.#refs.primary.disabled = this.disabled;
+    this.#refs.controls.classList.toggle(
+      "hidden",
+      status !== "playing" && status !== "paused",
+    );
+    this.#refs.play.disabled = this.disabled;
     this.#refs.replay.disabled = this.disabled;
-    this.#refs.limit.hidden = !this.disabled || status !== "completed";
+    this.#refs.limit.hidden = !this.disabled || status !== "idle";
+  }
+
+  #syncMedia() {
+    const src = this.getAttribute("src");
+    const poster = this.getAttribute("poster");
+    const video = this.#refs.video;
+    video.muted = this.#muted;
+    video.playsInline = true;
+    if (poster) video.poster = poster;
+    else video.removeAttribute("poster");
+    if (src) {
+      if (video.getAttribute("src") !== src) {
+        video.setAttribute("src", src);
+        video.load();
+      }
+      video.hidden = false;
+      this.#refs.fallback.hidden = true;
+      return;
+    }
+    video.removeAttribute("src");
+    video.hidden = true;
+    const hasSlottedCreative = this.children.length > 0;
+    this.#refs.fallback.hidden = hasSlottedCreative;
   }
 
   #paintChrome() {
     const seconds = Math.round(this.durationMs / 1000);
+    const clock = formatClock(seconds);
     this.#refs.sponsor.textContent = this.sponsor;
-    this.#refs.tag.textContent = `Sponsored · ${seconds}s`;
-    this.#refs.startLabel.textContent = `Watch ${seconds} seconds`;
-    this.#refs.idleTitle.textContent = this.#title;
-    this.#refs.badge.textContent = `+${this.reward} credits`;
-    this.#refs.completeReward.innerHTML = `+${this.reward}<small>credits</small>`;
+    this.#refs.tag.textContent = `Sponsored · ${clock}`;
+    this.#refs.watchLine.textContent = `${seconds}s`;
+    this.#refs.reward.textContent = `+${this.reward} credits`;
+    this.#refs.fallbackSponsor.textContent = this.sponsor;
     this.#refs.fallbackTitle.textContent = this.#title;
-    this.#refs.primary.disabled = this.disabled;
+    this.#refs.fallbackReward.textContent = `+${this.reward} credits · ${seconds}s`;
+    this.#refs.completeReward.textContent = `+${this.reward} credits`;
+    this.#refs.play.disabled = this.disabled;
     this.#refs.replay.disabled = this.disabled;
-    this.#refs.limit.hidden = !this.disabled || this.#status !== "completed";
-    if (this.disabled)
-      this.#refs.limit.textContent =
-        "Session limit reached. No further credits this session.";
+    this.#refs.limit.hidden = !this.disabled || this.#status !== "idle";
+    this.#refs.video.setAttribute(
+      "aria-label",
+      `${this.sponsor} sponsored film. ${this.#title}. ${seconds} seconds.`,
+    );
+    this.#paintSound();
+    this.#paintProgress();
+  }
+
+  #paintSound() {
+    this.#refs.mute.textContent = this.#muted ? "Sound off" : "Sound on";
+    this.#refs.mute.setAttribute(
+      "aria-label",
+      this.#muted ? "Turn sound on" : "Turn sound off",
+    );
+    this.#refs.mute.setAttribute("aria-pressed", String(!this.#muted));
   }
 
   #paintProgress() {
@@ -765,12 +919,9 @@ export class UnderwriteElement extends HTMLElementBase {
     const percent = clamp(progress * 100, 0, 100);
     this.#refs.meterFill.style.width = `${percent}%`;
     this.#refs.meter.setAttribute("aria-valuenow", String(Math.round(percent)));
-    const remaining = Math.max(
-      0,
-      Math.ceil((this.durationMs - this.#elapsedMs) / 1000),
-    );
-    this.#refs.remaining.textContent = `${remaining}s left`;
-    this.#refs.pausedRemaining.textContent = String(remaining);
+    this.#refs.time.textContent = `${formatClock(
+      this.#elapsedMs / 1000,
+    )} / ${formatClock(this.durationMs / 1000)}`;
   }
 
   #announce(message) {
@@ -778,8 +929,8 @@ export class UnderwriteElement extends HTMLElementBase {
   }
 }
 
-export function registerUnderwrite() {
+export function registerMatinee() {
   if (typeof customElements === "undefined") return;
-  if (!customElements.get("underwrite-card"))
-    customElements.define("underwrite-card", UnderwriteElement);
+  if (!customElements.get("matinee-card"))
+    customElements.define("matinee-card", MatineeElement);
 }

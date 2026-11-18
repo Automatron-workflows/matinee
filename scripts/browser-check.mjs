@@ -1,6 +1,6 @@
 // A real Chrome check for the standalone demo. It serves the built _site
-// locally, runs the complete watch and credit flow, and inspects mobile layout.
-// No external site is visited.
+// locally, runs the complete watch and credit flow, and inspects the host
+// previews and the 390 pixel layouts. No external site is visited.
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
@@ -34,21 +34,45 @@ const text = async (selector) =>
   (await page.locator(selector).textContent())?.trim();
 const adStatus = () =>
   page.evaluate(() =>
-    document.querySelector("underwrite-card")?.getAttribute("data-status"),
+    document.querySelector("matinee-card")?.getAttribute("data-status"),
   );
 const adAction = (action) =>
   page.evaluate((name) => {
     document
-      .querySelector("underwrite-card")
+      .querySelector("matinee-card")
       ?.shadowRoot?.querySelector(`[data-action=${name}]`)
       ?.click();
   }, action);
+const videoState = () =>
+  page.evaluate(() => {
+    const video = document
+      .querySelector("matinee-card")
+      ?.shadowRoot?.querySelector("video");
+    if (!video) return null;
+    return {
+      currentTime: video.currentTime,
+      paused: video.paused,
+      readyState: video.readyState,
+      poster: video.getAttribute("poster"),
+      src: video.getAttribute("src"),
+    };
+  });
 
 try {
   await page.goto(server.url, { waitUntil: "domcontentloaded" });
-  await page.locator(".uw-experience").waitFor({ timeout: 20_000 });
+  await page.locator(".mt-app").waitFor({ timeout: 20_000 });
   await page.waitForFunction(
     () => document.querySelector("#balance")?.textContent?.trim() === "10",
+  );
+  await page.waitForFunction(
+    () => {
+      const video = document
+        .querySelector("matinee-card")
+        ?.shadowRoot?.querySelector("video");
+      return video && video.readyState >= 1;
+    },
+    null,
+    { timeout: 15_000 },
   );
 
   assert.equal(await text("#balance"), "10");
@@ -56,35 +80,40 @@ try {
   assert.equal(await page.locator("#replay").isDisabled(), true);
   assert.equal(await page.locator("#copy").isDisabled(), true);
   assert.match(await text("#messages"), /A reply costs 10 credits/);
-  assert.match(await text(".uw-host"), /Mini · ad supported/);
+  assert.match(await text(".mt-model"), /Sage Mini/);
+  assert.match(await text(".mt-ad"), /Sponsored/);
+  assert.match(await text(".mt-ad"), /Still/);
+
   const firstView = await page.evaluate(() => ({
-    demoTop: document.querySelector("#demo")?.getBoundingClientRect().top,
-    deviceVisible:
-      (document.querySelector(".uw-device")?.getBoundingClientRect().top ??
+    title: document.title,
+    h1: document.querySelector("h1")?.textContent,
+    appTop: document.querySelector("#app")?.getBoundingClientRect().top,
+    appVisible:
+      (document.querySelector("#app")?.getBoundingClientRect().top ??
         Infinity) < innerHeight,
-    intro: !!document.querySelector(".uw-lede, .uw-eyebrow, .uw-contract"),
-    inspectSection: !!document.querySelector("section.uw-inspect"),
-    inlineAd: !!document.querySelector("underwrite-card")?.closest(".uw-log"),
-    rail: !!document.querySelector(".uw-rail"),
+    inlineAd: !!document.querySelector("matinee-card")?.closest(".mt-ad"),
+    rail: !!document.querySelector(".mt-rail"),
+    sidebar: getComputedStyle(document.querySelector(".mt-sidebar")).display,
     thread: document.querySelector("#thread")?.children.length,
+    player: !!document.querySelector("matinee-card"),
+    video: !!document
+      .querySelector("matinee-card")
+      ?.shadowRoot?.querySelector("video"),
   }));
-  assert.ok(firstView.demoTop < 400);
-  assert.equal(firstView.deviceVisible, true);
-  assert.equal(firstView.intro, false);
-  assert.equal(firstView.inspectSection, false);
+  assert.match(firstView.title, /Matinee \| The short film/);
+  assert.match(firstView.h1, /pays for the answer/);
+  assert.ok(firstView.appTop < 500);
+  assert.equal(firstView.appVisible, true);
   assert.equal(firstView.inlineAd, true);
   assert.equal(firstView.rail, false);
+  assert.notEqual(firstView.sidebar, "none");
   assert.equal(firstView.thread, 0);
-  assert.equal(
-    await page.evaluate(
-      () =>
-        !!document
-          .querySelector("underwrite-card")
-          ?.shadowRoot?.querySelector("[data-action=start]"),
-    ),
-    true,
-  );
+  assert.equal(firstView.player, true);
+  assert.equal(firstView.video, true);
 
+  const film = await videoState();
+  assert.match(film.poster, /still-matinee\.jpg/);
+  assert.match(film.src, /still-matinee\.mp4/);
   await page.screenshot({ path: `${output}/desktop-inline.png` });
 
   await page.keyboard.press("Tab");
@@ -103,7 +132,7 @@ try {
     const controls = [
       ...document.querySelectorAll("button, a, summary, input"),
     ];
-    const player = document.querySelector("underwrite-card");
+    const player = document.querySelector("matinee-card");
     if (player?.shadowRoot)
       controls.push(...player.shadowRoot.querySelectorAll("button"));
     return controls
@@ -122,7 +151,7 @@ try {
   });
   assert.deepEqual(smallTargets, []);
 
-  // Spend the starting credit with a real question, then start the sponsored watch.
+  // Spend the starting credit with a real question, then start the film.
   await page.locator("#message").fill("What does a reply cost?");
   await page.locator("#send").click();
   await page.waitForFunction(
@@ -141,19 +170,33 @@ try {
   await page.locator("#send").click();
   await page.waitForFunction(
     () =>
-      document.querySelector("underwrite-card")?.getAttribute("data-status") ===
+      document.querySelector("matinee-card")?.getAttribute("data-status") ===
       "playing",
   );
-
   await page.waitForFunction(
-    () => (document.querySelector("underwrite-card")?.elapsedMs ?? 0) > 1_000,
+    () =>
+      (document
+        .querySelector("matinee-card")
+        ?.shadowRoot?.querySelector("video")?.currentTime ?? 0) > 0.6,
     null,
-    { timeout: 5_000 },
+    { timeout: 10_000 },
   );
+  assert.equal((await videoState()).paused, false);
+
   await adAction("pause");
-  assert.equal(await adStatus(), "paused");
+  await page.waitForFunction(
+    () =>
+      document.querySelector("matinee-card")?.getAttribute("data-status") ===
+      "paused",
+  );
+  assert.equal((await videoState()).paused, true);
   await adAction("resume");
-  assert.equal(await adStatus(), "playing");
+  await page.waitForFunction(
+    () =>
+      document.querySelector("matinee-card")?.getAttribute("data-status") ===
+      "playing",
+  );
+  assert.equal((await videoState()).paused, false);
 
   await page.waitForFunction(
     () => document.querySelector("#balance")?.textContent?.trim() === "40",
@@ -163,27 +206,24 @@ try {
   assert.equal(await text("#balance"), "40");
   assert.match(await text("#messages"), /Receipt verified/);
   assert.equal(await adStatus(), "completed");
+  assert.equal((await videoState()).paused, true);
   assert.equal(await page.locator("#replay").isEnabled(), true);
-  await page.locator("#demo").scrollIntoViewIfNeeded();
+  await page.locator("#app").scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${output}/desktop-completed.png` });
 
   // The receipt and trace are optional detail behind Developer.
   await page.locator("#developer").scrollIntoViewIfNeeded();
   await page.locator("#developer").click();
   await page.locator("#developer-dialog[open]").waitFor();
-  await page.waitForFunction(() => {
-    const dialog = document.querySelector("#developer-dialog");
-    return dialog?.open && Number(getComputedStyle(dialog).opacity) === 1;
-  });
   assert.match(await text("#receipt"), /"receiptId": "rcpt_/);
-  assert.match(await text("#trace"), /underwrite:completed/);
+  assert.match(await text("#trace"), /matinee:completed/);
   await page.screenshot({ path: `${output}/desktop-developer.png` });
 
   // A replayed receipt must be visible as a rejection, not a second credit.
   await page.locator("#replay").click();
   assert.equal(await text("#balance"), "40");
   assert.match(await text("#replay-note"), /receipt_used/);
-  assert.match(await text("#messages"), /Replay rejected/);
+  assert.match(await text("#thread"), /Replay rejected/);
 
   await page.locator("#reset").click();
   assert.equal(await text("#balance"), "10");
@@ -215,49 +255,55 @@ try {
     .waitFor({ state: "hidden", timeout: 5_000 });
   assert.equal(await page.evaluate(() => document.activeElement?.id), "how");
 
-  // Narrow layout: no horizontal overflow, the demo stays usable.
+  // Narrow layout: no horizontal overflow, the app stays usable.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.locator(".uw-experience").waitFor({ timeout: 20_000 });
+  await page.locator(".mt-app").waitFor({ timeout: 20_000 });
   const mobile = await page.evaluate(() => ({
     width: document.documentElement.scrollWidth,
     viewport: innerWidth,
-    demo: document.querySelector("#demo")?.getBoundingClientRect().width,
-    nav: Array.from(document.querySelectorAll(".uw-top-nav a")).map((link) => ({
-      label: link.textContent.trim(),
-      display: getComputedStyle(link).display,
-    })),
+    app: document.querySelector("#app")?.getBoundingClientRect().width,
+    sidebar: getComputedStyle(document.querySelector(".mt-sidebar")).display,
+    nav: Array.from(document.querySelectorAll(".mt-site-nav a")).map(
+      (link) => ({
+        label: link.textContent.trim(),
+        display: getComputedStyle(link).display,
+      }),
+    ),
   }));
   assert.equal(mobile.width, mobile.viewport);
-  assert.ok(mobile.demo <= mobile.viewport);
-  assert.equal(mobile.nav.length, 1);
+  assert.ok(mobile.app <= mobile.viewport);
+  assert.equal(mobile.sidebar, "none");
+  assert.ok(mobile.nav.length >= 1);
   assert.notEqual(mobile.nav[0]?.display, "none");
-  await page.locator("#demo").scrollIntoViewIfNeeded();
+  await page.locator("#app").scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${output}/mobile-demo.png` });
 
   // Leaving the viewport pauses the clock. It does not auto resume.
   await page.setViewportSize({ width: 390, height: 320 });
-  await page.locator("underwrite-card").scrollIntoViewIfNeeded();
+  await page.locator("matinee-card").scrollIntoViewIfNeeded();
   await adAction("start");
   await page.waitForFunction(
     () =>
-      document.querySelector("underwrite-card")?.getAttribute("data-status") ===
+      document.querySelector("matinee-card")?.getAttribute("data-status") ===
       "playing",
   );
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForFunction(
     () =>
-      document.querySelector("underwrite-card")?.getAttribute("data-status") ===
+      document.querySelector("matinee-card")?.getAttribute("data-status") ===
       "paused",
     null,
     { timeout: 5_000 },
   );
   assert.equal(await adStatus(), "paused");
 
-  // Host previews: the same placement in Claude, ChatGPT and Gemini style shells.
+  // Host previews: the same film in Claude, ChatGPT and Gemini style shells.
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(`${server.url}hosts.html`, { waitUntil: "domcontentloaded" });
-  await page.locator(".host-shell").waitFor();
+  await page.goto(`${server.url}hosts.html`, {
+    waitUntil: "domcontentloaded",
+  });
+  await page.locator(".host-window").waitFor();
   assert.equal(
     await page
       .locator('.host-rail [data-host="claude"]')
@@ -265,19 +311,25 @@ try {
     "true",
   );
   assert.equal(
-    await page.locator(".host-shell").getAttribute("data-host"),
+    await page.locator(".host-window").getAttribute("data-host"),
     "claude",
   );
-  assert.match(await text("#host-caption"), /Claude native card/);
-  assert.match(await text(".host-native"), /A quieter way to start/);
+  assert.match(await text("#host-caption"), /Claude native film/);
+  assert.equal(await page.locator(".host-native").count(), 1);
+  assert.equal(await page.locator(".host-generic").count(), 0);
+  assert.match(await text(".host-illustrative"), /Illustrative/i);
   await page.screenshot({ path: `${output}/hosts-desktop.png` });
+  await page.locator(".host-window").scrollIntoViewIfNeeded();
+  await page
+    .locator(".host-window")
+    .screenshot({ path: `${output}/hosts-window.png` });
 
   await page.locator('.host-rail [data-host="chatgpt"]').click();
   assert.equal(
-    await page.locator(".host-shell").getAttribute("data-host"),
+    await page.locator(".host-window").getAttribute("data-host"),
     "chatgpt",
   );
-  assert.match(await text("#host-caption"), /ChatGPT native card/);
+  assert.match(await text("#host-caption"), /ChatGPT native film/);
   assert.equal(
     await page
       .locator('.host-rail [data-host="chatgpt"]')
@@ -309,10 +361,10 @@ try {
 
   await page.locator('.host-rail [data-host="gemini"]').click();
   assert.equal(
-    await page.locator(".host-shell").getAttribute("data-host"),
+    await page.locator(".host-window").getAttribute("data-host"),
     "gemini",
   );
-  assert.match(await text("#host-caption"), /Gemini native card/);
+  assert.match(await text("#host-caption"), /Gemini native film/);
   assert.equal(
     await page
       .locator('.host-rail [data-host="gemini"]')
@@ -322,14 +374,15 @@ try {
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.locator(".host-shell").waitFor();
+  await page.locator(".host-window").waitFor();
   const hostMobile = await page.evaluate(() => ({
     width: document.documentElement.scrollWidth,
     viewport: innerWidth,
-    shell: document.querySelector(".host-shell")?.getBoundingClientRect().width,
+    window: document.querySelector(".host-window")?.getBoundingClientRect()
+      .width,
   }));
   assert.equal(hostMobile.width, hostMobile.viewport);
-  assert.ok(hostMobile.shell <= hostMobile.viewport);
+  assert.ok(hostMobile.window <= hostMobile.viewport);
   await page.screenshot({ path: `${output}/hosts-mobile.png` });
 
   assert.deepEqual(errors, []);
@@ -338,24 +391,25 @@ try {
 
   const summary = {
     checks: [
-      "inline sponsored card sits in the conversation",
+      "inline sponsored film sits in the conversation",
       "model scoped credit chip",
       "no side rail",
+      "real video player with poster and playback",
       "usable object leads the page",
       "skip link and focus outline",
       "visible controls meet the 32 pixel review floor",
       "initial balance and locked composer",
       "scripted reply spends one credit",
-      "pause and resume",
+      "pause and resume pause the film",
       "completion credits 40 once",
       "developer detail behind Developer",
       "receipt replay is refused",
       "reset restores the session",
       "explanation behind How it works",
-      "leaving the viewport pauses",
+      "leaving the viewport pauses the film",
       "390 pixel layout has no horizontal overflow",
       "host previews for Claude, ChatGPT and Gemini",
-      "Before and After card comparison",
+      "Before and After film comparison",
       "host previews at 390 pixels",
     ],
     requests: network,

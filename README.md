@@ -1,57 +1,71 @@
-# Underwrite
+# Matinee
 
-**Attention, underwritten.**
+**The short film that pays for the answer.**
 
-An inline sponsored credit component for LLM chat. The person watches a short
-sponsored card inside the conversation. The sponsor covers the inference. The
-credit chip and the receipt show exactly what moved.
+A sponsored film inside an LLM conversation. Watch it once, earn free credits
+for the model you want, and keep the single use receipt.
 
-![The working demo: an inline sponsored card inside the chat, a model scoped credit chip and the watch action](assets/demo.png)
+![The working demo: a real chat, a sponsored film card and a model scoped credit chip](assets/demo.png)
 
-[Read the protocol](docs/PROTOCOL.md) · [Inline placements](docs/PLACEMENTS.md)
-· [Integrate the component](docs/INTEGRATION.md) · [Security boundary](docs/SECURITY.md)
+[Read the protocol](docs/PROTOCOL.md) · [Host previews](https://automatron-workflows.github.io/matinee/hosts.html)
+· [Inline placements](docs/PLACEMENTS.md) · [Integrate the component](docs/INTEGRATION.md)
+· [Security boundary](docs/SECURITY.md)
 · [Functional Minimalism review](docs/FUNCTIONAL-MINIMALISM.md)
 · [Design notes](docs/DESIGN.md)
-· [Host previews](https://automatron-workflows.github.io/underwrite/hosts.html)
 
 ## What this is
 
-An LLM app can run out of credits. Underwrite gives it one honest option: place
-a labelled sponsored card in the conversation, verify that it was watched, and
-grant a credit receipt the host can redeem exactly once.
+An LLM app can run out of credits. Matinee gives it one honest option: place a
+labelled sponsored film between turns, verify that it was watched, and grant a
+credit receipt the host can redeem exactly once.
 
-The name is the model. A sponsor underwrites the inference, and the person
-chooses whether to accept the placement. The card is the offer. The receipt is
-the proof.
+The name is the format. A matinee is a short daytime screening; here it is a
+short sponsored film that makes the next answer free. The sponsor covers the
+inference. The person chooses whether to watch. The receipt proves what moved.
 
-The demo is a working end to end reference. The card sits after a sample
-assistant answer and before the next turn. The sample exchange is authored; its
-answer is labelled. A chat reply costs 10 credits. An 8 second sponsored card
-earns 40 free credits for **Sage Mini**. The player pauses when the tab is hidden
-or the card leaves the view. Completion produces a claim. The host checks the
-claim, verifies a signed receipt and updates the credit chip. Replaying the
-receipt is refused.
+The demo is a working end to end reference. The chat is a working shell with a
+model, a credit chip and a composer. A reply costs 10 credits. An 8 second film
+earns 40 credits for **Sage Mini**. The player pauses when the tab is hidden or
+the film leaves the view. Completion produces a claim; the host verifies a
+signed receipt and updates the credit chip. Replaying the receipt is refused.
 
-The page follows the Functional Minimalism harness: the working chat and the
-inline sponsored card lead. The credit chip stays in the host bar. **How it
-works** holds the optional explanation and boundary. **Developer** holds the
-receipt, event trace, inline placement and host verification. The first view
-does not require an introductory read. The review and its limits are recorded in
+The page follows the Functional Minimalism harness: the working chat, the film
+card and the credit chip lead. **How it works** holds the optional explanation
+and boundary. **Developer** holds the receipt, event trace, inline placement and
+host verification. The first view does not require an introductory read. The
+review and its limits are recorded in
 [docs/FUNCTIONAL-MINIMALISM.md](docs/FUNCTIONAL-MINIMALISM.md).
 
 No account, API key, ad network or backend is connected.
 
+## The film
+
+The working film is an 8 second fictional spot for **Still**, a focus app. It
+moves from a coffee pour to handwriting to a home office, then lands on a
+designed end card. It is cut from licensed Coverr footage; the source and
+license notes are in [assets/film/SOURCES.md](assets/film/SOURCES.md).
+
+The player is a real `<video>` element with a poster, a custom progress bar, a
+pause control and a sound control. The film starts muted. The creative is local,
+served from the same origin, and the page keeps `media-src 'self'` and
+`connect-src 'none'`.
+
+The sponsor, the product and `still.example` are fictional.
+
 ## Host previews
 
-The same placement, illustrated inside Claude, ChatGPT and Gemini style shells.
-The page pairs the full media card with a compact host-native card so the
-adaptation is visible. It is an illustration, not an integration, and uses no
-official logos.
+The same film in Claude, ChatGPT and Gemini style shells. The page pairs a
+generic display card (Before) with a host-native film card (After), so the
+adaptation is visible without pretending the hosts integrate it.
 
-![Three illustrative host previews of the Underwrite card](assets/hosts.png)
+![An illustrative Claude-style host window with the Matinee film card](assets/hosts.png)
 
-[Open the host previews](https://automatron-workflows.github.io/underwrite/hosts.html)
+[Open the host previews](https://automatron-workflows.github.io/matinee/hosts.html)
 · [Placement rules](docs/PLACEMENTS.md)
+
+The host page is an authored illustration. It uses no official logos and
+discloses that Claude, ChatGPT and Gemini are trademarks of their owners. The
+working player and reward flow stay on the demo.
 
 ## Run it locally
 
@@ -63,82 +77,85 @@ npm run dev
 ```
 
 Open `http://127.0.0.1:4173/`. The page is self contained. It uses no external
-fonts, images, scripts or requests.
+fonts, images, scripts or requests. The film and poster are local files.
 
 The same contract is available in the terminal:
 
 ```sh
-node bin/underwrite.mjs demo
+node bin/matinee.mjs demo
 ```
 
 ```text
-Ad       still-launch · Still · 15s · +40
-Claim    valid · 15000ms · nonce 80sDPOch
+Ad       still-matinee · Still · 8s · +40
+Claim    valid · 8000ms · nonce 80sDPOch
 Receipt  rcpt_mjzrBuiNBWzJlBOQizjLs3 · signature valid
 Ledger   +40 · balance 50
 Boundary demo issuer only · no advertiser or payment is connected
 ```
 
-The CLI uses the bundled 15 second Still definition. The browser demo uses an
-8 second inline sample with the same reward and protocol.
+The CLI uses the bundled 8 second Still definition. The browser demo uses the
+same definition and the local film.
 
 The CLI writes fresh claims, validates them and credits a fresh ledger:
 
 ```sh
-node bin/underwrite.mjs sample --out claim.json
-node bin/underwrite.mjs verify claim.json
-node bin/underwrite.mjs credit claim.json
+node bin/matinee.mjs sample --out claim.json
+node bin/matinee.mjs verify claim.json
+node bin/matinee.mjs credit claim.json
 ```
 
 ## One component
 
-`<underwrite-card>` is a framework independent custom element. It owns
-attention. It never changes a balance.
+`<matinee-card>` is a framework independent custom element. It owns attention.
+It never changes a balance. It can play a film through `src` and `poster`, or
+accept a host supplied creative in the default slot.
 
 Place it between turns, not inside a model answer:
 
 ```html
 <div class="conversation">
   <assistant-message>...</assistant-message>
-  <underwrite-card
-    ad-id="still-inline"
+  <matinee-card
+    ad-id="still-matinee"
     sponsor="Still"
     title="A quieter way to start."
+    src="assets/still-matinee.mp4"
+    poster="assets/still-matinee.jpg"
     duration="8"
     reward="40"
-  >
-    <!-- a brand logo, image, video or other host supplied creative -->
-  </underwrite-card>
+  ></matinee-card>
   <assistant-message>...</assistant-message>
 </div>
 ```
 
-| Attribute  | Default                      | Meaning                                |
-| ---------- | ---------------------------- | -------------------------------------- |
-| `ad-id`    | `sponsored-message`          | The ad identity the claim is bound to. |
-| `sponsor`  | `Sponsor`                    | The sponsor label in the chrome.       |
-| `title`    | `A short sponsored message.` | The idle headline.                     |
-| `duration` | `15`                         | Seconds. Clamped to 5 through 120.     |
-| `reward`   | `40`                         | Credits. Clamped to 1 through 1000.    |
-| `disabled` | absent                       | Closes the player for this session.    |
+| Attribute  | Default                   | Meaning                                           |
+| ---------- | ------------------------- | ------------------------------------------------- |
+| `ad-id`    | `sponsored-message`       | The ad identity the claim is bound to.            |
+| `sponsor`  | `Sponsor`                 | The sponsor label in the chrome.                  |
+| `title`    | `A short sponsored film.` | The idle headline and fallback title.             |
+| `src`      | absent                    | Local video source. The component renders a film. |
+| `poster`   | absent                    | Poster frame shown before playback.               |
+| `duration` | `15`                      | Seconds. Clamped to 5 through 120.                |
+| `reward`   | `40`                      | Credits. Clamped to 1 through 1000.               |
+| `disabled` | absent                    | Closes the player for this session.               |
 
-Methods: `start()`, `pause(reason?)`, `resume()`, `reset()`.
+Methods: `start()`, `pause(reason?)`, `resume()`, `reset()`, `toggleMute()`.
 
-Properties: `status`, `elapsedMs`, `claim`, `durationMs`, `reward`.
+Properties: `status`, `elapsedMs`, `claim`, `durationMs`, `reward`, `muted`.
 
 Events bubble and cross the shadow boundary:
 
-| Event                  | Detail                                      |
-| ---------------------- | ------------------------------------------- |
-| `underwrite:ready`     | `{ adId, durationMs, reward }`              |
-| `underwrite:started`   | `{ adId, durationMs, reward, attempt }`     |
-| `underwrite:progress`  | `{ adId, elapsedMs, durationMs, progress }` |
-| `underwrite:paused`    | `{ adId, elapsedMs, reason }`               |
-| `underwrite:resumed`   | `{ adId, elapsedMs }`                       |
-| `underwrite:completed` | `{ claim }`                                 |
-| `underwrite:reset`     | `{ adId }`                                  |
+| Event               | Detail                                      |
+| ------------------- | ------------------------------------------- |
+| `matinee:ready`     | `{ adId, durationMs, reward }`              |
+| `matinee:started`   | `{ adId, durationMs, reward, attempt }`     |
+| `matinee:progress`  | `{ adId, elapsedMs, durationMs, progress }` |
+| `matinee:paused`    | `{ adId, elapsedMs, reason }`               |
+| `matinee:resumed`   | `{ adId, elapsedMs }`                       |
+| `matinee:completed` | `{ claim }`                                 |
+| `matinee:reset`     | `{ adId }`                                  |
 
-The clock pauses when the document is hidden, when the card leaves the
+The clock pauses when the document is hidden, when the film leaves the
 conversation view and when the host disables the element. It does not auto
 resume. A background tab cannot earn credits.
 
@@ -149,11 +166,11 @@ A completed watch produces a completion claim:
 ```json
 {
   "version": 1,
-  "adId": "still-launch",
+  "adId": "still-matinee",
   "sessionId": "ses_example",
   "startedAt": 1794926880661,
   "completedAt": 1794926895688,
-  "elapsedMs": 15000,
+  "elapsedMs": 8000,
   "reward": 40,
   "nonce": "80sDPOch2cgTN0d5c_uYfRZq"
 }
@@ -164,7 +181,7 @@ freshness. A claim older than five minutes is refused. The demo issuer then
 returns a receipt with a `receiptId`, `issuedAt` and HMAC signature.
 
 The signature proves the claim survived the code path. It does not prove an ad
-network served the message. Production verification belongs on a server.
+network served the film. Production verification belongs on a server.
 
 ## One ledger
 
@@ -178,15 +195,16 @@ network served the message. Production verification belongs on a server.
 - a session beyond its cap (`session_cap`)
 - a spend below zero (`insufficient_credits`)
 
-The demo starts at 10 credits, charges 10 per reply, rewards 40 free credits per
-8 second inline watch and caps the session at 3 watches. Credits are scoped to
-**Sage Mini** in the demo. The **Replay the last receipt** control proves the
-second credit is refused while the balance stays unchanged.
+The demo starts at 10 credits, charges 10 per reply, rewards 40 credits per
+8 second watch and caps the session at 3 watches. Credits are scoped to
+**Sage Mini** in the demo. **Replay the last receipt** proves the second credit
+is refused while the balance stays unchanged.
 
 ## Boundary
 
 This is a working reference, not an ad network. The sponsor is fictional. The
-demo issuer runs in the browser and its key is public on purpose.
+demo issuer runs in the browser and its key is public on purpose. The film is a
+demo cut from licensed stock footage, not a real campaign.
 
 Production needs three things this repository deliberately leaves to the host:
 
@@ -195,36 +213,39 @@ Production needs three things this repository deliberately leaves to the host:
 3. A billing agreement with the sponsor. Credits are not money.
 
 No targeting, telemetry, cookies or third party requests are used. The page CSP
-sets `connect-src 'none'`.
+sets `connect-src 'none'` and allows only local media with `media-src 'self'`.
 
 ## Verify
 
 ```sh
 npm test          # protocol, issuer, CLI and export tests
 npm run check     # tests plus static checks for network primitives and CSP
-npm run test:browser  # Chrome inline flow, pause, replay, mobile layout
+npm run test:browser  # Chrome film flow, pause, replay, host previews, mobile
 npm run build:site    # static site in _site/
 ```
 
-The browser check covers the inline card, the model scoped credit chip, the
-Developer and How it works dialogs, pause and resume, receipt replay, reset,
-offscreen pause and the 390 pixel layout. It needs Google Chrome. Set
-`CHROME_PATH` if Chrome is not in its default location.
+The browser check covers the real film playback, the model scoped credit chip,
+the Developer and How it works dialogs, pause and resume, receipt replay, reset,
+offscreen pause, the 390 pixel layout and the three host previews. It needs
+Google Chrome. Set `CHROME_PATH` if Chrome is not in its default location.
 
 ## Project layout
 
 ```text
 src/protocol.mjs       claim validation, receipts, ledger
 src/issuer.mjs         demo HMAC issuer and verifier
-src/element.mjs        <underwrite-card>, shadow DOM, timer and events
+src/element.mjs        <matinee-card>, video player, timer and events
 src/index.mjs          public exports
-bin/underwrite.mjs     verify, credit, sample and demo commands
+bin/matinee.mjs        verify, credit, sample and demo commands
 index.html             working host app, How it works and Developer dialogs
 app.mjs                demo host state and DOM
-styles.css             page, footer and sponsor film styles
+styles.css             page, app shell and film card styles
 hosts.html             illustrative host previews, not the working demo
-hosts.css              host shells, Before and After cards
+hosts.css              host windows, Before and After cards
 hosts.mjs              host selector and comparison state
+assets/still-matinee.mp4  the working 8 second film
+assets/still-matinee.jpg  a clean poster frame
+assets/film/SOURCES.md    stock footage provenance and license
 examples/              bundled ad definition and sample claim source
 docs/                  protocol, placements, integration, security, design, roadmap
 test/                  Node tests
@@ -235,12 +256,12 @@ scripts/               dev server, static check, site build, browser check
 
 ## Status
 
-v0.2 is published as a public Automatron reference:
-https://automatron-workflows.github.io/underwrite/. The source is public on
+v0.3 is published as a public Automatron reference:
+https://automatron-workflows.github.io/matinee/. The source is public on
 GitHub. The npm package remains `private: true` until the owner chooses a
 distribution route.
 
 The next tests should run with a real ad network verifier, a server side cap,
-and a short user study of whether the exchange and the model scope are
-understood without opening How it works. The host page is an authored
-illustration; the working component and reward flow stay on the demo.
+and a short user study of whether the exchange, the model scope and the film
+placement are understood without opening How it works. The host page is an
+authored illustration; the working player and reward flow stay on the demo.

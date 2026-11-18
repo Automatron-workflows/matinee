@@ -1,5 +1,5 @@
 import { stillAd } from "./examples/still-ad.mjs";
-import { registerUnderwrite } from "./src/element.mjs";
+import { registerMatinee } from "./src/element.mjs";
 import {
   assertValidClaim,
   createLedger,
@@ -15,7 +15,7 @@ import {
   verifyReceipt,
 } from "./src/issuer.mjs";
 
-registerUnderwrite();
+registerMatinee();
 
 const START_BALANCE = 10;
 const MESSAGE_COST = 10;
@@ -23,22 +23,22 @@ const MAX_ADS = 3;
 
 const AD = {
   ...stillAd,
-  id: "still-inline",
+  id: "still-matinee",
   durationMs: 8_000,
 };
 
 const COPY = {
   scripted: "Demo response",
-  placeholder: "Ask a question",
-  placeholderLocked: "Watch the sponsored card to keep going",
+  placeholder: "Message Sage…",
+  placeholderLocked: "Watch the film to keep going",
   earn: "Earn 40",
   replies: {
-    cost: "A reply costs 10 credits. One sponsored message earns 40, so a single watch covers four replies. This demo has no subscription and no payment.",
-    why: "Inference has a real cost. A sponsor can cover it when the person chooses to watch. The exchange stays visible: sponsor, duration, reward, and every movement in the ledger.",
+    cost: "A reply costs 10 credits. One sponsored film earns 40, so a single watch covers four replies. This demo has no subscription and no payment.",
+    why: "Inference has a real cost. A sponsor can cover it when the person chooses to watch. The exchange stays visible: sponsor, film, duration, reward and every movement in the ledger.",
     verify:
       "The player emits a completion claim with the ad, session, elapsed time and a nonce. The host verifies it, issues a single use receipt, then credits the ledger. Short watches, stale claims, tampered signatures and duplicates are rejected before the balance moves.",
     fallback:
-      "This demo answers from a fixed script. It can explain Underwrite, but it is not a live model. The point is the contract around the ad, not the language model.",
+      "This demo answers from a fixed script. It can explain Matinee, but it is not a live model. The point is the contract around the film, not the language model.",
   },
   credited: "Receipt verified. Forty credits added.",
   cap: "Session limit reached. The player is closed for this demo.",
@@ -55,7 +55,6 @@ const el = {
   send: $("#send"),
   balance: $("#balance"),
   player: $("#player"),
-  film: $("#film"),
   trace: $("#trace"),
   receipt: $("#receipt"),
   replay: $("#replay"),
@@ -64,8 +63,10 @@ const el = {
   replayNote: $("#replay-note"),
   how: $("#how"),
   developer: $("#developer"),
-  developerDialog: $("#developer-dialog"),
   howDialog: $("#how-dialog"),
+  developerDialog: $("#developer-dialog"),
+  whyAd: $("#why-ad"),
+  whyDialog: $("#why-dialog"),
 };
 
 let ledger = createLedger(START_BALANCE);
@@ -103,7 +104,8 @@ const replyFor = (text) => {
     value.includes("verify") ||
     value.includes("proof") ||
     value.includes("watch") ||
-    value.includes("receipt")
+    value.includes("receipt") ||
+    value.includes("film")
   )
     return COPY.replies.verify;
   return COPY.replies.fallback;
@@ -135,33 +137,49 @@ function scrollChat() {
 
 function createMessageRow(message) {
   const row = document.createElement("div");
-  row.className = `uw-msg uw-msg-${message.role}`;
+  row.className = `mt-msg mt-msg-${message.role}`;
   if (message.tone) row.dataset.tone = message.tone;
   if (message.role === "assistant") {
     const avatar = document.createElement("span");
-    avatar.className = "uw-avatar";
+    avatar.className = "mt-avatar";
     avatar.setAttribute("aria-hidden", "true");
     avatar.textContent = "s";
     row.append(avatar);
   }
-  const bubble = document.createElement("div");
-  bubble.className = "uw-bubble";
-  const body = document.createElement("p");
-  body.textContent = message.body;
-  bubble.append(body);
-  if (message.label) {
+  const body = document.createElement("div");
+  body.className = "mt-msg-body";
+  const text = document.createElement("p");
+  text.textContent = message.body;
+  body.append(text);
+  if (message.role === "assistant") {
+    const meta = document.createElement("div");
+    meta.className = "mt-msg-meta";
     const label = document.createElement("span");
-    label.className = "uw-label";
-    label.textContent = message.label;
-    bubble.append(label);
+    label.textContent = COPY.scripted;
+    const actions = document.createElement("span");
+    actions.className = "mt-msg-actions";
+    actions.setAttribute("aria-hidden", "true");
+    actions.textContent = "⧉  ↻  ♡";
+    meta.append(label, actions);
+    body.append(meta);
   }
-  row.append(bubble);
+  row.append(body);
   return row;
 }
 
 function renderThread({ scroll = false } = {}) {
   el.thread.textContent = "";
-  for (const message of messages) el.thread.append(createMessageRow(message));
+  for (const message of messages) {
+    if (message.role === "system") {
+      const row = document.createElement("div");
+      row.className = "mt-system";
+      row.dataset.tone = message.tone ?? "credit";
+      row.textContent = message.body;
+      el.thread.append(row);
+      continue;
+    }
+    el.thread.append(createMessageRow(message));
+  }
   if (scroll) scrollChat();
 }
 
@@ -190,7 +208,7 @@ function renderTrace() {
   el.trace.textContent = "";
   if (trace.length === 0) {
     const empty = document.createElement("li");
-    empty.className = "uw-empty";
+    empty.className = "mt-empty";
     empty.textContent = "The trace starts when the player mounts.";
     el.trace.append(empty);
     return;
@@ -198,15 +216,15 @@ function renderTrace() {
   for (const entry of trace) {
     const row = document.createElement("li");
     const time = document.createElement("span");
-    time.className = "uw-trace-time";
+    time.className = "mt-trace-time";
     time.textContent = formatOffset(entry.offset);
     const type = document.createElement("span");
-    type.className = "uw-trace-type";
+    type.className = "mt-trace-type";
     type.textContent = entry.type;
     row.append(time, type);
     if (entry.detail) {
       const detail = document.createElement("span");
-      detail.className = "uw-trace-detail";
+      detail.className = "mt-trace-detail";
       detail.textContent = entry.detail;
       row.append(detail);
     }
@@ -227,16 +245,6 @@ function renderChrome() {
   renderBalance();
   renderTrace();
   renderReceipt();
-}
-
-function setFilm(progress, status) {
-  const act = Math.min(3, Math.floor(progress * 4));
-  el.film.style.setProperty("--uw-progress", String(progress));
-  el.film.dataset.act = String(act);
-  el.film.dataset.status = status;
-  el.film.querySelectorAll(".uw-film-act").forEach((item, index) => {
-    item.dataset.active = String(index === act);
-  });
 }
 
 function startPlayer(source) {
@@ -263,7 +271,7 @@ function send(value) {
     addTrace("ledger:spent", `-${MESSAGE_COST} · reply`);
     appendMessage("user", text);
     const reply = replyFor(text);
-    appendMessage("assistant", reply, { label: COPY.scripted });
+    appendMessage("assistant", reply);
     el.announcer.textContent = reply;
     el.message.value = "";
     renderThread({ scroll: true });
@@ -358,12 +366,6 @@ function reset() {
   el.message.value = "";
   el.announcer.textContent = "";
   el.player.reset();
-  el.film.dataset.status = "idle";
-  el.film.dataset.act = "0";
-  el.film.style.setProperty("--uw-progress", "0");
-  el.film.querySelectorAll(".uw-film-act").forEach((item, index) => {
-    item.dataset.active = String(index === 0);
-  });
   el.replayNote.dataset.state = "idle";
   el.replayNote.textContent = replayNote;
   addTrace("demo:reset", "balance restored");
@@ -414,51 +416,50 @@ el.reset.addEventListener("click", reset);
 el.copy.addEventListener("click", copyReceipt);
 el.how.addEventListener("click", () => openDialog(el.howDialog));
 el.developer.addEventListener("click", () => openDialog(el.developerDialog));
+el.whyAd.addEventListener("click", () => {
+  if (el.player.status === "playing") el.player.pause("user");
+  el.whyDialog.showModal();
+});
 
 for (const button of document.querySelectorAll("[data-close]")) {
   button.addEventListener("click", () => button.closest("dialog")?.close());
 }
-for (const dialog of [el.developerDialog, el.howDialog]) {
+for (const dialog of [el.developerDialog, el.howDialog, el.whyDialog]) {
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
   });
 }
 
-el.player.addEventListener("underwrite:started", (event) => {
+el.player.addEventListener("matinee:started", (event) => {
   milestone = -1;
-  setFilm(0, "playing");
   addTrace(
-    "underwrite:started",
+    "matinee:started",
     `${Math.round(event.detail.durationMs / 1000)}s · +${event.detail.reward}`,
   );
 });
-el.player.addEventListener("underwrite:progress", (event) => {
+el.player.addEventListener("matinee:progress", (event) => {
   const detail = event.detail;
-  setFilm(detail.progress, "playing");
   const bucket = Math.floor(detail.progress * 4) * 25;
   if (bucket > 0 && bucket > milestone) {
     milestone = bucket;
-    addTrace("underwrite:progress", `${bucket}%`);
+    addTrace("matinee:progress", `${bucket}%`);
   }
 });
-el.player.addEventListener("underwrite:paused", (event) => {
-  const elapsed = Math.min(1, event.detail.elapsedMs / AD.durationMs);
-  setFilm(elapsed, "paused");
-  addTrace("underwrite:paused", event.detail.reason);
+el.player.addEventListener("matinee:paused", (event) => {
+  addTrace("matinee:paused", event.detail.reason);
 });
-el.player.addEventListener("underwrite:resumed", () => {
-  addTrace("underwrite:resumed");
+el.player.addEventListener("matinee:resumed", () => {
+  addTrace("matinee:resumed");
 });
-el.player.addEventListener("underwrite:completed", (event) => {
-  setFilm(1, "completed");
+el.player.addEventListener("matinee:completed", (event) => {
   addTrace(
-    "underwrite:completed",
+    "matinee:completed",
     `${event.detail.claim.elapsedMs}ms · nonce ${event.detail.claim.nonce.slice(0, 8)}`,
   );
   void onClaim(event.detail.claim);
 });
-el.player.addEventListener("underwrite:reset", () => {
-  setFilm(0, "idle");
+el.player.addEventListener("matinee:reset", () => {
+  addTrace("matinee:reset", "film returned to start");
 });
 
 addTrace("component:mounted", `${START_BALANCE} credits · ${MAX_ADS} watches`);

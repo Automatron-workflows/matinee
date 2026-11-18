@@ -1,16 +1,28 @@
 # Roadmap
 
-## v0.2, current
+## v0.3, current
 
-- Renamed the project to Underwrite and moved the public package, CLI, custom
-  element, events, exports and CSS prefix to the new name.
-- Added illustrative host previews for Claude, ChatGPT and Gemini style shells,
-  with a Before media card and an After host-native card.
-- Refreshed the demo screenshot, social image and poster.
+- Renamed the project to **Matinee** and moved the package, CLI, custom element,
+  events, exports and CSS prefix to the new name.
+- Replaced the typographic sun card with a real 8 second Still film, a clean
+  poster and a real video player.
+- Rebuilt the demo as a light, familiar LLM app shell with a quiet sidebar, a
+  chat header, a model scoped credit chip and a composer.
+- Added `src` and `poster` support to `<matinee-card>`, plus a sound control and
+  a custom progress bar. The film starts muted.
+- Rebuilt the host previews as Claude, ChatGPT and Gemini style windows with a
+  generic display card (Before) and a host-native film card (After).
+- Refreshed the demo screenshot, host screenshot and social image.
+- Recorded the film provenance and license in `assets/film/SOURCES.md`.
+
+## v0.2, shipped as a reference
+
+- Added illustrative host previews and refreshed the demo and social assets.
+- Kept the working inline sponsored credit flow and the single use receipt.
 
 ## v0.1, shipped as a reference
 
-- Portable `<underwrite-card>` custom element with a pausable watch, visibility and
+- Portable `<matinee-card>` custom element with a pausable watch, visibility and
   offscreen pause, progress events and a completion claim.
 - Inline placement inside the conversation with an 8 second demo watch, a model
   scoped credit chip and a transcript.

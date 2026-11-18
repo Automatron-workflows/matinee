@@ -4,8 +4,8 @@ import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  UNDERWRITE_VERSION,
-  UnderwriteError,
+  MATINEE_VERSION,
+  MatineeError,
   assertValidClaim,
   createLedger,
   creditReceipt,
@@ -23,16 +23,16 @@ const pkg = JSON.parse(
   await readFile(new URL("../package.json", import.meta.url), "utf8"),
 );
 
-const usage = `underwrite ${pkg.version}
+const usage = `matinee ${pkg.version}
 
 Validate a sponsored watch, issue a single use receipt and move a credit ledger.
 No network, accounts or API keys are used.
 
 Usage:
-  underwrite demo [--ad <file>] [--json]
-  underwrite sample [--ad <file>] [--out <file>] [--json]
-  underwrite verify <claim.json> [--ad <file>] [--now <timestamp>] [--json]
-  underwrite credit <claim.json> [--ad <file>] [--balance <n>] [--max-ads <n>] [--json]
+  matinee demo [--ad <file>] [--json]
+  matinee sample [--ad <file>] [--out <file>] [--json]
+  matinee verify <claim.json> [--ad <file>] [--now <timestamp>] [--json]
+  matinee credit <claim.json> [--ad <file>] [--balance <n>] [--max-ads <n>] [--json]
 
 Commands:
   demo      Generate a fresh claim, verify it, sign a receipt and credit a ledger.
@@ -130,7 +130,7 @@ async function loadAd(path) {
  */
 function sampleClaim(ad, now = Date.now()) {
   return {
-    version: UNDERWRITE_VERSION,
+    version: MATINEE_VERSION,
     adId: ad.id,
     sessionId: `ses_${randomBytes(12).toString("base64url")}`,
     startedAt: now - ad.durationMs,
@@ -203,15 +203,14 @@ async function main() {
 
   if (command === "verify") {
     const path = positionals[0];
-    if (!path) fail("verify needs a claim JSON file. Run underwrite --help.");
+    if (!path) fail("verify needs a claim JSON file. Run matinee --help.");
     const ad = await loadAd(flagValue(flags.ad, undefined));
     const claim = await readJson(path);
     const now = numberFlag(flags.now, Date.now());
     try {
       assertValidClaim(claim, ad, now);
     } catch (error) {
-      const code =
-        error instanceof UnderwriteError ? error.code : "claim_invalid";
+      const code = error instanceof MatineeError ? error.code : "claim_invalid";
       const message =
         error instanceof Error
           ? error.message
@@ -242,7 +241,7 @@ async function main() {
 
   if (command === "credit") {
     const path = positionals[0];
-    if (!path) fail("credit needs a claim JSON file. Run underwrite --help.");
+    if (!path) fail("credit needs a claim JSON file. Run matinee --help.");
     const ad = await loadAd(flagValue(flags.ad, undefined));
     const claim = await readJson(path);
     const balance = numberFlag(flags.balance, 10);
@@ -267,8 +266,7 @@ async function main() {
         ].join("\n") + "\n",
       );
     } catch (error) {
-      const code =
-        error instanceof UnderwriteError ? error.code : "claim_invalid";
+      const code = error instanceof MatineeError ? error.code : "claim_invalid";
       const message =
         error instanceof Error
           ? error.message
@@ -283,7 +281,7 @@ async function main() {
     return;
   }
 
-  fail(`Unknown command: ${command}. Run underwrite --help.`);
+  fail(`Unknown command: ${command}. Run matinee --help.`);
 }
 
 main().catch((error) => {

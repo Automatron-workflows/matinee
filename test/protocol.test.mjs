@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { stillAd } from "../examples/still-ad.mjs";
 import {
-  UNDERWRITE_VERSION,
-  UnderwriteError,
+  MATINEE_VERSION,
+  MatineeError,
   assertValidClaim,
   canSpend,
   createLedger,
@@ -16,17 +16,17 @@ import {
 } from "../src/protocol.mjs";
 
 const isCode = (code) => (error) =>
-  error instanceof UnderwriteError && error.code === code;
+  error instanceof MatineeError && error.code === code;
 
 function claim(overrides = {}) {
   const now = Date.now();
   return {
-    version: UNDERWRITE_VERSION,
+    version: MATINEE_VERSION,
     adId: stillAd.id,
     sessionId: "ses_test_session_01",
-    startedAt: now - 15_000,
+    startedAt: now - stillAd.durationMs,
     completedAt: now,
-    elapsedMs: 15_000,
+    elapsedMs: stillAd.durationMs,
     reward: 40,
     nonce: "nonce_abcdefghijklmnop",
     ...overrides,
@@ -53,13 +53,14 @@ test("the bundled ad JSON matches the module definition", async () => {
 test("a completed claim passes the published ad definition", () => {
   assert.doesNotThrow(() => assertValidClaim(claim(), stillAd));
   assert.doesNotThrow(() =>
-    assertValidClaim(claim({ elapsedMs: 14_900 }), stillAd),
+    assertValidClaim(claim({ elapsedMs: stillAd.durationMs - 100 }), stillAd),
   );
 });
 
 test("a short watch never becomes a valid claim", () => {
   assert.throws(
-    () => assertValidClaim(claim({ elapsedMs: 14_700 }), stillAd),
+    () =>
+      assertValidClaim(claim({ elapsedMs: stillAd.durationMs - 300 }), stillAd),
     isCode("claim_invalid"),
   );
 });
@@ -197,7 +198,7 @@ test("spending is integer only and stops at the balance", () => {
 
 test("a rejection is visible without changing the balance", () => {
   const state = createLedger(20);
-  const error = new UnderwriteError(
+  const error = new MatineeError(
     "receipt_used",
     "This receipt has already been credited.",
   );

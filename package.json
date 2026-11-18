@@ -1,23 +1,23 @@
 {
-  "name": "@automatron/underwrite",
-  "version": "0.2.0",
-  "description": "An inline sponsored credit component for LLM chat. Watch a short sponsor card, earn model credits, inspect the single use receipt.",
+  "name": "@automatron/matinee",
+  "version": "0.3.0",
+  "description": "A sponsored short film inside LLM chat. Watch the film, earn model credits, and inspect the single use receipt.",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "homepage": "https://automatron-workflows.github.io/underwrite/",
+  "homepage": "https://automatron-workflows.github.io/matinee/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Automatron-workflows/underwrite.git"
+    "url": "git+https://github.com/Automatron-workflows/matinee.git"
   },
   "bugs": {
-    "url": "https://github.com/Automatron-workflows/underwrite/issues"
+    "url": "https://github.com/Automatron-workflows/matinee/issues"
   },
   "engines": {
     "node": ">=22.12"
   },
   "bin": {
-    "underwrite": "./bin/underwrite.mjs"
+    "matinee": "./bin/matinee.mjs"
   },
   "exports": {
     ".": "./src/index.mjs",
@@ -52,20 +52,21 @@
     "test:browser": "node scripts/build-site.mjs && node scripts/browser-check.mjs",
     "check": "npm test && node scripts/check.mjs",
     "dev": "node scripts/serve.mjs",
-    "verify": "node bin/underwrite.mjs verify",
-    "credit": "node bin/underwrite.mjs credit",
-    "demo": "node bin/underwrite.mjs demo",
+    "verify": "node bin/matinee.mjs verify",
+    "credit": "node bin/matinee.mjs credit",
+    "demo": "node bin/matinee.mjs demo",
     "build:site": "node scripts/build-site.mjs"
   },
   "keywords": [
     "ads",
+    "video-ads",
     "credits",
     "llm",
     "custom-element",
+    "sponsored",
+    "native-advertising",
     "attention",
-    "sponsored-inference",
-    "underwriting",
-    "sponsored-access"
+    "chat"
   ],
   "devDependencies": {
     "playwright-core": "1.65.1"

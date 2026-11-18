@@ -10,7 +10,11 @@ const types = {
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
   ".svg": "image/svg+xml",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
   ".woff2": "font/woff2",
 };
 
@@ -36,7 +40,7 @@ export async function startServer(options = {}) {
         "content-type": types[extname(target)] ?? "application/octet-stream",
         "cache-control": "no-store",
         "content-security-policy":
-          "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'",
+          "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'",
       });
       response.end(body);
     } catch {
@@ -66,6 +70,6 @@ if (
     root: ".",
     port: Number(process.env.PORT ?? 4173),
   });
-  process.stdout.write(`Underwrite demo: ${server.url}\n`);
+  process.stdout.write(`Matinee demo: ${server.url}\n`);
   process.stdout.write("Press Ctrl+C to stop.\n");
 }

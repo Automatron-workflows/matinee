@@ -8,236 +8,302 @@
     />
     <meta
       name="description"
-      content="Underwrite: an inline sponsored credit component for LLM chat. Watch a short sponsored message, earn free credits for the selected model, inspect the receipt and the ledger."
+      content="Matinee puts a sponsored short film inside an AI conversation. Watch the film, earn free credits for the model you want, and inspect the single use receipt."
     />
-    <meta name="theme-color" content="#0b0b0a" />
+    <meta name="theme-color" content="#f3efe6" />
+    <meta name="color-scheme" content="light" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <meta name="referrer" content="no-referrer" />
-    <title>Underwrite | Attention, underwritten.</title>
+    <title>Matinee | The short film that pays for the answer.</title>
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Underwrite" />
-    <meta property="og:title" content="Underwrite | Attention, underwritten." />
+    <meta property="og:site_name" content="Matinee" />
+    <meta
+      property="og:title"
+      content="Matinee | The short film that pays for the answer."
+    />
     <meta
       property="og:description"
-      content="An inline sponsored placement in the chat. Watch a short message. Earn free credits for the selected model. Inspect the receipt and the ledger."
+      content="A sponsored film inside the conversation. Watch it once, earn credits for the model you want, and keep the receipt."
     />
     <meta
       property="og:image"
-      content="https://automatron-workflows.github.io/underwrite/assets/underwrite-og.png"
+      content="https://automatron-workflows.github.io/matinee/assets/matinee-og.png"
     />
     <meta
       property="og:image:alt"
-      content="Underwrite: Attention, underwritten, with a rising sun and a forty credit meter."
+      content="Matinee: a sponsored film card inside a chat, with a play button and forty credits."
     />
     <meta
       property="og:url"
-      content="https://automatron-workflows.github.io/underwrite/"
+      content="https://automatron-workflows.github.io/matinee/"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:image"
-      content="https://automatron-workflows.github.io/underwrite/assets/underwrite-og.png"
+      content="https://automatron-workflows.github.io/matinee/assets/matinee-og.png"
     />
-    <meta name="color-scheme" content="dark" />
     <link
       rel="canonical"
-      href="https://automatron-workflows.github.io/underwrite/"
+      href="https://automatron-workflows.github.io/matinee/"
     />
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="styles.css" />
     <script type="module" src="app.mjs"></script>
   </head>
-  <body class="uw-experience">
-    <a class="uw-skip" href="#demo">Skip to the demo</a>
-    <p class="uw-sr-only" id="announcer" role="status" aria-live="polite"></p>
-    <div class="uw-wrap">
-      <header class="uw-top">
-        <a class="uw-wordmark" href="#demo">
-          <span class="uw-mark" aria-hidden="true">u</span>
-          underwrite
-        </a>
-        <nav class="uw-top-nav" aria-label="Underwrite">
-          <a href="https://github.com/Automatron-workflows/underwrite"
-            >GitHub ↗</a
-          >
-        </nav>
-      </header>
+  <body class="mt-page">
+    <a class="mt-skip" href="#app">Skip to the demo</a>
+    <p class="mt-sr-only" id="announcer" role="status" aria-live="polite"></p>
 
-      <main>
-        <section class="uw-hero" aria-labelledby="uw-title">
-          <h1 id="uw-title">Attention, underwritten.</h1>
-          <p class="uw-subtitle">
-            Watch a sponsored message. Earn free credits for Sage Mini.
-          </p>
-        </section>
-
-        <section
-          class="uw-demo"
-          id="demo"
-          tabindex="-1"
-          aria-label="Inline sponsored credit demo"
+    <header class="mt-site-head">
+      <a class="mt-wordmark" href="./" aria-label="Matinee home">
+        <span class="mt-mark" aria-hidden="true">
+          <span class="mt-mark-play"></span>
+        </span>
+        matinee
+      </a>
+      <nav class="mt-site-nav" aria-label="Matinee">
+        <span class="mt-live-pill"
+          ><span aria-hidden="true"></span>Live demo</span
         >
-          <div class="uw-device">
-            <div class="uw-device-bar">
-              <div class="uw-host">
-                <span class="uw-host-mark" aria-hidden="true">s</span>
-                <span>
-                  <b>Sage</b>
-                  <small>Mini · ad supported</small>
-                </span>
-              </div>
-              <div class="uw-credit-chip" aria-label="Credit balance">
-                <span id="balance">10</span><small>credits</small>
-              </div>
+        <a href="hosts.html">Host previews</a>
+        <a href="https://github.com/Automatron-workflows/matinee">GitHub ↗</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="mt-hero" aria-labelledby="mt-title">
+        <p class="mt-kicker">Sponsored film · Model credits</p>
+        <h1 id="mt-title">The short film that pays for the answer.</h1>
+        <p class="mt-lede">
+          A sponsored film inside the conversation. Watch it once, earn credits
+          for the model you want, and keep the receipt.
+        </p>
+      </section>
+
+      <section class="mt-app" id="app" tabindex="-1" aria-label="Matinee demo">
+        <aside class="mt-sidebar" aria-label="Conversations">
+          <div class="mt-sidebar-head">
+            <span class="mt-app-mark" aria-hidden="true"
+              ><span class="mt-mark-play"></span
+            ></span>
+            <span class="mt-app-name">matinee</span>
+            <button class="mt-new" type="button" aria-label="New chat">
+              +
+            </button>
+          </div>
+          <nav class="mt-history" aria-label="Recent conversations">
+            <p class="mt-history-label">Today</p>
+            <a class="mt-history-item is-active" href="#app">Deep work</a>
+            <a class="mt-history-item" href="#app">Launch plan</a>
+            <a class="mt-history-item" href="#app">Reading list</a>
+            <p class="mt-history-label">Yesterday</p>
+            <a class="mt-history-item" href="#app">Weekend trip</a>
+            <a class="mt-history-item" href="#app">Budget review</a>
+          </nav>
+          <div class="mt-sidebar-foot">
+            <div class="mt-plan">
+              <span class="mt-plan-dot" aria-hidden="true"></span>
+              <span><b>Free plan</b><small>Ad supported</small></span>
             </div>
-
-            <div class="uw-chat">
-              <div class="uw-messages" id="messages">
-                <div
-                  class="uw-log"
-                  id="log"
-                  role="group"
-                  aria-label="Demo conversation"
-                >
-                  <div class="uw-msg uw-msg-assistant">
-                    <span class="uw-avatar" aria-hidden="true">s</span>
-                    <div class="uw-bubble">
-                      <p>
-                        A reply costs 10 credits. Ask anything, or watch the
-                        sponsored card to earn 40 free credits for Sage Mini.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div class="uw-msg uw-msg-user">
-                    <div class="uw-bubble">
-                      <p>How do I focus for a deep work block?</p>
-                    </div>
-                  </div>
-
-                  <div class="uw-msg uw-msg-assistant">
-                    <span class="uw-avatar" aria-hidden="true">s</span>
-                    <div class="uw-bubble">
-                      <p>
-                        Try a 25 minute block. One task. No feed. Take a five
-                        minute break and repeat.
-                      </p>
-                      <span class="uw-label">Demo response</span>
-                    </div>
-                  </div>
-
-                  <div class="uw-ad-block" id="ad-block">
-                    <underwrite-card
-                      id="player"
-                      ad-id="still-inline"
-                      sponsor="Still"
-                      title="A quieter way to start."
-                      duration="8"
-                      reward="40"
-                    >
-                      <div
-                        class="uw-film"
-                        id="film"
-                        data-act="0"
-                        data-status="idle"
-                        style="--uw-progress: 0"
-                        aria-hidden="true"
-                      >
-                        <div class="uw-film-glow"></div>
-                        <div class="uw-film-sun"></div>
-                        <div class="uw-film-horizon"></div>
-                        <div class="uw-film-copy">
-                          <p class="uw-film-act" data-active="true">
-                            <span class="uw-film-line">Still.</span
-                            ><span class="uw-film-note"
-                              >A quieter way to start.</span
-                            >
-                          </p>
-                          <p class="uw-film-act">
-                            <span class="uw-film-line">One task.</span
-                            ><span class="uw-film-note"
-                              >One timer. No feed.</span
-                            >
-                          </p>
-                          <p class="uw-film-act">
-                            <span class="uw-film-line">Four hours.</span
-                            ><span class="uw-film-note">Kept.</span>
-                          </p>
-                          <p class="uw-film-act">
-                            <span class="uw-film-line">Try a week.</span
-                            ><span class="uw-film-note">still.example</span>
-                          </p>
-                        </div>
-                      </div>
-                    </underwrite-card>
-                    <details class="uw-transcript">
-                      <summary>Read the sponsored message</summary>
-                      <p>
-                        Still. A quieter way to start. One task. One timer. No
-                        feed. Four hours. Kept. Try a week. still.example
-                      </p>
-                      <p class="uw-transcript-note">
-                        Still is a fictional product used for this
-                        demonstration. Sponsored credits apply to Sage Mini.
-                      </p>
-                    </details>
-                  </div>
-
-                  <div class="uw-thread" id="thread"></div>
-                </div>
-              </div>
-              <form class="uw-composer" id="composer">
-                <div class="uw-input-row">
-                  <input
-                    id="message"
-                    aria-label="Message"
-                    autocomplete="off"
-                    spellcheck="false"
-                    placeholder="Ask about Underwrite"
-                  />
-                  <button class="uw-send" id="send" type="submit">Send</button>
-                </div>
-              </form>
+            <div class="mt-profile">
+              <span class="mt-avatar-sm" aria-hidden="true">M</span>
+              <span>Matthias</span>
+              <span class="mt-profile-more" aria-hidden="true">···</span>
             </div>
           </div>
-        </section>
-      </main>
+        </aside>
 
-      <footer class="uw-footer">
-        <p class="uw-footer-note">
-          Demo issuer. Fictional sponsor. No network.
-        </p>
-        <nav class="uw-footer-nav" aria-label="About Underwrite">
-          <button
-            id="how"
-            type="button"
-            aria-haspopup="dialog"
-            aria-controls="how-dialog"
-          >
-            How it works
-          </button>
-          <button
-            id="developer"
-            type="button"
-            aria-haspopup="dialog"
-            aria-controls="developer-dialog"
-          >
-            Developer
-          </button>
-          <a href="hosts.html">Host previews</a>
-          <span>Automatron · MIT</span>
-        </nav>
-      </footer>
-    </div>
+        <div class="mt-main">
+          <header class="mt-chat-head">
+            <div class="mt-model">
+              <span class="mt-model-mark" aria-hidden="true">s</span>
+              <span class="mt-model-copy">
+                <b>Sage</b>
+                <small>Sage Mini · Ad supported</small>
+              </span>
+              <span class="mt-model-chevron" aria-hidden="true">⌄</span>
+            </div>
+            <div class="mt-head-actions">
+              <div
+                class="mt-credit-chip"
+                aria-label="Credit balance for Sage Mini"
+              >
+                <span class="mt-coin" aria-hidden="true"></span>
+                <span><b id="balance">10</b><small>credits</small></span>
+              </div>
+              <button
+                class="mt-icon-btn"
+                type="button"
+                aria-label="Share conversation"
+              >
+                ↗
+              </button>
+              <button
+                class="mt-icon-btn"
+                type="button"
+                aria-label="More options"
+              >
+                ···
+              </button>
+            </div>
+          </header>
 
-    <dialog class="uw-dialog" id="how-dialog" aria-labelledby="how-title">
-      <div class="uw-dialog-head">
+          <div class="mt-scroll" id="messages">
+            <div
+              class="mt-thread"
+              id="log"
+              role="group"
+              aria-label="Demo conversation"
+            >
+              <div class="mt-msg mt-msg-assistant">
+                <span class="mt-avatar" aria-hidden="true">s</span>
+                <div class="mt-msg-body">
+                  <p>
+                    A reply costs 10 credits. Ask anything, or watch the
+                    sponsored film to earn 40 credits for Sage Mini.
+                  </p>
+                </div>
+              </div>
+
+              <div class="mt-msg mt-msg-user">
+                <div class="mt-msg-body">
+                  <p>How do I focus for a deep work block?</p>
+                </div>
+              </div>
+
+              <div class="mt-msg mt-msg-assistant">
+                <span class="mt-avatar" aria-hidden="true">s</span>
+                <div class="mt-msg-body">
+                  <p>
+                    Try a 25 minute block. One task. No feed. Take a five minute
+                    break and repeat.
+                  </p>
+                  <div class="mt-msg-meta">
+                    <span>Demo response</span>
+                    <span class="mt-msg-actions" aria-hidden="true"
+                      >⧉ &nbsp;↻ &nbsp;♡</span
+                    >
+                  </div>
+                </div>
+              </div>
+
+              <article class="mt-ad" aria-label="Sponsored film from Still">
+                <div class="mt-ad-top">
+                  <span class="mt-ad-label"
+                    ><span class="mt-ad-dot" aria-hidden="true"></span
+                    >Sponsored</span
+                  >
+                  <button class="mt-ad-why" id="why-ad" type="button">
+                    Why this ad?
+                  </button>
+                </div>
+                <matinee-card
+                  id="player"
+                  ad-id="still-matinee"
+                  sponsor="Still"
+                  title="A quieter way to start."
+                  src="assets/still-matinee.mp4"
+                  poster="assets/still-matinee.jpg"
+                  duration="8"
+                  reward="40"
+                ></matinee-card>
+                <div class="mt-ad-foot">
+                  <div class="mt-ad-brand">
+                    <span class="mt-ad-brand-mark">still</span>
+                    <span class="mt-ad-brand-copy"
+                      >A quieter way to start.</span
+                    >
+                  </div>
+                  <span class="mt-ad-scope">40 credits · Sage Mini</span>
+                </div>
+                <details class="mt-transcript">
+                  <summary>Read the film transcript</summary>
+                  <p>
+                    “The morning starts before the feed. One task. One hour. A
+                    quieter way to start.”
+                  </p>
+                  <p class="mt-transcript-note">
+                    Still is a fictional focus app. The film is a demo. Credits
+                    apply to Sage Mini.
+                  </p>
+                </details>
+              </article>
+
+              <div class="mt-thread-live" id="thread"></div>
+            </div>
+          </div>
+
+          <div class="mt-composer-wrap">
+            <form class="mt-composer" id="composer">
+              <div class="mt-composer-row">
+                <button
+                  class="mt-composer-icon"
+                  type="button"
+                  aria-label="Attach a file"
+                >
+                  +
+                </button>
+                <input
+                  id="message"
+                  aria-label="Message"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="Message Sage…"
+                />
+                <button
+                  class="mt-composer-icon"
+                  type="button"
+                  aria-label="Voice input"
+                >
+                  ◉
+                </button>
+                <button class="mt-send" id="send" type="submit">Send</button>
+              </div>
+            </form>
+            <p class="mt-composer-note">
+              Sage Mini can make mistakes. Check important info.
+              <span>Ad-supported · 10 credits per reply.</span>
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="mt-site-foot">
+      <p>
+        Demo issuer. Fictional sponsor. No network. The film is licensed stock
+        footage and a designed end card.
+      </p>
+      <nav aria-label="About Matinee">
+        <button
+          id="how"
+          type="button"
+          aria-haspopup="dialog"
+          aria-controls="how-dialog"
+        >
+          How it works
+        </button>
+        <button
+          id="developer"
+          type="button"
+          aria-haspopup="dialog"
+          aria-controls="developer-dialog"
+        >
+          Developer
+        </button>
+        <a href="hosts.html">Host previews</a>
+        <span>Automatron · MIT</span>
+      </nav>
+    </footer>
+
+    <dialog class="mt-dialog" id="how-dialog" aria-labelledby="how-title">
+      <div class="mt-dialog-head">
         <h2 id="how-title">How it works</h2>
         <button
-          class="uw-dialog-close"
+          class="mt-dialog-close"
           type="button"
           data-close
           aria-label="Close"
@@ -245,20 +311,20 @@
           ×
         </button>
       </div>
-      <div class="uw-dialog-body">
-        <dl class="uw-how">
+      <div class="mt-dialog-body">
+        <dl class="mt-how">
           <div>
             <dt>Placement</dt>
             <dd>
-              A sponsored card inside the conversation. It is labelled, supplied
-              by the host and never presented as a model answer.
+              A sponsored film between turns. It is labelled, supplied by the
+              host and never presented as a model answer.
             </dd>
           </div>
           <div>
             <dt>Watch</dt>
             <dd>
-              A sponsored message. The player pauses when you leave the tab or
-              the card leaves the view.
+              An 8 second film. The player pauses when you leave the tab or the
+              card leaves the view. It does not auto resume.
             </dd>
           </div>
           <div>
@@ -271,16 +337,16 @@
           <div>
             <dt>Credit</dt>
             <dd>
-              The ledger adds 40 free credits once. Replays, short watches and
-              session caps are refused. Sponsored credits apply to Sage Mini.
+              The ledger adds 40 credits for Sage Mini once. Replays, short
+              watches and session caps are refused.
             </dd>
           </div>
         </dl>
-        <p class="uw-dialog-note">
+        <p class="mt-dialog-note">
           Demo issuer. Fictional sponsor. No network. Production needs a server
           side verifier and an ad network proof.
           <a
-            href="https://github.com/Automatron-workflows/underwrite/blob/main/docs/PROTOCOL.md"
+            href="https://github.com/Automatron-workflows/matinee/blob/main/docs/PROTOCOL.md"
             >Read the protocol ↗</a
           >
         </p>
@@ -288,14 +354,14 @@
     </dialog>
 
     <dialog
-      class="uw-dialog uw-dialog-wide"
+      class="mt-dialog mt-dialog-wide"
       id="developer-dialog"
       aria-labelledby="developer-title"
     >
-      <div class="uw-dialog-head">
+      <div class="mt-dialog-head">
         <h2 id="developer-title">Developer</h2>
         <button
-          class="uw-dialog-close"
+          class="mt-dialog-close"
           type="button"
           data-close
           aria-label="Close"
@@ -303,28 +369,28 @@
           ×
         </button>
       </div>
-      <div class="uw-dialog-body">
-        <div class="uw-dialog-actions">
+      <div class="mt-dialog-body">
+        <div class="mt-dialog-actions">
           <button id="replay" type="button" disabled>
             Replay the last receipt
           </button>
           <button id="reset" type="button">Reset the demo</button>
         </div>
 
-        <div class="uw-inspect-grid">
-          <div class="uw-events">
-            <div class="uw-code-head">
+        <div class="mt-inspect-grid">
+          <div class="mt-events">
+            <div class="mt-code-head">
               <h3>Event trace</h3>
               <span>latest first</span>
             </div>
             <ol id="trace" aria-label="Event trace"></ol>
-            <p class="uw-replay-note" id="replay-note" data-state="idle">
+            <p class="mt-replay-note" id="replay-note" data-state="idle">
               The ledger must refuse a replayed receipt.
             </p>
           </div>
 
-          <div class="uw-receipt">
-            <div class="uw-code-head">
+          <div class="mt-receipt">
+            <div class="mt-code-head">
               <h3>Receipt</h3>
               <button id="copy" type="button" disabled>Copy</button>
             </div>
@@ -332,19 +398,21 @@
           </div>
         </div>
 
-        <div class="uw-snippets">
+        <div class="mt-snippets">
           <div>
-            <h3>Inline placement</h3>
+            <h3>Inline film</h3>
             <pre>
 &lt;div class="conversation"&gt;
   &lt;assistant-message&gt;...&lt;/assistant-message&gt;
-  &lt;underwrite-card
-    ad-id="still-inline"
+  &lt;matinee-card
+    ad-id="still-matinee"
     sponsor="Still"
+    title="A quieter way to start."
+    src="assets/still-matinee.mp4"
+    poster="assets/still-matinee.jpg"
     duration="8"
     reward="40"&gt;
-    &lt;!-- brand logo, image or video --&gt;
-  &lt;/underwrite-card&gt;
+  &lt;/matinee-card&gt;
   &lt;assistant-message&gt;...&lt;/assistant-message&gt;
 &lt;/div&gt;</pre>
           </div>
@@ -363,8 +431,41 @@ ledger = next.state;</pre>
       </div>
     </dialog>
 
+    <dialog
+      class="mt-dialog mt-dialog-small"
+      id="why-dialog"
+      aria-labelledby="why-title"
+    >
+      <div class="mt-dialog-head">
+        <h2 id="why-title">Why this ad?</h2>
+        <button
+          class="mt-dialog-close"
+          type="button"
+          data-close
+          aria-label="Close"
+        >
+          ×
+        </button>
+      </div>
+      <div class="mt-dialog-body">
+        <p>
+          Still is a fictional focus app created for this demo. The placement is
+          sponsored and labelled. Matinee does not read the conversation, target
+          the film or send data anywhere.
+        </p>
+        <p>
+          The sponsor covers 40 credits for Sage Mini. The receipt is bound to
+          one ad, one session and one model, and it can be used once.
+        </p>
+        <p class="mt-dialog-note">
+          This is a demo issuer. No advertiser, payment or real credit is
+          connected.
+        </p>
+      </div>
+    </dialog>
+
     <noscript>
-      <p class="uw-noscript">
+      <p class="mt-noscript">
         Enable JavaScript to run the local demo. No account, network or API key
         is required.
       </p>
