@@ -256,7 +256,7 @@ scripts/               dev server, static check, site build, browser check
 
 ## Status
 
-v0.3 is published as a public Automatron reference:
+v0.3.1 is published as a public Automatron reference:
 https://automatron-workflows.github.io/matinee/. The source is public on
 GitHub. The npm package remains `private: true` until the owner chooses a
 distribution route.

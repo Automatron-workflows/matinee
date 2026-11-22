@@ -69,6 +69,9 @@ const template = `
   .fallback[hidden] {
     display: none;
   }
+  .media.is-idle {
+    visibility: hidden;
+  }
   .fallback {
     position: absolute;
     inset: 0;
@@ -483,6 +486,7 @@ export class MatineeElement extends HTMLElementBase {
     };
     this.#refs = {
       frame: query(".frame"),
+      stage: query(".stage"),
       video: query("video"),
       fallback: query(".fallback"),
       fallbackSponsor: query(".fallback-sponsor"),
@@ -847,6 +851,7 @@ export class MatineeElement extends HTMLElementBase {
   #setStatus(status) {
     this.#status = status;
     this.dataset["status"] = status;
+    this.#refs.video.classList.toggle("is-idle", status === "idle");
     this.#refs.idle.classList.toggle("hidden", status !== "idle");
     this.#refs.paused.classList.toggle("hidden", status !== "paused");
     this.#refs.complete.classList.toggle("hidden", status !== "completed");
@@ -863,10 +868,18 @@ export class MatineeElement extends HTMLElementBase {
     const src = this.getAttribute("src");
     const poster = this.getAttribute("poster");
     const video = this.#refs.video;
+    const stage = this.#refs.stage;
     video.muted = this.#muted;
     video.playsInline = true;
-    if (poster) video.poster = poster;
-    else video.removeAttribute("poster");
+    if (poster) {
+      video.poster = poster;
+      stage.style.backgroundImage = `url("${poster}")`;
+      stage.style.backgroundSize = "cover";
+      stage.style.backgroundPosition = "center";
+    } else {
+      video.removeAttribute("poster");
+      stage.style.backgroundImage = "";
+    }
     if (src) {
       if (video.getAttribute("src") !== src) {
         video.setAttribute("src", src);

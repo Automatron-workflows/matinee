@@ -1,6 +1,6 @@
 {
   "name": "@automatron/matinee",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A sponsored short film inside LLM chat. Watch the film, earn model credits, and inspect the single use receipt.",
   "private": true,
   "type": "module",

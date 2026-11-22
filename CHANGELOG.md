@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- Guarantee the clean film poster on first paint by using it as the player
+  stage background while the video is idle. This avoids a black frame after
+  metadata loads on a slower connection.
+
 ## 0.3.0
 
 - Renamed the project to **Matinee**, with the line **The short film that pays
