@@ -264,12 +264,13 @@ scripts/               dev server, static check, site build, browser check
 
 ## Status
 
-v0.4 is in development. v0.3.1 is published as a public Automatron reference:
+v0.4 is published as a public Automatron reference:
 https://automatron-workflows.github.io/matinee/. The source is public on
 GitHub. The npm package remains `private: true` until the owner chooses a
 distribution route.
 
-The next tests should run with a real ad network verifier, a server side cap,
-and a short user study of whether the exchange, the model scope and the film
-placement are understood without opening How it works. The host page is an
-authored illustration; the working player and reward flow stay on the demo.
+The next tests should run with an ad network proof, an authenticated account
+binding, a durable transactional store and a short user study of whether the
+exchange, the model scope and the film placement are understood without opening
+How it works. The host page is an authored illustration; the working player and
+reward flow stay on the demo.
