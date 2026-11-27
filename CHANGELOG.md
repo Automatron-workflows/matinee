@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.2
+
+- Quieted the host page. The hero and contract copy are gone. The page is a
+  host rail, a Before and After comparison and the stage, with a one line
+  trademark note.
+
 ## 0.5.1
 
 - Removed the site header and footer from the demo. The app shell is the page.
