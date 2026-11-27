@@ -149,11 +149,37 @@ main,
 .mt-site-nav a:hover {
   color: var(--ink);
 }
+/* Icon controls */
+.mt-icon-btn,
+.mt-icon-link {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid #e6dece;
+  border-radius: 9px;
+  background: transparent;
+  color: #6d675c;
+  cursor: pointer;
+  text-decoration: none;
+}
+.mt-icon-btn:hover,
+.mt-icon-link:hover {
+  background: #f6f0e4;
+  color: var(--ink);
+}
+.mt-icon-btn svg,
+.mt-icon-link svg {
+  width: 16px;
+  height: 16px;
+}
+
 /* App shell */
 .mt-app {
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
-  height: min(820px, calc(100vh - 150px));
+  height: min(780px, calc(100vh - 130px));
   min-height: 620px;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -439,12 +465,17 @@ main,
   font: 600 9px/1 var(--sans);
 }
 .mt-msg-body {
-  max-width: 660px;
-  color: #2a2824;
-  font-size: 14px;
-  line-height: 1.6;
+  display: grid;
+  flex: 1;
+  gap: 7px;
+  max-width: 420px;
+  padding-top: 5px;
 }
 .mt-msg-body p {
+  margin: 0;
+}
+.mt-msg .mt-bar {
+  height: 10px;
   margin: 0;
 }
 .mt-msg-user .mt-msg-body {
@@ -469,17 +500,24 @@ main,
   opacity: 0.65;
 }
 .mt-system {
-  width: fit-content;
-  max-width: 100%;
-  margin: 10px auto 15px;
-  padding: 7px 11px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 6px auto 14px;
+  padding: 0;
   border: 1px solid #dbe4d7;
-  border-radius: 999px;
+  border-radius: 50%;
   background: #eef3ea;
   color: #3f5a46;
-  font: 500 9px/1.4 var(--mono);
-  letter-spacing: 0.03em;
-  text-align: center;
+  font-size: 0;
+}
+.mt-system::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 .mt-system[data-tone="reject"] {
   border-color: #eed4cd;
@@ -520,6 +558,7 @@ matinee-card[data-format="text"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-width: 32px;
   min-height: 32px;
   padding: 0 11px;
   border: 0;
@@ -637,16 +676,21 @@ matinee-card[data-format="text"] {
   color: var(--ink);
 }
 .mt-send {
+  display: grid;
+  place-items: center;
   flex: none;
-  min-width: 52px;
+  width: 34px;
   height: 34px;
-  padding: 0 13px;
+  padding: 0;
   border: 0;
   border-radius: 9px;
   background: var(--green);
   color: #f7f1e3;
-  font: 600 11px/1 var(--sans);
   cursor: pointer;
+}
+.mt-send svg {
+  width: 16px;
+  height: 16px;
 }
 .mt-send:hover {
   background: #2b4b3d;
@@ -1013,15 +1057,8 @@ matinee-card[data-format="text"] {
   .mt-msg-user .mt-msg-body {
     max-width: 86%;
   }
-  .mt-composer-icon[aria-label="Attach a file"],
-  .mt-composer-icon[aria-label="Voice input"] {
-    display: none;
-  }
   .mt-composer-row {
     padding: 6px;
-  }
-  .mt-send {
-    min-width: 48px;
   }
   .mt-site-foot nav {
     gap: 2px 10px;

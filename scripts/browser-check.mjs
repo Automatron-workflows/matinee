@@ -163,7 +163,10 @@ try {
   await page.waitForFunction(
     () => document.querySelector("#balance")?.textContent?.trim() === "0",
   );
-  assert.equal(await text("#send"), "Earn 40");
+  assert.equal(
+    await page.locator("#send").getAttribute("aria-label"),
+    "Earn 40 credits",
+  );
   assert.equal(await page.locator("#message").isDisabled(), true);
   assert.equal(
     await page.evaluate(
@@ -210,7 +213,12 @@ try {
     { timeout: 30_000 },
   );
   assert.equal(await text("#balance"), "40");
-  assert.match(await text("#messages"), /Receipt verified/);
+  const credited = await page.evaluate(() =>
+    Array.from(document.querySelectorAll(".mt-system")).some((node) =>
+      (node.getAttribute("aria-label") ?? "").includes("Receipt verified"),
+    ),
+  );
+  assert.equal(credited, true);
   assert.equal(await adStatus(), "completed");
   assert.equal((await videoState()).paused, true);
   assert.equal(await page.locator("#replay").isEnabled(), true);
@@ -229,7 +237,12 @@ try {
   await page.locator("#replay").click();
   assert.equal(await text("#balance"), "40");
   assert.match(await text("#replay-note"), /receipt_used/);
-  assert.match(await text("#thread"), /Replay rejected/);
+  const replayRejected = await page.evaluate(() =>
+    Array.from(document.querySelectorAll(".mt-system")).some((node) =>
+      (node.getAttribute("aria-label") ?? "").includes("Replay rejected"),
+    ),
+  );
+  assert.equal(replayRejected, true);
 
   await page.locator("#reset").click();
   assert.equal(await text("#balance"), "10");
@@ -270,9 +283,9 @@ try {
     viewport: innerWidth,
     app: document.querySelector("#app")?.getBoundingClientRect().width,
     sidebar: getComputedStyle(document.querySelector(".mt-sidebar")).display,
-    nav: Array.from(document.querySelectorAll(".mt-site-nav a")).map(
+    nav: Array.from(document.querySelectorAll(".mt-head-actions a")).map(
       (link) => ({
-        label: link.textContent.trim(),
+        label: link.getAttribute("aria-label"),
         display: getComputedStyle(link).display,
       }),
     ),

@@ -46,9 +46,7 @@ const CREATIVES = {
 };
 
 const COPY = {
-  placeholder: "Message Sage…",
-  placeholderLocked: "Watch the film to keep going",
-  earn: "Earn 40",
+  earn: "Earn 40 credits",
   replies: {
     cost: "10 credits per reply. A film earns 40.",
     why: "A sponsor covers the model. You watch. The ledger moves.",
@@ -164,8 +162,16 @@ function createMessageRow(message) {
   const body = document.createElement("div");
   body.className = "mt-msg-body";
   const text = document.createElement("p");
+  text.className = "mt-sr-only";
   text.textContent = message.body;
   body.append(text);
+  const bars = message.role === "user" ? 1 : 2;
+  for (let index = 0; index < bars; index += 1) {
+    const bar = document.createElement("span");
+    bar.className = `mt-bar ${index === 0 ? "w-70" : "w-40"}`;
+    bar.setAttribute("aria-hidden", "true");
+    body.append(bar);
+  }
   row.append(body);
   return row;
 }
@@ -177,7 +183,9 @@ function renderThread({ scroll = false } = {}) {
       const row = document.createElement("div");
       row.className = "mt-system";
       row.dataset.tone = message.tone ?? "credit";
-      row.textContent = message.body;
+      row.setAttribute("role", "img");
+      row.setAttribute("aria-label", message.body);
+      row.title = message.body;
       el.thread.append(row);
       continue;
     }
@@ -189,11 +197,13 @@ function renderThread({ scroll = false } = {}) {
 function updateSend() {
   const locked = ledger.balance < MESSAGE_COST;
   const canEarn = remainingAds(ledger, MAX_ADS) > 0;
-  el.send.textContent = locked
+  const label = locked
     ? canEarn
       ? COPY.earn
-      : "Session limit"
+      : "Session limit reached"
     : "Send";
+  el.send.setAttribute("aria-label", label);
+  el.send.setAttribute("title", label);
   el.send.disabled =
     (!locked && !el.message.value.trim()) || (locked && !canEarn);
 }
@@ -203,7 +213,6 @@ function renderBalance() {
   el.player.disabled = remainingAds(ledger, MAX_ADS) === 0;
   el.balance.textContent = formatCredits(ledger.balance);
   el.message.disabled = locked;
-  el.message.placeholder = locked ? COPY.placeholderLocked : COPY.placeholder;
   updateSend();
 }
 

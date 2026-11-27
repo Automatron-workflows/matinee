@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.1
+
+- Removed the site header and footer from the demo. The app shell is the page.
+- Made the conversation itself abstract: grey bars for the assistant and user
+  turns, with screen reader text kept on each row.
+- Made the format switcher icon only, with labelled controls for film, logo,
+  image and text.
+- Reduced the composer to one input and one send icon.
+- Moved the model, credit chip, Developer, How it works, Host previews and
+  GitHub controls into the chat header as icon controls.
+
 ## 0.5.0
 
 - Removed the hero and almost all page copy. The app shell is now the page.
