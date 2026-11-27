@@ -1,7 +1,7 @@
 {
   "name": "@automatron/matinee",
-  "version": "0.3.1",
-  "description": "A sponsored short film inside LLM chat. Watch the film, earn model credits, and inspect the single use receipt.",
+  "version": "0.4.0",
+  "description": "A sponsored short film inside LLM chat. Watch the film, earn model credits, inspect the single use receipt, and run a real server verifier.",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -30,6 +30,7 @@
     "bin",
     "examples",
     "docs",
+    "server",
     "assets",
     "index.html",
     "styles.css",
@@ -55,7 +56,8 @@
     "verify": "node bin/matinee.mjs verify",
     "credit": "node bin/matinee.mjs credit",
     "demo": "node bin/matinee.mjs demo",
-    "build:site": "node scripts/build-site.mjs"
+    "build:site": "node scripts/build-site.mjs",
+    "serve": "node server/index.mjs"
   },
   "keywords": [
     "ads",

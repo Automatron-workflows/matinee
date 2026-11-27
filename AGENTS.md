@@ -20,6 +20,8 @@ Do not add a real ad network, targeting, telemetry, payments, authentication or
 a hosted service as incidental cleanup. Use [the roadmap](docs/ROADMAP.md) to
 choose the next bounded improvement. Keep measured evidence separate from claims:
 the demo issuer is public, the sponsor is fictional and credits are not money.
+The server verifier in `server/` owns a real secret; never commit one or ship it
+to a client.
 
 ## Work loop
 
@@ -46,6 +48,13 @@ the demo issuer is public, the sponsor is fictional and credits are not money.
 - `src/element.mjs` is the only browser component. It owns the watch clock, not
   the balance, the model scope or the placement decision. It must never read a
   credit balance or call the issuer.
+- `server/` is Node only. It is never imported by the browser component, the
+  demo, the CLI or the tests that run in the browser. The server secret is read
+  from `MATINEE_SERVER_SECRET` and is never committed, bundled or shipped to a
+  client.
+- The in memory session store in `server/verifier.mjs` is an example, not a
+  production ledger. A rejected credit must leave the session unchanged; keep
+  that guarantee in any replacement.
 - The host inserts the element between turns. Do not move or recreate it while
   it is playing; that resets the watch and the observer. Keep the card stable
   while the conversation appends.

@@ -11,6 +11,8 @@ const required = [
   "src/protocol.mjs",
   "src/issuer.mjs",
   "src/element.mjs",
+  "server/index.mjs",
+  "server/verifier.mjs",
   "examples/ad.json",
   "examples/still-ad.mjs",
   "assets/mark.svg",
@@ -38,6 +40,8 @@ if (Object.keys(packageJson.dependencies ?? {}).length > 0)
 const sources = [
   "app.mjs",
   "hosts.mjs",
+  "server/verifier.mjs",
+  "server/index.mjs",
   "src/protocol.mjs",
   "src/issuer.mjs",
   "src/element.mjs",

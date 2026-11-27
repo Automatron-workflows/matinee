@@ -1,6 +1,19 @@
 # Roadmap
 
-## v0.3, current
+## v0.4, current
+
+- Added a small Node HTTP verifier in `server/` that owns a server secret,
+  validates a completion claim against the published ad, checks a session and
+  credits a ledger transactionally.
+- Added an in memory session store with per session used receipts, nonces and a
+  cap. A rejected credit leaves the session unchanged.
+- Added `POST /matinee/verify`, `POST /matinee/redeem` and `GET /health`, with
+  machine readable error codes and status mapping.
+- Added Node tests for the happy path, replay, nonce reuse, cap, short watch,
+  tampered receipt, demo issuer refusal and malformed requests.
+- Kept the verifier separate from the browser demo and the deployed Pages site.
+
+## v0.3, shipped as a reference
 
 - Renamed the project to **Matinee** and moved the package, CLI, custom element,
   events, exports and CSS prefix to the new name.
@@ -36,30 +49,27 @@
 
 ## Next, in order
 
-1. **Server verifier example.** Add a small Node HTTP verifier that owns the
-   secret, checks a session and credits a ledger transactionally. Keep it
-   separate from the demo.
-2. **Model scoped wallet.** Define a wallet that stores credits against a model
+1. **Model scoped wallet.** Define a wallet that stores credits against a model
    or tier and refuses a spend against another model. Add tests for switching.
-3. **Session store contract.** Define the minimum server state for used
+2. **Session store contract.** Define the minimum server state for used
    receipts, nonces, caps and expiry. Add tests for concurrent redemption.
-4. **Ad network proof adapter.** Define one narrow interface for a signed
+3. **Ad network proof adapter.** Define one narrow interface for a signed
    completion proof. Build a synthetic adapter, not a real network.
-5. **Viewability policy.** Decide the minimum visible area and duration for an
+4. **Viewability policy.** Decide the minimum visible area and duration for an
    inline card. Keep the explicit start. Do not credit passive scrolling.
-6. **Placement policy.** Decide the frequency, dismissal and recovery rules. Add
+5. **Placement policy.** Decide the frequency, dismissal and recovery rules. Add
    an explicit remaining count when a cap applies.
-7. **Creative formats.** Add tested fixtures for a logo card, an image card and
+6. **Creative formats.** Add tested fixtures for a logo card, an image card and
    a text placement. Keep the video sample. Do not allow remote HTML injection.
-8. **Package build.** Produce a versioned ESM bundle and a single file component
+7. **Package build.** Produce a versioned ESM bundle and a single file component
    build for hosts that do not use a bundler. Keep the package private until
    the owner chooses a distribution route.
-9. **Consent record.** Define what the person agreed to, when, and how to
+8. **Consent record.** Define what the person agreed to, when, and how to
    withdraw. Do not infer consent from a watch.
-10. **Comprehension study.** Test whether a first time visitor can explain the
-    placement, the model scope, the exchange and the receipt without opening How
-    it works.
-11. **Accessibility review.** Test with VoiceOver, keyboard only, reduced motion
+9. **Comprehension study.** Test whether a first time visitor can explain the
+   placement, the model scope, the exchange and the receipt without opening How
+   it works.
+10. **Accessibility review.** Test with VoiceOver, keyboard only, reduced motion
     and a 200 percent zoom. Record the findings.
 
 ## Explicitly not planned

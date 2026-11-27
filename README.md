@@ -9,7 +9,7 @@ for the model you want, and keep the single use receipt.
 
 [Read the protocol](docs/PROTOCOL.md) · [Host previews](https://automatron-workflows.github.io/matinee/hosts.html)
 · [Inline placements](docs/PLACEMENTS.md) · [Integrate the component](docs/INTEGRATION.md)
-· [Security boundary](docs/SECURITY.md)
+· [Server verifier](docs/VERIFIER.md) · [Security boundary](docs/SECURITY.md)
 · [Functional Minimalism review](docs/FUNCTIONAL-MINIMALISM.md)
 · [Design notes](docs/DESIGN.md)
 
@@ -181,7 +181,8 @@ freshness. A claim older than five minutes is refused. The demo issuer then
 returns a receipt with a `receiptId`, `issuedAt` and HMAC signature.
 
 The signature proves the claim survived the code path. It does not prove an ad
-network served the film. Production verification belongs on a server.
+network served the film. A server side verifier example ships in `server/`; see
+[docs/VERIFIER.md](docs/VERIFIER.md).
 
 ## One ledger
 
@@ -206,11 +207,15 @@ This is a working reference, not an ad network. The sponsor is fictional. The
 demo issuer runs in the browser and its key is public on purpose. The film is a
 demo cut from licensed stock footage, not a real campaign.
 
-Production needs three things this repository deliberately leaves to the host:
+A server side verifier example now ships in `server/`. It owns a server secret,
+checks a session and credits a ledger transactionally. See
+[docs/VERIFIER.md](docs/VERIFIER.md).
 
-1. A server side verifier that runs outside the client.
-2. A completion proof signed by the ad network, bound to one ad and one session.
-3. A billing agreement with the sponsor. Credits are not money.
+Production still needs two things this repository deliberately leaves to the
+host:
+
+1. A completion proof signed by the ad network, bound to one ad and one session.
+2. A billing agreement with the sponsor. Credits are not money.
 
 No targeting, telemetry, cookies or third party requests are used. The page CSP
 sets `connect-src 'none'` and allows only local media with `media-src 'self'`.
@@ -221,6 +226,7 @@ sets `connect-src 'none'` and allows only local media with `media-src 'self'`.
 npm test          # protocol, issuer, CLI and export tests
 npm run check     # tests plus static checks for network primitives and CSP
 npm run test:browser  # Chrome film flow, pause, replay, host previews, mobile
+npm run serve       # server verifier example on 127.0.0.1:8787
 npm run build:site    # static site in _site/
 ```
 
@@ -237,6 +243,8 @@ src/issuer.mjs         demo HMAC issuer and verifier
 src/element.mjs        <matinee-card>, video player, timer and events
 src/index.mjs          public exports
 bin/matinee.mjs        verify, credit, sample and demo commands
+server/verifier.mjs    server side session ledger and verifier
+server/index.mjs       Node HTTP verifier example
 index.html             working host app, How it works and Developer dialogs
 app.mjs                demo host state and DOM
 styles.css             page, app shell and film card styles
@@ -247,7 +255,7 @@ assets/still-matinee.mp4  the working 8 second film
 assets/still-matinee.jpg  a clean poster frame
 assets/film/SOURCES.md    stock footage provenance and license
 examples/              bundled ad definition and sample claim source
-docs/                  protocol, placements, integration, security, design, roadmap
+docs/                  protocol, placements, integration, verifier, security, roadmap
 test/                  Node tests
 scripts/               dev server, static check, site build, browser check
 ```
@@ -256,7 +264,7 @@ scripts/               dev server, static check, site build, browser check
 
 ## Status
 
-v0.3.1 is published as a public Automatron reference:
+v0.4 is in development. v0.3.1 is published as a public Automatron reference:
 https://automatron-workflows.github.io/matinee/. The source is public on
 GitHub. The npm package remains `private: true` until the owner chooses a
 distribution route.

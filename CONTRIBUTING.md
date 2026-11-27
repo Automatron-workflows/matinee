@@ -36,6 +36,10 @@ Set `CHROME_PATH` if Chrome is not in its default location.
   page labelled illustrative, disclose the host trademarks, use no official
   logos and run the browser check at desktop and 390 pixels. The working
   component and reward flow stay on the demo.
+- **Server.** Update `server/verifier.mjs` or `server/index.mjs`. The verifier
+  is Node only and owns a server secret. Never commit a secret, never import the
+  server from the browser demo and never serve the demo from the verifier. Run
+  `npm test` for the server tests.
 - **Site.** Keep `scripts/build-site.mjs` as an explicit allowlist. The built
   site must contain only local modules and assets.
 
@@ -60,9 +64,9 @@ rollback loop.
 ## First contribution
 
 Start with an open issue that has a concrete scope and a verification command.
-Good first tasks include a server verifier example, a model scoped wallet, a
-session store contract, a package build, a reduced motion audit, a placement
-format fixture or a comprehension test plan.
+Good first tasks include a model scoped wallet, a session store contract, a
+package build, a reduced motion audit, a placement format fixture or a
+comprehension test plan.
 
 Use [Discussions](https://github.com/Automatron-workflows/matinee/discussions)
 for questions and [Issues](https://github.com/Automatron-workflows/matinee/issues)

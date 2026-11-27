@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0
+
+- Added a small Node HTTP verifier in `server/` that owns a server secret,
+  validates a completion claim against the published ad definition, checks a
+  session and credits a ledger transactionally.
+- Added an in memory session store with per session used receipts, nonces and a
+  cap. A rejected credit leaves the session unchanged.
+- Added `POST /matinee/verify`, `POST /matinee/redeem` and `GET /health`, with
+  machine readable error codes and status mapping.
+- Added Node tests for the happy path, replay, nonce reuse, cap, short watch,
+  tampered receipt, demo issuer refusal and malformed requests.
+- Added `npm run serve` and [docs/VERIFIER.md](docs/VERIFIER.md).
+- Kept the verifier separate from the browser demo and the deployed Pages site.
+
 ## 0.3.1
 
 - Guarantee the clean film poster on first paint by using it as the player
