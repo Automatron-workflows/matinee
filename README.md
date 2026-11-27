@@ -63,7 +63,8 @@ adaptation is visible without pretending the hosts integrate it.
 [Open the host previews](https://automatron-workflows.github.io/matinee/hosts.html)
 · [Placement rules](docs/PLACEMENTS.md)
 
-The host page is an authored illustration. It uses no official logos and
+The host page is an authored illustration and is quiet by design: a host rail,
+a Before and After comparison and the stage. It uses no official logos and
 discloses that Claude, ChatGPT and Gemini are trademarks of their owners. The
 working player and reward flow stay on the demo.
 
