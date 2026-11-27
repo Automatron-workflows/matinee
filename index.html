@@ -8,7 +8,7 @@
     />
     <meta
       name="description"
-      content="Matinee puts a sponsored short film inside an AI conversation. Watch the film, earn free credits for the model you want, and inspect the single use receipt."
+      content="Matinee: a sponsored film inside an AI conversation. Watch the film, earn credits, inspect the receipt."
     />
     <meta name="theme-color" content="#f3efe6" />
     <meta name="color-scheme" content="light" />
@@ -17,16 +17,13 @@
       content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <meta name="referrer" content="no-referrer" />
-    <title>Matinee | The short film that pays for the answer.</title>
+    <title>Matinee</title>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Matinee" />
-    <meta
-      property="og:title"
-      content="Matinee | The short film that pays for the answer."
-    />
+    <meta property="og:title" content="Matinee" />
     <meta
       property="og:description"
-      content="A sponsored film inside the conversation. Watch it once, earn credits for the model you want, and keep the receipt."
+      content="A sponsored film inside the conversation."
     />
     <meta
       property="og:image"
@@ -65,53 +62,35 @@
         matinee
       </a>
       <nav class="mt-site-nav" aria-label="Matinee">
-        <span class="mt-live-pill"
-          ><span aria-hidden="true"></span>Live demo</span
-        >
         <a href="hosts.html">Host previews</a>
         <a href="https://github.com/Automatron-workflows/matinee">GitHub ↗</a>
       </nav>
     </header>
 
     <main>
-      <section class="mt-hero" aria-labelledby="mt-title">
-        <p class="mt-kicker">Sponsored film · Model credits</p>
-        <h1 id="mt-title">The short film that pays for the answer.</h1>
-        <p class="mt-lede">
-          A sponsored film inside the conversation. Watch it once, earn credits
-          for the model you want, and keep the receipt.
-        </p>
-      </section>
-
       <section class="mt-app" id="app" tabindex="-1" aria-label="Matinee demo">
-        <aside class="mt-sidebar" aria-label="Conversations">
+        <aside class="mt-sidebar" aria-hidden="true">
           <div class="mt-sidebar-head">
-            <span class="mt-app-mark" aria-hidden="true"
-              ><span class="mt-mark-play"></span
-            ></span>
+            <span class="mt-app-mark">
+              <span class="mt-mark-play"></span>
+            </span>
             <span class="mt-app-name">matinee</span>
-            <button class="mt-new" type="button" aria-label="New chat">
-              +
-            </button>
+            <span class="mt-new">+</span>
           </div>
-          <nav class="mt-history" aria-label="Recent conversations">
-            <p class="mt-history-label">Today</p>
-            <a class="mt-history-item is-active" href="#app">Deep work</a>
-            <a class="mt-history-item" href="#app">Launch plan</a>
-            <a class="mt-history-item" href="#app">Reading list</a>
-            <p class="mt-history-label">Yesterday</p>
-            <a class="mt-history-item" href="#app">Weekend trip</a>
-            <a class="mt-history-item" href="#app">Budget review</a>
-          </nav>
+          <div class="mt-history">
+            <span class="mt-bar w-70"></span>
+            <span class="mt-bar w-50 is-active"></span>
+            <span class="mt-bar w-60"></span>
+            <span class="mt-bar w-40"></span>
+          </div>
           <div class="mt-sidebar-foot">
             <div class="mt-plan">
-              <span class="mt-plan-dot" aria-hidden="true"></span>
-              <span><b>Free plan</b><small>Ad supported</small></span>
+              <span class="mt-plan-dot"></span>
+              <span class="mt-bar w-40"></span>
             </div>
             <div class="mt-profile">
-              <span class="mt-avatar-sm" aria-hidden="true">M</span>
-              <span>Matthias</span>
-              <span class="mt-profile-more" aria-hidden="true">···</span>
+              <span class="mt-avatar-sm">M</span>
+              <span class="mt-bar w-30"></span>
             </div>
           </div>
         </aside>
@@ -122,9 +101,8 @@
               <span class="mt-model-mark" aria-hidden="true">s</span>
               <span class="mt-model-copy">
                 <b>Sage</b>
-                <small>Sage Mini · Ad supported</small>
+                <small>Mini</small>
               </span>
-              <span class="mt-model-chevron" aria-hidden="true">⌄</span>
             </div>
             <div class="mt-head-actions">
               <div
@@ -134,20 +112,6 @@
                 <span class="mt-coin" aria-hidden="true"></span>
                 <span><b id="balance">10</b><small>credits</small></span>
               </div>
-              <button
-                class="mt-icon-btn"
-                type="button"
-                aria-label="Share conversation"
-              >
-                ↗
-              </button>
-              <button
-                class="mt-icon-btn"
-                type="button"
-                aria-label="More options"
-              >
-                ···
-              </button>
             </div>
           </header>
 
@@ -161,10 +125,7 @@
               <div class="mt-msg mt-msg-assistant">
                 <span class="mt-avatar" aria-hidden="true">s</span>
                 <div class="mt-msg-body">
-                  <p>
-                    A reply costs 10 credits. Ask anything, or watch the
-                    sponsored film to earn 40 credits for Sage Mini.
-                  </p>
+                  <p>Ask anything.</p>
                 </div>
               </div>
 
@@ -177,31 +138,33 @@
               <div class="mt-msg mt-msg-assistant">
                 <span class="mt-avatar" aria-hidden="true">s</span>
                 <div class="mt-msg-body">
-                  <p>
-                    Try a 25 minute block. One task. No feed. Take a five minute
-                    break and repeat.
-                  </p>
-                  <div class="mt-msg-meta">
-                    <span>Demo response</span>
-                    <span class="mt-msg-actions" aria-hidden="true"
-                      >⧉ &nbsp;↻ &nbsp;♡</span
-                    >
-                  </div>
+                  <p>Try a 25 minute block. One task. No feed.</p>
                 </div>
               </div>
 
-              <article class="mt-ad" aria-label="Sponsored film from Still">
-                <div class="mt-ad-top">
-                  <span class="mt-ad-label"
-                    ><span class="mt-ad-dot" aria-hidden="true"></span
-                    >Sponsored</span
-                  >
-                  <button class="mt-ad-why" id="why-ad" type="button">
-                    Why this ad?
-                  </button>
-                </div>
+              <div
+                class="mt-ad-tools"
+                role="group"
+                aria-label="Ad component type"
+              >
+                <button type="button" data-format="film" aria-pressed="true">
+                  Film
+                </button>
+                <button type="button" data-format="logo" aria-pressed="false">
+                  Logo
+                </button>
+                <button type="button" data-format="image" aria-pressed="false">
+                  Image
+                </button>
+                <button type="button" data-format="text" aria-pressed="false">
+                  Text
+                </button>
+              </div>
+
+              <article class="mt-ad" aria-label="Sponsored placement">
                 <matinee-card
                   id="player"
+                  data-format="film"
                   ad-id="still-matinee"
                   sponsor="Still"
                   title="A quieter way to start."
@@ -210,26 +173,6 @@
                   duration="8"
                   reward="40"
                 ></matinee-card>
-                <div class="mt-ad-foot">
-                  <div class="mt-ad-brand">
-                    <span class="mt-ad-brand-mark">still</span>
-                    <span class="mt-ad-brand-copy"
-                      >A quieter way to start.</span
-                    >
-                  </div>
-                  <span class="mt-ad-scope">40 credits · Sage Mini</span>
-                </div>
-                <details class="mt-transcript">
-                  <summary>Read the film transcript</summary>
-                  <p>
-                    “The morning starts before the feed. One task. One hour. A
-                    quieter way to start.”
-                  </p>
-                  <p class="mt-transcript-note">
-                    Still is a fictional focus app. The film is a demo. Credits
-                    apply to Sage Mini.
-                  </p>
-                </details>
               </article>
 
               <div class="mt-thread-live" id="thread"></div>
@@ -263,20 +206,12 @@
                 <button class="mt-send" id="send" type="submit">Send</button>
               </div>
             </form>
-            <p class="mt-composer-note">
-              Sage Mini can make mistakes. Check important info.
-              <span>Ad-supported · 10 credits per reply.</span>
-            </p>
           </div>
         </div>
       </section>
     </main>
 
     <footer class="mt-site-foot">
-      <p>
-        Demo issuer. Fictional sponsor. No network. The film is licensed stock
-        footage and a designed end card.
-      </p>
       <nav aria-label="About Matinee">
         <button
           id="how"
@@ -315,39 +250,29 @@
         <dl class="mt-how">
           <div>
             <dt>Placement</dt>
-            <dd>
-              A sponsored film between turns. It is labelled, supplied by the
-              host and never presented as a model answer.
-            </dd>
+            <dd>A labelled sponsored placement between turns.</dd>
           </div>
           <div>
             <dt>Watch</dt>
-            <dd>
-              An 8 second film. The player pauses when you leave the tab or the
-              card leaves the view. It does not auto resume.
-            </dd>
+            <dd>An 8 second film. It pauses when hidden or offscreen.</dd>
           </div>
           <div>
             <dt>Verify</dt>
-            <dd>
-              The host checks the ad, duration and freshness, then signs a
-              single use receipt.
-            </dd>
+            <dd>The host checks the claim and signs a receipt.</dd>
           </div>
           <div>
             <dt>Credit</dt>
             <dd>
-              The ledger adds 40 credits for Sage Mini once. Replays, short
-              watches and session caps are refused.
+              The ledger adds 40 credits for Sage Mini once. A receipt is single
+              use.
             </dd>
           </div>
         </dl>
         <p class="mt-dialog-note">
-          Demo issuer. Fictional sponsor. No network. Production needs a server
-          side verifier and an ad network proof.
+          Demo issuer. Fictional sponsor. No network.
           <a
             href="https://github.com/Automatron-workflows/matinee/blob/main/docs/PROTOCOL.md"
-            >Read the protocol ↗</a
+            >Protocol ↗</a
           >
         </p>
       </div>
@@ -407,7 +332,6 @@
   &lt;matinee-card
     ad-id="still-matinee"
     sponsor="Still"
-    title="A quieter way to start."
     src="assets/still-matinee.mp4"
     poster="assets/still-matinee.jpg"
     duration="8"
@@ -431,44 +355,8 @@ ledger = next.state;</pre>
       </div>
     </dialog>
 
-    <dialog
-      class="mt-dialog mt-dialog-small"
-      id="why-dialog"
-      aria-labelledby="why-title"
-    >
-      <div class="mt-dialog-head">
-        <h2 id="why-title">Why this ad?</h2>
-        <button
-          class="mt-dialog-close"
-          type="button"
-          data-close
-          aria-label="Close"
-        >
-          ×
-        </button>
-      </div>
-      <div class="mt-dialog-body">
-        <p>
-          Still is a fictional focus app created for this demo. The placement is
-          sponsored and labelled. Matinee does not read the conversation, target
-          the film or send data anywhere.
-        </p>
-        <p>
-          The sponsor covers 40 credits for Sage Mini. The receipt is bound to
-          one ad, one session and one model, and it can be used once.
-        </p>
-        <p class="mt-dialog-note">
-          This is a demo issuer. No advertiser, payment or real credit is
-          connected.
-        </p>
-      </div>
-    </dialog>
-
     <noscript>
-      <p class="mt-noscript">
-        Enable JavaScript to run the local demo. No account, network or API key
-        is required.
-      </p>
+      <p class="mt-noscript">Enable JavaScript to run the local demo.</p>
     </noscript>
   </body>
 </html>

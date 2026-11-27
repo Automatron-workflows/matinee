@@ -22,19 +22,17 @@ The page follows the [Functional Minimalism review](FUNCTIONAL-MINIMALISM.md):
 lead with the usable object, keep only the task copy, and reveal optional detail
 in context.
 
-- A warm paper page with a compact wordmark bar, one headline and one task line.
-- One app shell with a quiet sidebar, a chat header, the conversation, the film
-  card and a composer. The shell is the usable object; it starts in the first
-  view.
-- The conversation shows one authored exchange: a question about focus and a
-  labelled answer. The film follows the answer, between turns.
-- The model scoped credit chip sits in the chat header. There is no side rail.
+- There is no hero. The app shell is the page.
+- The wordmark bar is one line. The footer is one line.
+- The sidebar is a decorative rail with abstract bars, not a list of chats.
+- The chat header keeps the model and the model scoped credit chip.
+- The conversation shows one short exchange, then the sponsored placement.
+- A small format switcher above the card swaps the same contract between film,
+  logo, image and text creatives.
 - One primary action at each stage: watch the film, resume it, or send a reply.
 - The receipt, event trace, embed and host verification live behind the
   Developer control in the footer.
-- The placement, exchange and boundary live behind How it works. The sponsor
-  disclosure lives behind Why this ad?.
-- A concise footer states the boundary without repeating the protocol.
+- The placement, exchange and boundary live behind How it works.
 
 ## The film
 

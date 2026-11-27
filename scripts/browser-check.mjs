@@ -79,14 +79,21 @@ try {
   assert.equal(await page.locator("#send").isDisabled(), true);
   assert.equal(await page.locator("#replay").isDisabled(), true);
   assert.equal(await page.locator("#copy").isDisabled(), true);
-  assert.match(await text("#messages"), /A reply costs 10 credits/);
-  assert.match(await text(".mt-model"), /Sage Mini/);
-  assert.match(await text(".mt-ad"), /Sponsored/);
-  assert.match(await text(".mt-ad"), /Still/);
+  assert.match(await text("#messages"), /Ask anything/);
+  assert.match(await text(".mt-model"), /Sage/);
+  assert.match(await text(".mt-model"), /Mini/);
+  const adChrome = await page.evaluate(() => {
+    const player = document.querySelector("matinee-card");
+    return {
+      sponsor: player?.shadowRoot?.querySelector(".sponsor")?.textContent,
+      tag: player?.shadowRoot?.querySelector(".tag")?.textContent,
+    };
+  });
+  assert.equal(adChrome.sponsor, "Still");
+  assert.match(adChrome.tag, /Sponsored/);
 
   const firstView = await page.evaluate(() => ({
     title: document.title,
-    h1: document.querySelector("h1")?.textContent,
     appTop: document.querySelector("#app")?.getBoundingClientRect().top,
     appVisible:
       (document.querySelector("#app")?.getBoundingClientRect().top ??
@@ -100,8 +107,7 @@ try {
       .querySelector("matinee-card")
       ?.shadowRoot?.querySelector("video"),
   }));
-  assert.match(firstView.title, /Matinee \| The short film/);
-  assert.match(firstView.h1, /pays for the answer/);
+  assert.equal(firstView.title, "Matinee");
   assert.ok(firstView.appTop < 500);
   assert.equal(firstView.appVisible, true);
   assert.equal(firstView.inlineAd, true);
@@ -165,7 +171,7 @@ try {
     ),
     2,
   );
-  assert.match(await text("#thread"), /Demo response/);
+  assert.match(await text("#thread"), /10 credits per reply/);
 
   await page.locator("#send").click();
   await page.waitForFunction(
@@ -248,7 +254,7 @@ try {
   await page.locator("#how").scrollIntoViewIfNeeded();
   await page.locator("#how").click();
   await page.locator("#how-dialog[open]").waitFor();
-  assert.match(await text("#how-dialog"), /single use receipt/);
+  assert.match(await text("#how-dialog"), /single\s+use/);
   await page.locator("#how-dialog [data-close]").click();
   await page
     .locator("#how-dialog")
@@ -297,6 +303,29 @@ try {
     { timeout: 5_000 },
   );
   assert.equal(await adStatus(), "paused");
+
+  // Component switcher: the same contract in four formats.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.locator("#app").scrollIntoViewIfNeeded();
+  await page.locator('[data-format="logo"]').click();
+  assert.equal(
+    await page.locator("matinee-card").getAttribute("data-format"),
+    "logo",
+  );
+  assert.equal(await page.locator("matinee-card").getAttribute("src"), null);
+  assert.equal(await page.locator(".mt-creative-logo").count(), 1);
+  await page.screenshot({ path: `${output}/desktop-logo.png` });
+
+  await page.locator('[data-format="text"]').click();
+  assert.equal(await page.locator(".mt-creative-text").count(), 1);
+  await page.locator('[data-format="film"]').click();
+  assert.equal(
+    await page.locator("matinee-card").getAttribute("src"),
+    "assets/still-matinee.mp4",
+  );
+  assert.equal(await page.locator(".mt-creative-logo").count(), 0);
+  await page.locator("#app").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${output}/desktop-formats.png` });
 
   // Host previews: the same film in Claude, ChatGPT and Gemini style shells.
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -392,6 +421,7 @@ try {
   const summary = {
     checks: [
       "inline sponsored film sits in the conversation",
+      "four ad component formats on one contract",
       "model scoped credit chip",
       "no side rail",
       "real video player with poster and playback",

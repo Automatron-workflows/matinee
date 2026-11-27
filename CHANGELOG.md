@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0
+
+- Removed the hero and almost all page copy. The app shell is now the page.
+- Made the sidebar decorative with abstract bars instead of a chat list.
+- Added a small format switcher above the film card. The same watch contract can
+  be shown as a film, a logo card, an image or a text creative.
+- Added `data-format` stage ratios so logo and text creatives render as compact
+  inline strips while film and image stay 16:9.
+- Switching format resets a paused or playing watch, so a creative change never
+  leaves a stale overlay.
+- Shortened the scripted replies, the How it works copy and the footer to a few
+  words each.
+
 ## 0.4.0
 
 - Added a small Node HTTP verifier in `server/` that owns a server secret,

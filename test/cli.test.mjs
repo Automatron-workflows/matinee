@@ -79,7 +79,7 @@ test("the CLI refuses a short watch with a machine readable code", async () => {
 
 test("the CLI prints help and version", async () => {
   const version = await cli(["--version"], process.cwd());
-  assert.equal(version.stdout.trim(), "0.4.0");
+  assert.equal(version.stdout.trim(), "0.5.0");
   const help = await cli(["--help"], process.cwd());
   assert.match(help.stdout, /Usage:/);
 });

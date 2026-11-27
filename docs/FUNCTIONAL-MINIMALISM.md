@@ -12,23 +12,23 @@ This is a recorded review, not a certification or a user study.
 
 ## Screen contract
 
-| Field                         | Decision                                                                                                                                  |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Task                          | Ask Sage Mini a question, then watch one sponsored film to earn credits for another reply.                                                |
-| Primary object                | The app shell: the conversation, the film card inside it and the model scoped credit chip in the chat header.                             |
-| Main action                   | Play the film when credits run out. Send a reply when credits are available.                                                              |
-| Essential visible information | Sponsor, film, duration, reward, price per reply, balance, model scope, locked send state, pause and resume, receipt result, session cap. |
-| Composition                   | Wordmark bar, compact hero, app shell with a quiet sidebar, conversation, film card, composer and concise footer. No side rail.           |
-| Required states               | Idle, playing, paused, completed, spent balance, locked composer, verified receipt, rejected replay, session cap.                         |
-| Optional detail               | How it works, Developer receipt, event trace, inline placement snippet, host verification, transcript and Why this ad.                    |
-| Host previews                 | A separate authored illustration with Claude, ChatGPT and Gemini style shells, a Before display card and an After native film card.       |
-| Verification                  | 28 Node tests, static audit, Chrome film flow, desktop and 390 pixel screenshots, host preview screenshots.                               |
+| Field                         | Decision                                                                                                                                      |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Task                          | Ask Sage Mini a question, then watch one sponsored film to earn credits for another reply.                                                    |
+| Primary object                | The app shell: the conversation, the film card inside it and the model scoped credit chip in the chat header.                                 |
+| Main action                   | Play the film when credits run out. Send a reply when credits are available.                                                                  |
+| Essential visible information | Sponsor, film, duration, reward, price per reply, balance, model scope, locked send state, pause and resume, receipt result, session cap.     |
+| Composition                   | Wordmark bar, app shell only, decorative sidebar, conversation, format switcher, film card, composer, one line footer. No hero. No side rail. |
+| Required states               | Idle, playing, paused, completed, spent balance, locked composer, verified receipt, rejected replay, session cap.                             |
+| Optional detail               | How it works, Developer receipt, event trace, inline placement snippet, host verification, transcript and Why this ad.                        |
+| Host previews                 | A separate authored illustration with Claude, ChatGPT and Gemini style shells, a Before display card and an After native film card.           |
+| Verification                  | 28 Node tests, static audit, Chrome film flow, desktop and 390 pixel screenshots, host preview screenshots.                                   |
 
 ## Gate results
 
 | Gate          | Result                                                                                                                                                                                                                          | Evidence                                                                                                                                |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Comprehension | Pass for the intended object. The first view shows the app shell, the model scoped chip and the film card. The hero is compact and the film is the primary object.                                                              | `desktop-inline.png`; browser assertion that the film is inside `.mt-ad`, no side rail exists and the app starts in the first view.     |
+| Comprehension | Pass for the intended object. The first view is the app shell itself: model, credit chip, one short exchange, the format switcher and the film card. There is no hero and no marketing copy.                                    | `desktop-inline.png`; browser assertion that the film is inside `.mt-ad`, no side rail exists and the app starts in the first view.     |
 | Information   | Pass. Sponsor, duration, reward, cost, balance, model scope, locked state, pause, resume and the receipt result stay at the decision point. The credit chip and chat receipt carry the movement; the trace is behind Developer. | Browser flow and screenshots. The receipt id and raw proof are optional.                                                                |
 | Behavior      | Pass for the demo path. The real film starts, pauses, resumes, completes, credits once, refuses a replay, resets, pauses offscreen and exposes both dialogs.                                                                    | `npm run test:browser`, 28 Node tests.                                                                                                  |
 | Motion        | Pass for the tested path. The film is real video, the custom progress bar follows the watch, pause and resume work, and reduced motion removes page transitions. The hidden document rule remains a code level check.           | Browser film playback, pause, resume and offscreen checks; CSS reduced motion. A screen reader and 200 percent zoom review remain open. |

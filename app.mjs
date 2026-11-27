@@ -27,21 +27,36 @@ const AD = {
   durationMs: 8_000,
 };
 
+const FILM = {
+  src: "assets/still-matinee.mp4",
+  poster: "assets/still-matinee.jpg",
+};
+
+const CREATIVES = {
+  logo: `<div class="mt-creative mt-creative-logo" role="img" aria-label="Still brand mark">
+  <span class="mt-creative-mark">still</span>
+  <span class="mt-creative-copy">A quieter way to start.</span>
+</div>`,
+  image: `<div class="mt-creative mt-creative-image" role="img" aria-label="Still campaign frame"></div>`,
+  text: `<div class="mt-creative mt-creative-text">
+  <span class="mt-creative-sponsor">Still</span>
+  <span class="mt-creative-copy">A quieter way to start.</span>
+  <span class="mt-creative-reward">+40 credits</span>
+</div>`,
+};
+
 const COPY = {
-  scripted: "Demo response",
   placeholder: "Message Sage…",
   placeholderLocked: "Watch the film to keep going",
   earn: "Earn 40",
   replies: {
-    cost: "A reply costs 10 credits. One sponsored film earns 40, so a single watch covers four replies. This demo has no subscription and no payment.",
-    why: "Inference has a real cost. A sponsor can cover it when the person chooses to watch. The exchange stays visible: sponsor, film, duration, reward and every movement in the ledger.",
-    verify:
-      "The player emits a completion claim with the ad, session, elapsed time and a nonce. The host verifies it, issues a single use receipt, then credits the ledger. Short watches, stale claims, tampered signatures and duplicates are rejected before the balance moves.",
-    fallback:
-      "This demo answers from a fixed script. It can explain Matinee, but it is not a live model. The point is the contract around the film, not the language model.",
+    cost: "10 credits per reply. A film earns 40.",
+    why: "A sponsor covers the model. You watch. The ledger moves.",
+    verify: "The claim is checked. The receipt is single use.",
+    fallback: "This demo answers from a script.",
   },
   credited: "Receipt verified. Forty credits added.",
-  cap: "Session limit reached. The player is closed for this demo.",
+  cap: "Session limit reached.",
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -65,8 +80,7 @@ const el = {
   developer: $("#developer"),
   howDialog: $("#how-dialog"),
   developerDialog: $("#developer-dialog"),
-  whyAd: $("#why-ad"),
-  whyDialog: $("#why-dialog"),
+  adTools: $(".mt-ad-tools"),
 };
 
 let ledger = createLedger(START_BALANCE);
@@ -83,6 +97,7 @@ let messageId = 0;
 let startedAtEpoch = Date.now();
 let startedAtMono = performance.now();
 let milestone = -1;
+let format = "film";
 
 const formatOffset = (value) => `+${(Math.max(0, value) / 1000).toFixed(1)}s`;
 
@@ -151,18 +166,6 @@ function createMessageRow(message) {
   const text = document.createElement("p");
   text.textContent = message.body;
   body.append(text);
-  if (message.role === "assistant") {
-    const meta = document.createElement("div");
-    meta.className = "mt-msg-meta";
-    const label = document.createElement("span");
-    label.textContent = COPY.scripted;
-    const actions = document.createElement("span");
-    actions.className = "mt-msg-actions";
-    actions.setAttribute("aria-hidden", "true");
-    actions.textContent = "⧉  ↻  ♡";
-    meta.append(label, actions);
-    body.append(meta);
-  }
   row.append(body);
   return row;
 }
@@ -247,6 +250,30 @@ function renderChrome() {
   renderReceipt();
 }
 
+function setFormat(next) {
+  if (!CREATIVES[next] && next !== "film") return;
+  if (next === format) return;
+  if (el.player.status === "playing" || el.player.status === "paused")
+    el.player.reset();
+  format = next;
+  el.player.dataset.format = format;
+  for (const child of [...el.player.children]) child.remove();
+  if (format === "film") {
+    el.player.setAttribute("src", FILM.src);
+    el.player.setAttribute("poster", FILM.poster);
+  } else {
+    el.player.innerHTML = CREATIVES[format];
+    el.player.removeAttribute("src");
+    el.player.removeAttribute("poster");
+  }
+  for (const button of el.adTools.querySelectorAll("[data-format]"))
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.format === format),
+    );
+  addTrace("format:changed", format);
+}
+
 function startPlayer(source) {
   if (remainingAds(ledger, MAX_ADS) === 0) return;
   addTrace("player:start", source);
@@ -314,7 +341,7 @@ async function onClaim(claim) {
     const code = error?.code ? String(error.code) : "claim_invalid";
     ledger = rejectReceipt(ledger, error);
     addTrace("ledger:rejected", code);
-    const message = `Receipt rejected. ${code}. The ledger did not move.`;
+    const message = `Receipt rejected. ${code}. The balance did not move.`;
     el.announcer.textContent = message;
     appendMessage("system", message, { tone: "reject" });
     renderThread({ scroll: true });
@@ -416,18 +443,18 @@ el.reset.addEventListener("click", reset);
 el.copy.addEventListener("click", copyReceipt);
 el.how.addEventListener("click", () => openDialog(el.howDialog));
 el.developer.addEventListener("click", () => openDialog(el.developerDialog));
-el.whyAd.addEventListener("click", () => {
-  if (el.player.status === "playing") el.player.pause("user");
-  el.whyDialog.showModal();
-});
 
 for (const button of document.querySelectorAll("[data-close]")) {
   button.addEventListener("click", () => button.closest("dialog")?.close());
 }
-for (const dialog of [el.developerDialog, el.howDialog, el.whyDialog]) {
+for (const dialog of [el.developerDialog, el.howDialog]) {
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
   });
+}
+
+for (const button of el.adTools.querySelectorAll("[data-format]")) {
+  button.addEventListener("click", () => setFormat(button.dataset.format));
 }
 
 el.player.addEventListener("matinee:started", (event) => {
