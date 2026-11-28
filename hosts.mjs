@@ -46,11 +46,6 @@ function genericCard() {
   return `<div class="host-card host-generic" role="group" aria-label="Illustrative generic display ad">
     <div class="host-generic-media">
       <span class="host-generic-sponsored">Sponsored</span>
-      <div class="host-generic-copy">
-        <span class="host-generic-brand">still</span>
-        <p>A quieter way to start.</p>
-        <span class="host-generic-cta">Learn more</span>
-      </div>
     </div>
   </div>`;
 }
@@ -59,14 +54,9 @@ function nativeCard() {
   return `<div class="host-card host-native" role="group" aria-label="Illustrative native sponsored film">
     <div class="host-native-media">
       <div class="host-native-shade"></div>
-      <div class="host-native-top"><span>Still</span><span>Sponsored · 0:08</span></div>
+      <div class="host-native-top"><span class="host-native-dot" role="img" aria-label="Sponsored"></span><span>0:08</span></div>
       <a class="host-native-play" href="./" aria-label="Play the working film on the demo"><span></span></a>
-      <div class="host-native-bottom">
-        <div class="host-native-copy"><b>A quieter way to start.</b><span>Still · a fictional focus app</span></div>
-        <span class="host-native-reward">Watch 8s · +40 credits</span>
-      </div>
     </div>
-    <div class="host-native-foot"><span>Still</span><span>Why this ad?</span></div>
   </div>`;
 }
 

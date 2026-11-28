@@ -12,18 +12,18 @@ This is a recorded review, not a certification or a user study.
 
 ## Screen contract
 
-| Field                         | Decision                                                                                                                                      |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Task                          | Ask Sage Mini a question, then watch one sponsored film to earn credits for another reply.                                                    |
-| Primary object                | The app shell: the conversation, the film card inside it and the model scoped credit chip in the chat header.                                 |
-| Main action                   | Play the film when credits run out. Send a reply when credits are available.                                                                  |
-| Essential visible information | Sponsor, film, duration, reward, price per reply, balance, model scope, locked send state, pause and resume, receipt result, session cap.     |
+| Field                         | Decision                                                                                                                                                              |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Task                          | Ask Sage Mini a question, then watch one sponsored film to earn credits for another reply.                                                                            |
+| Primary object                | The app shell: the conversation, the film card inside it and the model scoped credit chip in the chat header.                                                         |
+| Main action                   | Play the film when credits run out. Send a reply when credits are available.                                                                                          |
+| Essential visible information | Sponsor, film, duration, reward, price per reply, balance, model scope, locked send state, pause and resume, receipt result, session cap.                             |
 | Composition                   | App shell only. Decorative sidebar, icon only header controls, conversation, format switcher, film card, composer. No hero, no wordmark bar, no footer, no side rail. |
-| Visible text                  | The credit balance, the sponsor and duration labels in the film chrome, and the reward on the film card. The conversation itself is grey bars.                       |
-| Required states               | Idle, playing, paused, completed, spent balance, locked composer, verified receipt, rejected replay, session cap.                             |
-| Optional detail               | How it works, Developer receipt, event trace, inline placement snippet, host verification, transcript and Why this ad.                        |
-| Host previews                 | A separate authored illustration with Claude, ChatGPT and Gemini style shells, a Before display card and an After native film card.           |
-| Verification                  | 28 Node tests, static audit, Chrome film flow, desktop and 390 pixel screenshots, host preview screenshots.                                   |
+| Visible text                  | The credit balance, the sponsor and duration labels in the film chrome, and the reward on the film card. The conversation itself is grey bars.                        |
+| Required states               | Idle, playing, paused, completed, spent balance, locked composer, verified receipt, rejected replay, session cap.                                                     |
+| Optional detail               | How it works, Developer receipt, event trace, inline placement snippet, host verification, transcript and Why this ad.                                                |
+| Host previews                 | A separate authored illustration with Claude, ChatGPT and Gemini style shells, a Before display card and an After native film card.                                   |
+| Verification                  | 28 Node tests, static audit, Chrome film flow, desktop and 390 pixel screenshots, host preview screenshots.                                                           |
 
 ## Gate results
 

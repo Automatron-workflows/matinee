@@ -48,10 +48,13 @@ the player chrome, the film copy and the card copy from colliding.
 The player is a real `<video>` element with:
 
 - a play button over the poster;
-- a top sponsor label and a **Sponsored · 0:08** tag;
+- a small sponsored marker and a duration tag;
 - a custom progress bar, pause control and sound control;
-- a receipt toast that does not cover the end card;
-- a transcript under the card.
+- a receipt toast that does not cover the end card.
+
+The card has no sponsor name, watch copy or reward copy. The sponsor and the
+reward live in the accessible labels and on the credit chip, so turning Matinee
+on accrues credits behind the scene.
 
 The film starts muted. The sound control is explicit. The player pauses when the
 document is hidden, when the card leaves the view and when the host disables it.

@@ -46,9 +46,11 @@ designed end card. It is cut from licensed Coverr footage; the source and
 license notes are in [assets/film/SOURCES.md](assets/film/SOURCES.md).
 
 The player is a real `<video>` element with a poster, a custom progress bar, a
-pause control and a sound control. The film starts muted. The creative is local,
-served from the same origin, and the page keeps `media-src 'self'` and
-`connect-src 'none'`.
+pause control and a sound control. The film starts muted. The card itself stays
+quiet: no sponsor name, no watch copy and no reward copy. The sponsor and the
+reward live in the accessible labels and on the credit chip, so turning Matinee
+on accrues credits behind the scene. The creative is local, served from the same
+origin, and the page keeps `media-src 'self'` and `connect-src 'none'`.
 
 The sponsor, the product and `still.example` are fictional.
 
@@ -268,7 +270,7 @@ scripts/               dev server, static check, site build, browser check
 
 ## Status
 
-v0.5.4 is published as a public Automatron reference:
+v0.5.5 is published as a public Automatron reference:
 https://automatron-workflows.github.io/matinee/. The source is public on
 GitHub. The npm package remains `private: true` until the owner chooses a
 distribution route.

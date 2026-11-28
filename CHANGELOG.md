@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.5
+
+- Restored the red play mark.
+- Made the film card quiet: the sponsor name, watch copy and reward copy are
+  gone from the card. A small sponsored marker and the duration remain.
+- Moved the reward to the credit chip and the accessible labels, so credits
+  accrue behind the scene.
+- Made the completion and sound controls icon only.
+- Reduced the host preview cards to the same quiet treatment.
+- Updated the placement, design and review notes.
+
 ## 0.5.4
 
 - Replaced the ticket mark with a quiet green monogram mark. The mark is now a

@@ -88,12 +88,16 @@ try {
   const adChrome = await page.evaluate(() => {
     const player = document.querySelector("matinee-card");
     return {
-      sponsor: player?.shadowRoot?.querySelector(".sponsor")?.textContent,
-      tag: player?.shadowRoot?.querySelector(".tag")?.textContent,
+      sponsor: player?.getAttribute("sponsor"),
+      duration: player?.shadowRoot?.querySelector(".tag")?.textContent,
+      playLabel: player?.shadowRoot
+        ?.querySelector("[data-action='start']")
+        ?.getAttribute("aria-label"),
     };
   });
   assert.equal(adChrome.sponsor, "Still");
-  assert.match(adChrome.tag, /Sponsored/);
+  assert.equal(adChrome.duration, "0:08");
+  assert.match(adChrome.playLabel, /Earn 40 credits/);
 
   const visibleText = await page.evaluate(() => {
     const clone = document.querySelector("main")?.cloneNode(true);
@@ -101,7 +105,7 @@ try {
     clone.querySelectorAll(".mt-sr-only").forEach((node) => node.remove());
     return clone.textContent?.replace(/\s+/g, "") ?? "";
   });
-  assert.equal(visibleText, "10");
+  assert.equal(visibleText, "matinee10");
 
   const firstView = await page.evaluate(() => ({
     title: document.title,

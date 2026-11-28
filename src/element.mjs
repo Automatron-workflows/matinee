@@ -132,10 +132,12 @@ const template = `
     text-transform: uppercase;
     text-shadow: 0 1px 8px #000a;
   }
-  .sponsor {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .sponsor-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #f7f1e3;
+    opacity: .82;
   }
   .tag { color: #dedbd1; white-space: nowrap; }
   .idle {
@@ -180,34 +182,14 @@ const template = `
     justify-content: space-between;
     gap: 12px;
   }
-  .watch-line {
-    color: #e9e4d8;
-    font: 500 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-    text-shadow: 0 1px 8px #000a;
-  }
-  .watch-line b { color: #f7f1e3; font-weight: 600; }
-  .reward {
-    padding: 8px 11px;
-    border-radius: 999px;
-    background: #f3e7c8;
-    color: #17150f;
-    font: 600 11px/1 var(--mt-font);
-    white-space: nowrap;
-  }
   .limit {
     position: absolute;
     left: 16px;
-    right: 16px;
     bottom: 54px;
-    padding: 9px 10px;
-    border: 1px solid #ffffff26;
-    border-radius: 8px;
-    background: #080807b8;
-    color: #e9e4d8;
-    font: 500 10px/1.35 ui-monospace, Menlo, monospace;
-    text-align: center;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #e05252;
   }
   .paused {
     position: absolute;
@@ -238,13 +220,6 @@ const template = `
     border-bottom-width: 9px;
     border-left-width: 14px;
   }
-  .paused-label {
-    color: #f7f1e3;
-    font: 500 9px/1 ui-monospace, Menlo, monospace;
-    letter-spacing: .16em;
-    text-transform: uppercase;
-    text-shadow: 0 1px 8px #000a;
-  }
   .complete {
     position: absolute;
     left: 14px;
@@ -272,26 +247,23 @@ const template = `
     color: #17150f;
     font-size: 13px;
   }
-  .complete-copy { display: grid; gap: 2px; min-width: 0; }
-  .complete-copy b { font: 600 12px/1.1 var(--mt-font); }
-  .complete-copy span {
-    color: #b9b5a9;
-    font: 500 8px/1.2 ui-monospace, Menlo, monospace;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-  }
   .complete-replay {
+    display: grid;
+    place-items: center;
     margin-left: auto;
-    padding: 6px 9px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
     border: 1px solid #ffffff33;
-    border-radius: 999px;
+    border-radius: 50%;
     background: transparent;
     color: #f7f1e3;
-    font: 500 9px/1 ui-monospace, Menlo, monospace;
-    letter-spacing: .06em;
-    text-transform: uppercase;
     cursor: pointer;
     pointer-events: auto;
+  }
+  .complete-replay svg {
+    width: 15px;
+    height: 15px;
   }
   .controls {
     position: absolute;
@@ -336,15 +308,9 @@ const template = `
     height: 100%;
     background: #f3e7c8;
   }
-  .time {
-    color: #d9d6cb;
-    font: 500 9px/1 ui-monospace, Menlo, monospace;
-    letter-spacing: .04em;
-    white-space: nowrap;
-  }
-  .sound {
-    min-width: 52px;
-    text-align: right;
+  .sound svg {
+    width: 15px;
+    height: 15px;
   }
   .sr-only {
     position: absolute;
@@ -374,32 +340,29 @@ const template = `
     </div>
     <div class="shade"></div>
     <div class="chrome" part="chrome">
-      <span class="sponsor"></span>
+      <span class="sponsor-dot" role="img" aria-label="Sponsored" title="Sponsored"></span>
       <span class="tag"></span>
     </div>
     <div class="idle">
       <button class="play" type="button" data-action="start" aria-label="Play sponsored film">
         <span class="play-icon" aria-hidden="true"></span>
       </button>
-      <div class="idle-foot">
-        <span class="watch-line">Watch <b></b></span>
-        <span class="reward"></span>
-      </div>
-      <p class="limit" hidden>Session limit reached. No further credits this session.</p>
+      <p class="limit" role="img" aria-label="Session limit reached" title="Session limit reached" hidden></p>
     </div>
     <div class="paused hidden">
       <button class="paused-play" type="button" data-action="resume" aria-label="Resume sponsored film">
         <span class="play-icon" aria-hidden="true"></span>
       </button>
-      <span class="paused-label">Paused</span>
+
     </div>
     <div class="complete hidden">
       <span class="complete-check" aria-hidden="true">✓</span>
-      <div class="complete-copy">
-        <b class="complete-reward"></b>
-        <span>Receipt verified</span>
-      </div>
-      <button class="complete-replay" type="button" data-action="replay">Watch again</button>
+      <button class="complete-replay" type="button" data-action="replay" aria-label="Watch again" title="Watch again">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M13.4 2.6v3.2h-3.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
     </div>
     <div class="controls hidden" part="controls">
       <button class="control" type="button" data-action="pause" aria-label="Pause sponsored film">
@@ -408,8 +371,12 @@ const template = `
       <div class="meter" role="progressbar" aria-label="Sponsored film progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <span></span>
       </div>
-      <span class="time"></span>
-      <button class="control sound" type="button" data-action="mute" aria-label="Turn sound on">Sound off</button>
+      <button class="control sound" type="button" data-action="mute" aria-label="Turn sound on" title="Sound">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M4 6.4h2.4L10 3.4v9.2L6.4 9.6H4z" fill="currentColor"/>
+          <path d="M11.8 6.2a2.6 2.6 0 0 1 0 3.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+        </svg>
+      </button>
     </div>
     <span class="live sr-only" aria-live="polite"></span>
   </div>
@@ -492,23 +459,18 @@ export class MatineeElement extends HTMLElementBase {
       fallbackSponsor: query(".fallback-sponsor"),
       fallbackTitle: query(".fallback-title"),
       fallbackReward: query(".fallback-reward"),
-      sponsor: query(".sponsor"),
       tag: query(".tag"),
       idle: query(".idle"),
       play: query("[data-action='start']"),
-      watchLine: query(".watch-line b"),
-      reward: query(".idle .reward"),
       limit: query(".limit"),
       paused: query(".paused"),
       pausedPlay: query("[data-action='resume']"),
       complete: query(".complete"),
-      completeReward: query(".complete-reward"),
       replay: query("[data-action='replay']"),
       controls: query(".controls"),
       pause: query("[data-action='pause']"),
       meter: query(".meter"),
       meterFill: query(".meter span"),
-      time: query(".time"),
       mute: query("[data-action='mute']"),
       live: query(".live"),
     };
@@ -897,32 +859,29 @@ export class MatineeElement extends HTMLElementBase {
 
   #paintChrome() {
     const seconds = Math.round(this.durationMs / 1000);
-    const clock = formatClock(seconds);
-    this.#refs.sponsor.textContent = this.sponsor;
-    this.#refs.tag.textContent = `Sponsored · ${clock}`;
-    this.#refs.watchLine.textContent = `${seconds}s`;
-    this.#refs.reward.textContent = `+${this.reward} credits`;
-    this.#refs.fallbackSponsor.textContent = this.sponsor;
-    this.#refs.fallbackTitle.textContent = this.#title;
-    this.#refs.fallbackReward.textContent = `+${this.reward} credits · ${seconds}s`;
-    this.#refs.completeReward.textContent = `+${this.reward} credits`;
+    this.#refs.tag.textContent = formatClock(seconds);
     this.#refs.play.disabled = this.disabled;
     this.#refs.replay.disabled = this.disabled;
     this.#refs.limit.hidden = !this.disabled || this.#status !== "idle";
     this.#refs.video.setAttribute(
       "aria-label",
-      `${this.sponsor} sponsored film. ${this.#title}. ${seconds} seconds.`,
+      `${this.sponsor} sponsored film. ${this.#title}. ${seconds} seconds. Earn ${this.reward} credits.`,
     );
+    this.#refs.play.setAttribute(
+      "aria-label",
+      `Play ${this.sponsor} film. Earn ${this.reward} credits.`,
+    );
+    this.#refs.play.setAttribute("title", "Play");
     this.#paintSound();
     this.#paintProgress();
   }
 
   #paintSound() {
-    this.#refs.mute.textContent = this.#muted ? "Sound off" : "Sound on";
     this.#refs.mute.setAttribute(
       "aria-label",
       this.#muted ? "Turn sound on" : "Turn sound off",
     );
+    this.#refs.mute.setAttribute("title", this.#muted ? "Sound off" : "Sound on");
     this.#refs.mute.setAttribute("aria-pressed", String(!this.#muted));
   }
 
@@ -932,9 +891,7 @@ export class MatineeElement extends HTMLElementBase {
     const percent = clamp(progress * 100, 0, 100);
     this.#refs.meterFill.style.width = `${percent}%`;
     this.#refs.meter.setAttribute("aria-valuenow", String(Math.round(percent)));
-    this.#refs.time.textContent = `${formatClock(
-      this.#elapsedMs / 1000,
-    )} / ${formatClock(this.durationMs / 1000)}`;
+
   }
 
   #announce(message) {

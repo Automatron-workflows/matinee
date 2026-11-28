@@ -16,7 +16,8 @@ endorses it.
 
 The component is format agnostic. The host supplies a film through `src` and
 `poster`, or a custom creative in the default slot. The component owns the
-sponsor chrome, the watch window, the reward and the completion claim. The demo
+watch window, the progress and the completion claim. The card stays quiet; the
+credit chip and the accessible labels carry the sponsor and the reward. The demo
 uses a real 8 second Still film.
 
 ## Placement rules
@@ -24,8 +25,10 @@ uses a real 8 second Still film.
 1. Place the card between turns, normally after an assistant answer and before
    the next user message.
 2. Never place it inside an assistant answer or make it look like one.
-3. Keep a visible **Sponsored** label and the sponsor name in the chrome.
-4. Show the duration and the reward before the watch starts.
+3. Keep the placement labelled, but keep the card quiet. A small **Sponsored**
+   marker or an accessible label is enough.
+4. Show the duration before the watch starts. The reward lives on the credit
+   chip and in the accessible label, not on the card.
 5. Do not imply that the model chose, recommends or endorses the brand.
 6. Do not use conversation content to target an ad in the demo. A production
    policy must state what context, if any, may inform a placement.
