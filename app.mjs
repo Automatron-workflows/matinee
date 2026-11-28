@@ -156,7 +156,6 @@ function createMessageRow(message) {
     const avatar = document.createElement("span");
     avatar.className = "mt-avatar";
     avatar.setAttribute("aria-hidden", "true");
-    avatar.textContent = "s";
     row.append(avatar);
   }
   const body = document.createElement("div");

@@ -59,8 +59,17 @@
         <aside class="mt-sidebar" aria-hidden="true">
           <div class="mt-sidebar-head">
             <span class="mt-app-mark">
-              <span class="mt-mark-play"></span>
+              <svg viewBox="0 0 64 64" aria-hidden="true">
+                <mask id="matinee-ticket-notch">
+                  <rect width="64" height="64" fill="#fff"/>
+                  <circle cx="0" cy="32" r="10" fill="#000"/>
+                  <circle cx="64" cy="32" r="10" fill="#000"/>
+                </mask>
+                <rect x="4" y="12" width="56" height="40" rx="14" fill="#1f3a2f" mask="url(#matinee-ticket-notch)"/>
+                <path d="M27 21 L42 32 L27 43 Z" fill="#fff8ec"/>
+              </svg>
             </span>
+            <span class="mt-app-name">matinee</span>
           </div>
           <div class="mt-history">
             <span class="mt-bar w-70"></span>
@@ -74,7 +83,7 @@
               <span class="mt-bar w-40"></span>
             </div>
             <div class="mt-profile">
-              <span class="mt-avatar-sm">M</span>
+              <span class="mt-avatar-sm" aria-hidden="true"></span>
               <span class="mt-bar w-30"></span>
             </div>
           </div>
@@ -82,12 +91,12 @@
 
         <div class="mt-main">
           <header class="mt-chat-head">
-            <div class="mt-model">
-              <span class="mt-model-mark" aria-hidden="true">s</span>
-              <span class="mt-model-copy">
-                <b>Sage</b>
-                <small>Mini</small>
-              </span>
+            <div
+              class="mt-model"
+              aria-label="Sage Mini"
+              title="Sage Mini"
+            >
+              <span class="mt-model-mark" aria-hidden="true"></span>
             </div>
             <div class="mt-head-actions">
               <div
@@ -196,7 +205,7 @@
               aria-label="Demo conversation"
             >
               <div class="mt-msg mt-msg-assistant">
-                <span class="mt-avatar" aria-hidden="true">s</span>
+                <span class="mt-avatar" aria-hidden="true"></span>
                 <div class="mt-msg-body">
                   <p class="mt-sr-only">Ask anything.</p>
                   <span class="mt-bar w-70"></span>
@@ -214,7 +223,7 @@
               </div>
 
               <div class="mt-msg mt-msg-assistant">
-                <span class="mt-avatar" aria-hidden="true">s</span>
+                <span class="mt-avatar" aria-hidden="true"></span>
                 <div class="mt-msg-body">
                   <p class="mt-sr-only">
                     Try a 25 minute block. One task. No feed.

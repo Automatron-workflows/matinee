@@ -119,9 +119,11 @@ main,
   place-items: center;
   width: 27px;
   height: 27px;
-  border-radius: 8px;
-  background: var(--red);
-  box-shadow: inset 0 -1px 0 #0000001f;
+}
+.mt-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .mt-mark-play {
   width: 0;
@@ -208,8 +210,11 @@ main,
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: 6px;
-  background: var(--red);
+}
+.mt-app-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .mt-app-name {
   color: var(--ink);

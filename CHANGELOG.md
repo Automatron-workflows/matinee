@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.3
+
+- Replaced the YouTube like mark with a ticket mark. The mark is now a green
+  ticket with a notched edge and a cream play triangle.
+- Added the wordmark beside the mark in the demo sidebar.
+- Removed the remaining avatar initials so the demo reads as a simulation, not
+  a profile page.
+- Refreshed the social image with the new mark and a cleaner host card.
+
 ## 0.5.2
 
 - Quieted the host page. The hero and contract copy are gone. The page is a

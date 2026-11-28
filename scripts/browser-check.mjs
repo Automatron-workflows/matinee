@@ -79,9 +79,12 @@ try {
   assert.equal(await page.locator("#send").isDisabled(), true);
   assert.equal(await page.locator("#replay").isDisabled(), true);
   assert.equal(await page.locator("#copy").isDisabled(), true);
-  assert.match(await text("#messages"), /Ask anything/);
-  assert.match(await text(".mt-model"), /Sage/);
-  assert.match(await text(".mt-model"), /Mini/);
+  const modelChip = await page.evaluate(() => ({
+    label: document.querySelector(".mt-model")?.getAttribute("aria-label"),
+    text: document.querySelector(".mt-model")?.textContent?.trim(),
+  }));
+  assert.equal(modelChip.label, "Sage Mini");
+  assert.equal(modelChip.text, "");
   const adChrome = await page.evaluate(() => {
     const player = document.querySelector("matinee-card");
     return {
@@ -91,6 +94,14 @@ try {
   });
   assert.equal(adChrome.sponsor, "Still");
   assert.match(adChrome.tag, /Sponsored/);
+
+  const visibleText = await page.evaluate(() => {
+    const clone = document.querySelector("main")?.cloneNode(true);
+    if (!clone) return "";
+    clone.querySelectorAll(".mt-sr-only").forEach((node) => node.remove());
+    return clone.textContent?.replace(/\s+/g, "") ?? "";
+  });
+  assert.equal(visibleText, "matinee10");
 
   const firstView = await page.evaluate(() => ({
     title: document.title,

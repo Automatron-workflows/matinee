@@ -59,7 +59,15 @@
     <header class="mt-site-head">
       <a class="mt-wordmark" href="./" aria-label="Matinee home">
         <span class="mt-mark" aria-hidden="true">
-          <span class="mt-mark-play"></span>
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+                <mask id="matinee-ticket-notch">
+                  <rect width="64" height="64" fill="#fff"/>
+                  <circle cx="0" cy="32" r="10" fill="#000"/>
+                  <circle cx="64" cy="32" r="10" fill="#000"/>
+                </mask>
+                <rect x="4" y="12" width="56" height="40" rx="14" fill="#1f3a2f" mask="url(#matinee-ticket-notch)"/>
+                <path d="M27 21 L42 32 L27 43 Z" fill="#fff8ec"/>
+              </svg>
         </span>
         matinee
       </a>
