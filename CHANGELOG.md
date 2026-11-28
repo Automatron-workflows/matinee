@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.4
+
+- Replaced the ticket mark with a quiet green monogram mark. The mark is now a
+  rounded green square with a drawn lowercase m.
+- Removed the wordmark from the demo sidebar. The visible page text is now the
+  credit balance and the film labels only.
+- Updated the design, review and maintainer notes for the quieter page.
+- Refreshed the social image and the demo and host screenshots.
+
 ## 0.5.3
 
 - Replaced the YouTube like mark with a ticket mark. The mark is now a green

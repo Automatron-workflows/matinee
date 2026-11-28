@@ -22,17 +22,17 @@ The page follows the [Functional Minimalism review](FUNCTIONAL-MINIMALISM.md):
 lead with the usable object, keep only the task copy, and reveal optional detail
 in context.
 
-- There is no hero. The app shell is the page.
-- The wordmark bar is one line. The footer is one line.
+- There is no hero, no site header and no site footer. The app shell is the page.
 - The sidebar is a decorative rail with abstract bars, not a list of chats.
-- The chat header keeps the model and the model scoped credit chip.
+- The chat header keeps the model scope as a quiet mark, the credit chip and
+  four icon controls.
 - The conversation shows one short exchange, then the sponsored placement.
 - A small format switcher above the card swaps the same contract between film,
   logo, image and text creatives.
 - One primary action at each stage: watch the film, resume it, or send a reply.
 - The receipt, event trace, embed and host verification live behind the
-  Developer control in the footer.
-- The placement, exchange and boundary live behind How it works.
+  Developer icon in the chat header.
+- The placement, exchange and boundary live behind the How it works icon.
 
 ## The film
 
@@ -89,9 +89,10 @@ The palette is warm paper, ink, cinema red and deep green:
 - deep green `#1f3a2f`
 - gold `#c9a55c`
 
-The red is the Matinee action and the play mark. The green is the Sage host and
-the Still end card. The gold is used sparingly for the credit chip and the
-film's rules. The host shells use their own surface, type, radius and accent.
+The red is the Matinee action and the film accent. The green is the Sage host,
+the Still end card and the Matinee mark. The gold is used sparingly for the
+credit chip and the film's rules. The host shells use their own surface, type,
+radius and accent.
 
 ## Motion
 
@@ -104,17 +105,17 @@ progress bar still moves. The watch is a time based contract, not an animation.
 
 ## Copy
 
-- The headline is **The short film that pays for the answer.**
-- The task line is **A sponsored film inside the conversation. Watch it once,
-  earn credits for the model you want, and keep the receipt.**
+The visible page copy is almost none. The thread is a simulation of grey bars.
+The only visible text is the credit balance, the sponsor and duration labels in
+the film chrome, and the reward on the film card.
+
 - The component is **matinee** in the wordmark and **Matinee** in prose.
-- The host app is **Sage**, model **Sage Mini**, labelled `Sage Mini · Ad
-supported`.
+- The host app is **Sage**, model **Sage Mini**, exposed as `Sage Mini`.
 - The sponsor is **Still**, a fictional focus app.
 - The reward is **40 free credits** for an 8 second film; the reply is **10
   credits**; the credits are scoped to Sage Mini.
-- The boundary is stated plainly in the footer and How it works: demo issuer,
-  fictional sponsor, no ad network, no money.
+- The boundary is stated in How it works: demo issuer, fictional sponsor, no ad
+  network, no money.
 
 Values and units stay next to the action. The first view carries no introductory
 paragraph, feature pills or numbered contract section.

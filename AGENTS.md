@@ -85,14 +85,17 @@ not reintroduce introductory prose, feature pills, numbered contract sections or
 duplicated verification status above the demo. Read
 [the review](docs/FUNCTIONAL-MINIMALISM.md) before changing the composition.
 
-Preserve the Matinee composition: warm paper, a one line wordmark bar, a light
-app shell with a decorative sidebar, a cinema red mark, the film card inside the
-conversation and the model scoped credit chip in the chat header. Do not
-reintroduce a hero, marketing copy, a side rail or a dark developer page.
+Preserve the Matinee composition: warm paper, a light app shell with a
+decorative sidebar, a quiet green monogram mark, the film card inside the
+conversation and a model scoped credit chip in the chat header. Do not
+reintroduce a hero, marketing copy, a site header, a site footer, a side rail or
+a dark developer page.
 
-The app shell is the usable object. There is almost no page text. One primary
-action at each stage: play the film, resume it or send a reply. A small format
-switcher swaps the same contract between film, logo, image and text creatives.
+The app shell is the usable object. The only visible text is the credit balance,
+the sponsor and duration labels in the film chrome and the reward on the film
+card. One primary action at each stage: play the film, resume it or send a reply.
+A small icon only format switcher swaps the same contract between film, logo,
+image and text creatives.
 Put the exchange, placement rules and boundary behind **How it works**. Put the
 receipt, event trace, inline placement snippet and host verification behind
 **Developer**. Opening either control pauses a playing film.

@@ -101,7 +101,7 @@ try {
     clone.querySelectorAll(".mt-sr-only").forEach((node) => node.remove());
     return clone.textContent?.replace(/\s+/g, "") ?? "";
   });
-  assert.equal(visibleText, "matinee10");
+  assert.equal(visibleText, "10");
 
   const firstView = await page.evaluate(() => ({
     title: document.title,
