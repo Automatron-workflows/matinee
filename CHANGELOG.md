@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 · Review
+
+- Added a model scoped wallet with shared replay protection and a session cap.
+- Fixed a missing film awarding credits. Playback, visible area and active time
+  now govern the watch. A failed film offers a retry.
+- Refined the chat, disclosure dialogs, film controls, completion and host previews.
+  The poster names Still, the duration and the reward. The header names Sage Mini.
+- Added browser coverage for recovery, keyboard playback, static creatives,
+  three watches, reduced motion and responsive layouts.
+
 ## 0.5.5
 
 - Restored the red play mark.

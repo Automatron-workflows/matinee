@@ -64,7 +64,7 @@ export const MATINEE_VERSION = 1;
 /**
  * @typedef {"claim_invalid" | "signature_invalid" | "receipt_invalid" |
  *   "receipt_used" | "session_cap" | "reward_mismatch" | "ad_mismatch" |
- *   "insufficient_credits" | "invalid_amount"} MatineeErrorCode
+ *   "insufficient_credits" | "invalid_amount" | "unknown_model"} MatineeErrorCode
  */
 
 export class MatineeError extends Error {
@@ -297,5 +297,54 @@ export function canSpend(state, cost) {
 export function formatCredits(value) {
   return new Intl.NumberFormat("en", { maximumFractionDigits: 0 }).format(
     value,
+  );
+}
+
+// A wallet shares receipt history and the watch cap across model balances.
+// Model names and placement definitions come from the host.
+export function createWallet(startingBalances) {
+  const balances = Object.fromEntries(
+    Object.entries(startingBalances).map(([model, amount]) => {
+      if (!model.trim()) fail("unknown_model", "A model name is required.");
+      return [model, createLedger(amount).balance];
+    }),
+  );
+  return { balances, adsWatched: 0, entries: [], usedReceipts: [] };
+}
+
+export function modelBalance(wallet, model) {
+  if (typeof model !== "string" || !Object.hasOwn(wallet.balances, model))
+    fail("unknown_model", "This model has no wallet balance.");
+  return wallet.balances[model];
+}
+
+function updateModel(wallet, model, operation) {
+  const { balances, ...history } = wallet;
+  const result = operation({
+    ...history,
+    balance: modelBalance(wallet, model),
+  });
+  const { balance, ...next } = result.state;
+  const entry = { ...result.entry, model };
+  return {
+    state: {
+      ...next,
+      balances: { ...balances, [model]: balance },
+      entries: [entry, ...wallet.entries],
+    },
+    entry,
+  };
+}
+
+// The host must verify the signature before calling this pure operation.
+export function creditWallet(wallet, receipt, placement, options) {
+  return updateModel(wallet, placement.model, (ledger) =>
+    creditReceipt(ledger, receipt, placement, options),
+  );
+}
+
+export function spendWallet(wallet, model, cost, label, at = Date.now()) {
+  return updateModel(wallet, model, (ledger) =>
+    spendCredits(ledger, cost, label, at),
   );
 }

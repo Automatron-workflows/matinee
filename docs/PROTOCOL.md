@@ -114,15 +114,37 @@ session cap       3 watches
 
 A rejection is recorded with amount `0`. It never changes the balance.
 
+## Model scoped wallet
+
+The host configures a model for each placement. Model scope belongs to the
+host and is absent from the version one wire format. A production host must
+bind the model when the placement is issued and retain that binding through
+redemption. A selection change cannot redirect the grant.
+
+- `createWallet(startingBalances)` takes a record of model names and integer
+  balances. `modelBalance(wallet, model)` reads only the requested scope.
+- `creditWallet(wallet, verifiedReceipt, placement, options)` uses
+  `placement.model`. Verify the signature first. The session cap and used
+  receipt IDs are shared across all models.
+- `spendWallet(wallet, model, cost, label, at?)` uses only that model's funds.
+  An unconfigured scope raises `unknown_model`. An empty balance cannot borrow
+  from another model.
+- Each successful operation returns a new state and a model labelled entry.
+  The original single balance operations remain available.
+
 ## Time
 
-The player uses a 100ms timer and `performance.now()`. It adds at most 1000ms per
-tick, so an occluded but visible tab tracks real time without a large jump. It
-pauses on `visibilitychange`, on leaving the viewport and when disabled. It does
-not auto resume.
+The player samples a monotonic clock every 100ms and caps each delta at
+1000ms. A film starts counting on playback. Progress is bounded by media
+position and active time. Buffering suspends the clock. At the media end,
+the full required media duration must have played and the clock may differ
+by at most 150ms at the last timer boundary. Missing media and rejected play
+requests return to idle with a retry message and no claim.
 
-A background tab must not earn credits. The visibility rule is therefore part of
-the contract, not a visual nicety.
+An intentional slotted creative uses the visible timer. An empty card cannot
+earn. A hidden document, a disabled card or less than 35 percent visible area
+pauses the watch. Returning requires explicit resume. A new creative starts
+from zero. This local policy supplies demo evidence only.
 
 ## Versioning
 

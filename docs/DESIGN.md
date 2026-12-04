@@ -24,7 +24,7 @@ in context.
 
 - There is no hero, no site header and no site footer. The app shell is the page.
 - The sidebar is a decorative rail with abstract bars, not a list of chats.
-- The chat header keeps the model scope as a quiet mark, the credit chip and
+- The chat header keeps the model name and balance in the credit chip and
   four icon controls.
 - The conversation shows one short exchange, then the sponsored placement.
 - A small format switcher above the card swaps the same contract between film,
@@ -50,14 +50,13 @@ The player is a real `<video>` element with:
 - a play button over the poster;
 - a small sponsored marker and a duration tag;
 - a custom progress bar, pause control and sound control;
-- a receipt toast that does not cover the end card.
+- a small completion check and replay button beside the end titles.
 
-The card has no sponsor name, watch copy or reward copy. The sponsor and the
-reward live in the accessible labels and on the credit chip, so turning Matinee
-on accrues credits behind the scene.
+The poster shows Sponsored · Still, the duration and the reward. The host
+confirms the grant after verification. The composer states the reply cost.
 
 The film starts muted. The sound control is explicit. The player pauses when the
-document is hidden, when the card leaves the view and when the host disables it.
+document is hidden, when visibility drops below 35 percent and when the host disables it.
 It does not auto resume.
 
 The demo does not autoplay with credits. A background tab cannot earn.
@@ -69,7 +68,7 @@ in Claude, ChatGPT and Gemini style shells. Each shell has a window bar, a
 sidebar, a host header, a conversation and a native film card.
 
 The **Before** view is a generic display card: a flat image, a **Sponsored**
-label and a Learn more button that does not match the host. The **After** view is
+label and a generic frame. The **After** view is
 a host-native film card: the host's radius, type and surface, a play button, the
 sponsor label and the reward.
 
@@ -92,8 +91,8 @@ The palette is warm paper, ink, cinema red and deep green:
 - deep green `#1f3a2f`
 - gold `#c9a55c`
 
-The red is the Matinee action and the film accent. The green is the Sage host,
-the Still end card and the Matinee mark. The gold is used sparingly for the
+Red identifies the Matinee play mark. Green belongs to Sage and the Still
+end card. The gold is used sparingly for the
 credit chip and the film's rules. The host shells use their own surface, type,
 radius and accent.
 
@@ -109,8 +108,8 @@ progress bar still moves. The watch is a time based contract, not an animation.
 ## Copy
 
 The visible page copy is almost none. The thread is a simulation of grey bars.
-The only visible text is the credit balance, the sponsor and duration labels in
-the film chrome, and the reward on the film card.
+The interface names the model, balance, sponsor, duration, reward and reply
+price. Consequences appear in context.
 
 - The component is **matinee** in the wordmark and **Matinee** in prose.
 - The host app is **Sage**, model **Sage Mini**, exposed as `Sage Mini`.
@@ -126,7 +125,7 @@ paragraph, feature pills or numbered contract section.
 ## Accessibility
 
 - The site uses a skip link, visible focus outlines and native buttons.
-- The player's play, pause, resume, replay, mute and progress controls are
+- The player's play, pause, resume, replay and mute controls are
   native buttons with labels.
 - The progress bar exposes `role="progressbar"` and `aria-valuenow`.
 - The component announces start, pause and completion through a polite live
@@ -135,8 +134,7 @@ paragraph, feature pills or numbered contract section.
   The chat history is not re-announced when it re-renders.
 - The film card is labelled in the component chrome and does not use the
   assistant avatar or bubble shape.
-- The credit chip names the balance. The model scope is named in the chat header
-  and the card transcript.
+- The credit chip names the balance and model.
 - The film starts muted and has a visible sound control. The transcript carries
   the film copy.
 - The 390 pixel layout has no horizontal overflow. The sidebar hides, the chat
@@ -163,6 +161,6 @@ paragraph, feature pills or numbered contract section.
 - It covers the film playback, pause and resume, completion, receipt replay,
   reset, offscreen pause, the host previews and the 390 pixel layout.
 - It does not establish first time visitor comprehension.
-- It does not cover VoiceOver or 200 percent zoom.
+- Chrome was also checked at 200 percent zoom. VoiceOver remains untested.
 - The film is licensed stock footage and a designed end card, not a real
   campaign. The sponsor and the destination are fictional.

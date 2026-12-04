@@ -71,17 +71,18 @@ sponsored node stable while the conversation appends.
 element, starts muted, and exposes a sound control. The poster should be a clean
 frame, not a frame with the film's titles baked in.
 
-The slot is still available for a host supplied logo, image or custom video:
+The slot is still available for a host supplied logo, image or text:
 
 ```html
 <matinee-card ad-id="still-matinee" sponsor="Still" duration="8" reward="40">
-  <!-- the sponsor creative supplied by the ad network -->
+  <span>Still · A quieter way to start.</span>
 </matinee-card>
 ```
 
-The creative is optional. Without a film or a slot, the component renders an
-honest fallback card using the sponsor, title and reward. Do not inject
-arbitrary remote HTML into the slot.
+Supply a local film through `src` or an intentional static creative in the
+slot. An empty card cannot earn. A failed film requires a retry. Slotted
+creatives use a visible timer, so use the built in film player for video.
+Keep untrusted HTML out of the slot.
 
 ## Listen for completion
 

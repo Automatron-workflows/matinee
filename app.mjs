@@ -2,12 +2,13 @@ import { stillAd } from "./examples/still-ad.mjs";
 import { registerMatinee } from "./src/element.mjs";
 import {
   assertValidClaim,
-  createLedger,
-  creditReceipt,
+  createWallet,
+  modelBalance,
+  creditWallet,
+  spendWallet,
   formatCredits,
   rejectReceipt,
   remainingAds,
-  spendCredits,
 } from "./src/protocol.mjs";
 import {
   DEMO_ISSUER_SECRET,
@@ -21,11 +22,8 @@ const START_BALANCE = 10;
 const MESSAGE_COST = 10;
 const MAX_ADS = 3;
 
-const AD = {
-  ...stillAd,
-  id: "still-matinee",
-  durationMs: 8_000,
-};
+const MODEL = "Sage Mini";
+const AD = { ...stillAd, model: MODEL };
 
 const FILM = {
   src: "assets/still-matinee.mp4",
@@ -41,7 +39,7 @@ const CREATIVES = {
   text: `<div class="mt-creative mt-creative-text">
   <span class="mt-creative-sponsor">Still</span>
   <span class="mt-creative-copy">A quieter way to start.</span>
-  <span class="mt-creative-reward">+40 credits</span>
+
 </div>`,
 };
 
@@ -53,7 +51,7 @@ const COPY = {
     verify: "The claim is checked. The receipt is single use.",
     fallback: "This demo answers from a script.",
   },
-  credited: "Receipt verified. Forty credits added.",
+  credited: "Receipt verified. +40 Sage Mini credits.",
   cap: "Session limit reached.",
 };
 
@@ -81,7 +79,7 @@ const el = {
   adTools: $(".mt-ad-tools"),
 };
 
-let ledger = createLedger(START_BALANCE);
+let ledger = createWallet({ [MODEL]: START_BALANCE });
 let messages = [];
 let trace = [];
 let receipt = null;
@@ -182,7 +180,7 @@ function renderThread({ scroll = false } = {}) {
       const row = document.createElement("div");
       row.className = "mt-system";
       row.dataset.tone = message.tone ?? "credit";
-      row.setAttribute("role", "img");
+      row.textContent = message.body;
       row.setAttribute("aria-label", message.body);
       row.title = message.body;
       el.thread.append(row);
@@ -194,7 +192,7 @@ function renderThread({ scroll = false } = {}) {
 }
 
 function updateSend() {
-  const locked = ledger.balance < MESSAGE_COST;
+  const locked = modelBalance(ledger, MODEL) < MESSAGE_COST;
   const canEarn = remainingAds(ledger, MAX_ADS) > 0;
   const label = locked
     ? canEarn
@@ -208,10 +206,19 @@ function updateSend() {
 }
 
 function renderBalance() {
-  const locked = ledger.balance < MESSAGE_COST;
-  el.player.disabled = remainingAds(ledger, MAX_ADS) === 0;
-  el.balance.textContent = formatCredits(ledger.balance);
+  const locked = modelBalance(ledger, MODEL) < MESSAGE_COST;
+  const left = remainingAds(ledger, MAX_ADS);
+  el.player.disabled = left === 0;
+  el.balance.textContent = formatCredits(modelBalance(ledger, MODEL));
+  $("#remaining").textContent =
+    `${left} of ${MAX_ADS} sponsored watches remaining this session.`;
+  el.message.placeholder = locked
+    ? left
+      ? "Watch to earn 40 credits"
+      : "Session limit reached"
+    : "Message Sage · 10 credits";
   el.message.disabled = locked;
+  el.send.classList.toggle("is-earn", locked && left > 0);
   updateSend();
 }
 
@@ -260,9 +267,9 @@ function renderChrome() {
 
 function setFormat(next) {
   if (!CREATIVES[next] && next !== "film") return;
-  if (next === format) return;
-  if (el.player.status === "playing" || el.player.status === "paused")
-    el.player.reset();
+  if (busy || next === format) return;
+  el.player.reset();
+  $("#transcript").hidden = next !== "film";
   format = next;
   el.player.dataset.format = format;
   for (const child of [...el.player.children]) child.remove();
@@ -292,13 +299,14 @@ function startPlayer(source) {
 function send(value) {
   const text = value.trim();
   if (!text) return;
-  if (ledger.balance < MESSAGE_COST) {
+  if (modelBalance(ledger, MODEL) < MESSAGE_COST) {
     startPlayer("composer");
     return;
   }
   try {
-    const result = spendCredits(
+    const result = spendWallet(
       ledger,
+      MODEL,
       MESSAGE_COST,
       `Reply · ${text.slice(0, 48)}`,
     );
@@ -317,25 +325,34 @@ function send(value) {
 }
 
 async function onClaim(claim) {
-  if (busy) return;
+  if (busy || claim !== el.player.claim || el.player.status !== "completed")
+    return;
   const current = generation;
   busy = true;
   addTrace("claim:received", `${claim.adId} · ${claim.elapsedMs}ms`);
   try {
     assertValidClaim(claim, AD);
     const nextReceipt = await issueReceipt(claim, DEMO_ISSUER_SECRET);
-    if (generation !== current) return;
+    if (generation !== current || claim !== el.player.claim) return;
     addTrace("receipt:issued", nextReceipt.receiptId);
     await verifyReceipt(nextReceipt, DEMO_ISSUER_SECRET);
-    if (generation !== current) return;
+    if (generation !== current || claim !== el.player.claim) return;
     addTrace("receipt:verified", "signature valid");
-    const result = creditReceipt(ledger, nextReceipt, AD, { maxAds: MAX_ADS });
+    const result = creditWallet(ledger, nextReceipt, AD, { maxAds: MAX_ADS });
     ledger = result.state;
     receipt = nextReceipt;
     addTrace(
       "ledger:credited",
       `+${nextReceipt.reward} · ${nextReceipt.receiptId}`,
     );
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      el.balance.parentElement.animate(
+        [
+          { backgroundColor: "#d5e8d5", transform: "scale(1.04)" },
+          { transform: "scale(1)" },
+        ],
+        { duration: 650, easing: "ease-out" },
+      );
     el.announcer.textContent = COPY.credited;
     appendMessage("system", COPY.credited, { tone: "credit" });
     if (remainingAds(ledger, MAX_ADS) === 0) {
@@ -345,7 +362,7 @@ async function onClaim(claim) {
     renderThread({ scroll: true });
     renderChrome();
   } catch (error) {
-    if (generation !== current) return;
+    if (generation !== current || claim !== el.player.claim) return;
     const code = error?.code ? String(error.code) : "claim_invalid";
     ledger = rejectReceipt(ledger, error);
     addTrace("ledger:rejected", code);
@@ -355,7 +372,7 @@ async function onClaim(claim) {
     renderThread({ scroll: true });
     renderChrome();
   } finally {
-    busy = false;
+    if (current === generation) busy = false;
   }
 }
 
@@ -363,7 +380,7 @@ function replayReceipt() {
   if (!receipt) return;
   addTrace("replay:attempt", receipt.receiptId);
   try {
-    const result = creditReceipt(ledger, receipt, AD, { maxAds: MAX_ADS });
+    const result = creditWallet(ledger, receipt, AD, { maxAds: MAX_ADS });
     ledger = result.state;
     replayNote = "Credited twice. This is a failure.";
     el.replayNote.dataset.state = "error";
@@ -388,7 +405,7 @@ function replayReceipt() {
 function reset() {
   generation += 1;
   busy = false;
-  ledger = createLedger(START_BALANCE);
+  ledger = createWallet({ [MODEL]: START_BALANCE });
   messages = [];
   trace = [];
   traceId = 0;
@@ -400,7 +417,8 @@ function reset() {
   milestone = -1;
   el.message.value = "";
   el.announcer.textContent = "";
-  el.player.reset();
+  if (format === "film") el.player.reset();
+  else setFormat("film");
   el.replayNote.dataset.state = "idle";
   el.replayNote.textContent = replayNote;
   addTrace("demo:reset", "balance restored");
@@ -438,7 +456,7 @@ function openDialog(dialog) {
 
 el.composer.addEventListener("submit", (event) => {
   event.preventDefault();
-  if (ledger.balance < MESSAGE_COST) {
+  if (modelBalance(ledger, MODEL) < MESSAGE_COST) {
     startPlayer("composer");
     return;
   }
@@ -455,7 +473,12 @@ el.developer.addEventListener("click", () => openDialog(el.developerDialog));
 for (const button of document.querySelectorAll("[data-close]")) {
   button.addEventListener("click", () => button.closest("dialog")?.close());
 }
-for (const dialog of [el.developerDialog, el.howDialog]) {
+$("#film-lines").textContent = AD.transcript.join("\n");
+for (const id of ["why", "transcript"]) {
+  const dialog = $(`#${id}-dialog`);
+  $(`#${id}`).addEventListener("click", () => openDialog(dialog));
+}
+for (const dialog of document.querySelectorAll("dialog")) {
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
   });

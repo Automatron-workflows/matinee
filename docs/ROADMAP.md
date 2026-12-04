@@ -1,6 +1,16 @@
 # Roadmap
 
-## v0.4, current
+## v0.6, review branch
+
+- Added a pure wallet with separate balances and a shared cap and receipt history.
+- Tied film credit to playback and 35 percent visibility. Added retry and disclosure flows.
+- Tested the four formats, keyboard playback, the session cap and responsive layouts.
+
+## v0.5, public reference
+
+- Introduced the quiet chat simulation, red play identity and creative switcher.
+
+## v0.4, verifier
 
 - Added a small Node HTTP verifier in `server/` that owns a server secret,
   validates a completion claim against the published ad, checks a session and
@@ -49,28 +59,22 @@
 
 ## Next, in order
 
-1. **Model scoped wallet.** Define a wallet that stores credits against a model
-   or tier and refuses a spend against another model. Add tests for switching.
-2. **Session store contract.** Define the minimum server state for used
+1. **Session store contract.** Define the minimum server state for used
    receipts, nonces, caps and expiry. Add tests for concurrent redemption.
-3. **Ad network proof adapter.** Define one narrow interface for a signed
+2. **Ad network proof adapter.** Define one narrow interface for a signed
    completion proof. Build a synthetic adapter, not a real network.
-4. **Viewability policy.** Decide the minimum visible area and duration for an
-   inline card. Keep the explicit start. Do not credit passive scrolling.
-5. **Placement policy.** Decide the frequency, dismissal and recovery rules. Add
-   an explicit remaining count when a cap applies.
-6. **Creative formats.** Add tested fixtures for a logo card, an image card and
-   a text placement. Keep the video sample. Do not allow remote HTML injection.
-7. **Package build.** Produce a versioned ESM bundle and a single file component
+3. **Placement policy.** Study frequency, dismissal and recovery. The demo
+   shows the remaining count in Why this ad.
+4. **Package build.** Produce a versioned ESM bundle and a single file component
    build for hosts that do not use a bundler. Keep the package private until
    the owner chooses a distribution route.
-8. **Consent record.** Define what the person agreed to, when, and how to
+5. **Consent record.** Define what the person agreed to, when, and how to
    withdraw. Do not infer consent from a watch.
-9. **Comprehension study.** Test whether a first time visitor can explain the
+6. **Comprehension study.** Test whether a first time visitor can explain the
    placement, the model scope, the exchange and the receipt without opening How
    it works.
-10. **Accessibility review.** Test with VoiceOver, keyboard only, reduced motion
-    and a 200 percent zoom. Record the findings.
+7. **Accessibility review.** Run a VoiceOver walkthrough and a full keyboard
+   journey across browsers. Record the findings.
 
 ## Explicitly not planned
 
@@ -91,5 +95,4 @@
 - Should a paused watch keep its partial progress after a reload? The demo does
   not persist it.
 - Should a brand suggestion have a destination, or is the creative enough?
-- How does a model-scoped wallet behave when the person switches models?
 - What placement frequency is useful rather than noisy?

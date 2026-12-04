@@ -23,8 +23,8 @@ npm run test:browser
 
 It checks the starting balance, the app shell, the local film and poster, the
 model scoped credit chip, scripted reply, film playback, pause and resume,
-completion, single credit, receipt replay rejection, reset, the Developer and
-How it works dialogs, the skip link, dialog focus return, the visible control
+completion, single credit, receipt replay rejection, reset, all four dialogs,
+missing media, keyboard playback, the cap, the skip link, dialog focus return, the visible control
 target floor, offscreen pause, the host windows and the 390 pixel layout.
 Screenshots and `summary.json` are written to `output/browser/`.
 
@@ -61,7 +61,7 @@ browser workflows green. The deployed page is checked after a site change:
    `npm run build:site` from a clean checkout.
 3. Let the pages workflow deploy `main`.
 4. Open the deployed page. Check the CSP, the film poster and playback, the
-   model scoped credit chip, the receipt, the replay rejection, the two dialogs,
+   model scoped credit chip, the receipt, the replay rejection, the four dialogs,
    the mobile layout and the [host previews](hosts.html). The host page is
    illustrative, not the working demo.
 5. Record the deployment result separately from any package release.

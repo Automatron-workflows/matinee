@@ -1,11 +1,12 @@
 # Matinee
 
-**The short film that pays for the answer.**
+**A sponsored film between turns.**
 
-A sponsored film inside an LLM conversation. Watch it once, earn free credits
-for the model you want, and keep the single use receipt.
+Matinee is a working reference for earning model credits in a chat. Play an
+8 second film, see 40 Sage Mini credits arrive, then spend 10 on a scripted
+reply. The sponsor and credits are fictional.
 
-![The working demo: a real chat, a sponsored film card and a model scoped credit chip](assets/demo.png)
+![The working demo: a simulated chat, a sponsored film card and a model scoped credit chip](assets/demo.png)
 
 [Read the protocol](docs/PROTOCOL.md) · [Host previews](https://automatron-workflows.github.io/matinee/hosts.html)
 · [Inline placements](docs/PLACEMENTS.md) · [Integrate the component](docs/INTEGRATION.md)
@@ -19,9 +20,8 @@ An LLM app can run out of credits. Matinee gives it one honest option: place a
 labelled sponsored film between turns, verify that it was watched, and grant a
 credit receipt the host can redeem exactly once.
 
-The name is the format. A matinee is a short daytime screening; here it is a
-short sponsored film that makes the next answer free. The sponsor covers the
-inference. The person chooses whether to watch. The receipt proves what moved.
+The host places the film. Watching is optional. A signed demo receipt records
+the credit movement. The model never selects or endorses the sponsor.
 
 The demo is a working end to end reference. The chat is a working shell with a
 model, a credit chip and a composer. A reply costs 10 credits. An 8 second film
@@ -46,11 +46,10 @@ designed end card. It is cut from licensed Coverr footage; the source and
 license notes are in [assets/film/SOURCES.md](assets/film/SOURCES.md).
 
 The player is a real `<video>` element with a poster, a custom progress bar, a
-pause control and a sound control. The film starts muted. The card itself stays
-quiet: no sponsor name, no watch copy and no reward copy. The sponsor and the
-reward live in the accessible labels and on the credit chip, so turning Matinee
-on accrues credits behind the scene. The creative is local, served from the same
-origin, and the page keeps `media-src 'self'` and `connect-src 'none'`.
+pause control and a sound control. The film starts muted. The poster shows
+the sponsor, duration and reward. The header names the model and its balance. The composer shows the price of a reply.
+**Film transcript** and **Why this ad?** sit beside the format switcher.
+The creative is local. The page keeps `media-src 'self'` and `connect-src 'none'`.
 
 The sponsor, the product and `still.example` are fictional.
 
@@ -161,8 +160,8 @@ Events bubble and cross the shadow boundary:
 | `matinee:completed` | `{ claim }`                                 |
 | `matinee:reset`     | `{ adId }`                                  |
 
-The clock pauses when the document is hidden, when the film leaves the
-conversation view and when the host disables the element. It does not auto
+The clock pauses when the document is hidden, when less than 35 percent
+of the placement remains visible and when the host disables the element. It does not auto
 resume. A background tab cannot earn credits.
 
 ## One proof
@@ -190,9 +189,22 @@ The signature proves the claim survived the code path. It does not prove an ad
 network served the film. A server side verifier example ships in `server/`; see
 [docs/VERIFIER.md](docs/VERIFIER.md).
 
-## One ledger
+## Model scoped wallet
 
-`creditReceipt` is pure. It returns a new ledger and refuses:
+The host supplies the placement model and verifies each signature before
+calling the wallet. Version one claims and receipts stay unchanged. The
+single balance ledger remains available for existing integrations.
+
+```js
+const placement = { ...stillAd, model: "Sage Mini" };
+let wallet = createWallet({ "Sage Mini": 10 });
+await verifyReceipt(receipt, DEMO_ISSUER_SECRET);
+wallet = creditWallet(wallet, receipt, placement, { maxAds: 3 }).state;
+wallet = spendWallet(wallet, "Sage Mini", 10, "Reply").state;
+modelBalance(wallet, "Sage Mini"); // 40
+```
+
+The verifier, ledger and wallet together refuse the following cases.
 
 - a receipt that was already credited (`receipt_used`)
 - a claim for another ad (`ad_mismatch`)
@@ -237,8 +249,8 @@ npm run build:site    # static site in _site/
 ```
 
 The browser check covers the real film playback, the model scoped credit chip,
-the Developer and How it works dialogs, pause and resume, receipt replay, reset,
-offscreen pause, the 390 pixel layout and the three host previews. It needs
+all four dialogs, missing media, keyboard playback, receipt replay, the session
+cap, reset, offscreen pause, five viewport widths and the three host previews. It needs
 Google Chrome. Set `CHROME_PATH` if Chrome is not in its default location.
 
 ## Project layout
@@ -270,13 +282,9 @@ scripts/               dev server, static check, site build, browser check
 
 ## Status
 
-v0.5.5 is published as a public Automatron reference:
-https://automatron-workflows.github.io/matinee/. The source is public on
-GitHub. The npm package remains `private: true` until the owner chooses a
-distribution route.
+Version 0.6.0 is prepared for review. The [public demo](https://automatron-workflows.github.io/matinee/)
+remains on its previous release until approval. The npm package stays private.
 
-The next tests should run with an ad network proof, an authenticated account
-binding, a durable transactional store and a short user study of whether the
-exchange, the model scope and the film placement are understood without opening
-How it works. The host page is an authored illustration; the working player and
-reward flow stay on the demo.
+The [mobile demo screenshot](assets/demo-mobile.png) shows the 390 pixel
+layout. The next engineering task is the session store contract and concurrent
+redemption tests. See the [roadmap](docs/ROADMAP.md).

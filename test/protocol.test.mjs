@@ -8,6 +8,10 @@ import {
   assertValidClaim,
   canSpend,
   createLedger,
+  createWallet,
+  modelBalance,
+  creditWallet,
+  spendWallet,
   creditReceipt,
   formatCredits,
   rejectReceipt,
@@ -230,4 +234,48 @@ test("the starting balance and receipt reward are bounded", () => {
 test("credit formatting stays readable", () => {
   assert.equal(formatCredits(40), "40");
   assert.equal(formatCredits(1_000), "1,000");
+});
+
+test("switching models never moves spending power", () => {
+  const wallet = createWallet({ mini: 10, pro: 0 });
+  const grant = creditWallet(
+    wallet,
+    receipt(),
+    { ...stillAd, model: "mini" },
+    { maxAds: 3 },
+  );
+  assert.equal(grant.entry.model, "mini");
+  assert.equal(modelBalance(grant.state, "mini"), 50);
+  assert.throws(
+    () => spendWallet(grant.state, "pro", 10, "reply"),
+    isCode("insufficient_credits"),
+  );
+  const spent = spendWallet(grant.state, "mini", 10, "reply");
+  assert.equal(spent.entry.model, "mini");
+  assert.deepEqual(spent.state.balances, { mini: 40, pro: 0 });
+  assert.equal(modelBalance(wallet, "mini"), 10);
+  assert.throws(
+    () => modelBalance(wallet, "constructor"),
+    isCode("unknown_model"),
+  );
+  assert.throws(
+    () => creditWallet(wallet, receipt(), stillAd, { maxAds: 3 }),
+    isCode("unknown_model"),
+  );
+});
+
+test("models share the session cap and receipt history", () => {
+  const wallet = createWallet({ mini: 0, pro: 0 });
+  const first = receipt();
+  const grant = (state, model, item) =>
+    creditWallet(state, item, { ...stillAd, model }, { maxAds: 2 }).state;
+  const mini = grant(wallet, "mini", first);
+  assert.throws(() => grant(mini, "pro", first), isCode("receipt_used"));
+  const both = grant(mini, "pro", receipt({ receiptId: "second" }));
+  assert.deepEqual(both.balances, { mini: 40, pro: 40 });
+  assert.throws(
+    () => grant(both, "mini", receipt({ receiptId: "third" })),
+    isCode("session_cap"),
+  );
+  assert.equal(both.adsWatched, 2);
 });
