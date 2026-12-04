@@ -34,6 +34,15 @@ in context.
   Developer icon in the chat header.
 - The placement, exchange and boundary live behind the How it works icon.
 
+## Credit activity
+
+The chip opens a compact statement for Sage Mini. A single large balance
+anchors the view. The opening balance, grants and reply costs explain the
+total without exposing conversation text. The remaining watch count and
+number of affordable replies give the balance context. The film pauses
+while this view is open. Once both allowances are exhausted, the composer
+offers Start over and restores keyboard focus to the fresh input.
+
 ## The film
 
 The working film is an 8 second fictional spot for **Still**, a focus app. It

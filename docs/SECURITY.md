@@ -63,8 +63,7 @@ the placement from generated content in its own templates and tests.
 
 ### An unnamed model scope
 
-The demo names **Sage Mini** in the host bar, the task line, the transcript and
-How it works. A production wallet must not silently mix sponsored credits across
+The demo names **Sage Mini** in the host bar, credit activity and How it works. A production wallet must not silently mix sponsored credits across
 models. The server should store the scope with the receipt and refuse a spend
 against a different model.
 

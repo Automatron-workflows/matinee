@@ -65,6 +65,8 @@ const el = {
   message: $("#message"),
   send: $("#send"),
   balance: $("#balance"),
+  credits: $("#credits"),
+  restart: $("#restart"),
   player: $("#player"),
   trace: $("#trace"),
   receipt: $("#receipt"),
@@ -206,10 +208,17 @@ function updateSend() {
 }
 
 function renderBalance() {
-  const locked = modelBalance(ledger, MODEL) < MESSAGE_COST;
+  const balance = modelBalance(ledger, MODEL);
+  const locked = balance < MESSAGE_COST;
   const left = remainingAds(ledger, MAX_ADS);
   el.player.disabled = left === 0;
-  el.balance.textContent = formatCredits(modelBalance(ledger, MODEL));
+  el.balance.textContent = formatCredits(balance);
+  el.credits.setAttribute(
+    "aria-label",
+    `${MODEL} · ${balance} credits. View credit activity`,
+  );
+  el.restart.hidden = !(locked && left === 0);
+  el.send.hidden = !el.restart.hidden;
   $("#remaining").textContent =
     `${left} of ${MAX_ADS} sponsored watches remaining this session.`;
   el.message.placeholder = locked
@@ -220,6 +229,25 @@ function renderBalance() {
   el.message.disabled = locked;
   el.send.classList.toggle("is-earn", locked && left > 0);
   updateSend();
+  if ($("#credits-dialog").open) renderCredits();
+}
+
+function renderCredits() {
+  const balance = modelBalance(ledger, MODEL);
+  const replies = Math.floor(balance / MESSAGE_COST);
+  const total = (kind) =>
+    ledger.entries
+      .filter((entry) => entry.model === MODEL && entry.kind === kind)
+      .reduce((sum, entry) => sum + entry.amount, 0);
+  const earned = total("grant");
+  const spent = total("spend");
+  $("#wallet-total").textContent = formatCredits(balance);
+  $("#wallet-replies").textContent =
+    `${replies} ${replies === 1 ? "reply" : "replies"} available · ${MESSAGE_COST} credits each`;
+  $("#wallet-start").textContent = formatCredits(START_BALANCE);
+  $("#wallet-earned").textContent = earned ? `+${formatCredits(earned)}` : "0";
+  $("#wallet-spent").textContent = spent ? `−${formatCredits(-spent)}` : "0";
+  $("#wallet-remaining").textContent = $("#remaining").textContent;
 }
 
 function renderTrace() {
@@ -292,7 +320,7 @@ function setFormat(next) {
 function startPlayer(source) {
   if (remainingAds(ledger, MAX_ADS) === 0) return;
   addTrace("player:start", source);
-  el.player.scrollIntoView({ block: "center", behavior: "auto" });
+  el.player.scrollIntoView({ block: "center", behavior: "instant" });
   el.player.start();
 }
 
@@ -466,6 +494,15 @@ el.composer.addEventListener("submit", (event) => {
 el.message.addEventListener("input", updateSend);
 el.replay.addEventListener("click", replayReceipt);
 el.reset.addEventListener("click", reset);
+el.credits.addEventListener("click", () => {
+  renderCredits();
+  openDialog($("#credits-dialog"));
+});
+el.restart.addEventListener("click", () => {
+  reset();
+  el.message.focus({ preventScroll: true });
+  el.announcer.textContent = `New session. ${START_BALANCE} ${MODEL} credits available.`;
+});
 el.copy.addEventListener("click", copyReceipt);
 el.how.addEventListener("click", () => openDialog(el.howDialog));
 el.developer.addEventListener("click", () => openDialog(el.developerDialog));

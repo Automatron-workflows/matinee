@@ -2,6 +2,9 @@
 
 ## 0.6.0 · Review
 
+- Added credit activity to the model chip and Start over to an exhausted session.
+- Verified real tab switching in Chrome with native focus behavior.
+- Added an optional server proof callback and an isolated synthetic signer.
 - Added a transactional verifier store with isolated snapshots, a 30 minute
   idle deadline and concurrency tests. Custom stores now implement `transact`.
 - Added a muted walkthrough, a watch countdown and compact landscape layouts.

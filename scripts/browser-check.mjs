@@ -104,7 +104,9 @@ try {
   const visibleText = await page.evaluate(() => {
     const clone = document.querySelector("main")?.cloneNode(true);
     if (!clone) return "";
-    clone.querySelectorAll(".mt-sr-only").forEach((node) => node.remove());
+    clone
+      .querySelectorAll(".mt-sr-only, [hidden]")
+      .forEach((node) => node.remove());
     return clone.textContent?.replace(/\s+/g, "") ?? "";
   });
   assert.equal(visibleText, "matineeSageMini·10credits");
@@ -261,6 +263,17 @@ try {
   await page.locator("#app").scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${output}/desktop-completed.png` });
 
+  await page.locator("#credits").click();
+  assert.equal(await text("#wallet-total"), "40");
+  assert.equal(await text("#wallet-start"), "10");
+  assert.equal(await text("#wallet-earned"), "+40");
+  assert.equal(await text("#wallet-spent"), "−10");
+  assert.match(await text("#wallet-replies"), /4 replies available/);
+  assert.match(await text("#wallet-remaining"), /2 of 3/);
+  assert.doesNotMatch(await text("#credits-dialog"), /What does a reply cost/);
+  await page.screenshot({ path: `${output}/credit-activity.png` });
+  await page.keyboard.press("Escape");
+
   // The receipt and trace are optional detail behind Developer.
   await page.locator("#developer").scrollIntoViewIfNeeded();
   await page.locator("#developer").click();
@@ -377,7 +390,7 @@ try {
   await page.screenshot({ path: `${output}/desktop-formats.png` });
 
   // Every disclosure pauses playback and returns keyboard focus.
-  for (const id of ["why", "transcript", "how", "developer"]) {
+  for (const id of ["credits", "why", "transcript", "how", "developer"]) {
     await adAction("start");
     await page.waitForFunction(
       () => document.querySelector("#player").elapsedMs > 100,
@@ -428,6 +441,10 @@ try {
       return (
         document.documentElement.scrollWidth <= innerWidth &&
         box(".mt-head-actions").right <= box("#app").right &&
+        box("#credits").right <= box("#how").left &&
+        box("#credits").right >= box("#balance").right &&
+        document.querySelector("#credits").scrollWidth <=
+          document.querySelector("#credits").clientWidth + 1 &&
         box("#composer").bottom <= innerHeight &&
         box("#player").bottom <= box("#messages").bottom &&
         box("#player").top >= box("#messages").top &&
@@ -568,6 +585,30 @@ try {
     "Session limit reached",
   );
 
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.locator("#credits").click();
+  assert.equal(await text("#wallet-total"), "0");
+  assert.equal(await text("#wallet-earned"), "+120");
+  assert.equal(await text("#wallet-spent"), "−130");
+  assert.match(await text("#wallet-remaining"), /0 of 3/);
+  assert.ok(
+    await page
+      .locator("#credits-dialog")
+      .evaluate((dialog) => dialog.scrollWidth === dialog.clientWidth),
+  );
+  await page.keyboard.press("Escape");
+  await page.screenshot({ path: `${output}/exhausted.png` });
+  await page.locator("#restart").click();
+  assert.equal(await text("#balance"), "10");
+  assert.equal(await page.locator("#restart").isVisible(), false);
+  assert.equal(await page.evaluate(() => document.activeElement.id), "message");
+  assert.equal(await adStatus(), "idle");
+  assert.equal(
+    await page.locator("#player").getAttribute("data-format"),
+    "film",
+  );
+  assert.equal(await page.locator("#replay").isDisabled(), true);
+
   // Host previews: the same film in Claude, ChatGPT and Gemini style shells.
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${server.url}hosts.html`, {
@@ -672,6 +713,8 @@ try {
       "inline sponsored film sits in the conversation",
       "four ad component formats on one contract",
       "model scoped credit chip",
+      "credit activity reconciles the wallet without showing messages",
+      "exhausted session can restart from the composer",
       "no side rail",
       "real video player with poster and playback",
       "usable object leads the page",

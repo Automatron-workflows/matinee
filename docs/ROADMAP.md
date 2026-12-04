@@ -2,6 +2,8 @@
 
 ## v0.6, review branch
 
+- Added a synthetic provider for optional signed completion proof verification.
+- Made credit activity inspectable, added session restart and verified real tab switching.
 - Added atomic session updates, idle expiry and concurrent redemption tests.
 - Fitted the film to compact screens and added a playback countdown.
 - Added a pure wallet with separate balances and a shared cap and receipt history.
@@ -61,19 +63,17 @@
 
 ## Next, in order
 
-1. **Ad network proof adapter.** Define one narrow interface for a signed
-   completion proof. Build a synthetic adapter, not a real network.
-2. **Placement policy.** Study frequency, dismissal and recovery. The demo
+1. **Placement policy.** Study frequency, dismissal and recovery. The demo
    shows the remaining count in Why this ad.
-3. **Package build.** Produce a versioned ESM bundle and a single file component
+2. **Package build.** Produce a versioned ESM bundle and a single file component
    build for hosts that do not use a bundler. Keep the package private until
    the owner chooses a distribution route.
-4. **Consent record.** Define what the person agreed to, when, and how to
+3. **Consent record.** Define what the person agreed to, when, and how to
    withdraw. Do not infer consent from a watch.
-5. **Comprehension study.** Test whether a first time visitor can explain the
+4. **Comprehension study.** Test whether a first time visitor can explain the
    placement, the model scope, the exchange and the receipt without opening How
    it works.
-6. **Accessibility review.** Run a VoiceOver walkthrough and a full keyboard
+5. **Accessibility review.** Run a VoiceOver walkthrough and a full keyboard
    journey across browsers. Record the findings.
 
 ## Explicitly not planned

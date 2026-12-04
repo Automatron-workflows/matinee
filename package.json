@@ -50,7 +50,7 @@
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "test:browser": "node scripts/build-site.mjs && node scripts/browser-check.mjs",
+    "test:browser": "node scripts/build-site.mjs && node scripts/browser-check.mjs && node scripts/visibility-check.mjs",
     "check": "npm test && node scripts/check.mjs",
     "dev": "node scripts/serve.mjs",
     "verify": "node bin/matinee.mjs verify",

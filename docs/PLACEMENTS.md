@@ -109,7 +109,7 @@ for those.
 | Film missing     | The watch stops with a retry message and no claim. |
 | Claim rejected   | The chat states the rejection. The balance does not move.  |
 | Receipt replayed | Developer shows `receipt_used`; the balance does not move. |
-| Session cap      | The card closes and the composer states the limit.         |
+| Session cap      | Watches stop. After the last reply, Start over resets the demo.         |
 
 ## Demo specifics
 

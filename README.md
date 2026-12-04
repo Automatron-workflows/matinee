@@ -6,7 +6,7 @@ Matinee is a working reference for earning model credits in a chat. Play an
 8 second film, see 40 Sage Mini credits arrive, then spend 10 on a scripted
 reply. The sponsor and credits are fictional.
 
-[Watch the 16 second walkthrough](assets/matinee-demo.mp4) · [Run the interactive demo](#run-it-locally)
+[Watch the 18 second walkthrough](assets/matinee-demo.mp4) · [Run the interactive demo](#run-it-locally)
 
 ![The working demo: a simulated chat, a sponsored film card and a model scoped credit chip](assets/demo.png)
 
@@ -29,7 +29,10 @@ The demo is a working end to end reference. The chat is a working shell with a
 model, a credit chip and a composer. A reply costs 10 credits. An 8 second film
 earns 40 credits for **Sage Mini**. The player pauses when the tab is hidden or
 the film leaves the view. Completion produces a claim; the host verifies a
-signed receipt and updates the credit chip. Replaying the receipt is refused.
+signed receipt and updates the credit chip. Open the chip to see the starting
+balance, watch grants, reply costs and remaining watches. Replaying a receipt
+leaves these totals unchanged. When the credits and watches run out, choose
+**Start over** for a fresh session.
 
 The page follows the Functional Minimalism harness: the working chat, the film
 card and the credit chip lead. **How it works** holds the optional explanation
@@ -229,7 +232,8 @@ demo cut from licensed stock footage, not a real campaign.
 
 A server side verifier example now ships in `server/`. It owns a server secret,
 checks a session and credits a ledger transactionally. Server sessions expire
-after 30 minutes without a successful grant. See
+after 30 minutes without a successful grant. An optional synthetic provider
+demonstrates signed completion proof verification entirely on the server. See
 [docs/VERIFIER.md](docs/VERIFIER.md).
 
 Production still needs two things this repository deliberately leaves to the
@@ -252,8 +256,8 @@ npm run build:site    # static site in _site/
 ```
 
 The browser check covers the real film playback, the model scoped credit chip,
-all four dialogs, missing media, keyboard playback, receipt replay, the session
-cap, reset, offscreen pause, five viewport widths and the three host previews. It needs
+all five dialogs, missing media, keyboard playback, receipt replay, the session
+cap, reset, offscreen pause, eight viewport widths and the three host previews. It needs
 Google Chrome. Set `CHROME_PATH` if Chrome is not in its default location.
 
 ## Project layout
@@ -289,4 +293,5 @@ Version 0.6.0 is prepared for review. The [public demo](https://automatron-workf
 remains on its previous release until approval. The npm package stays private.
 
 The [mobile demo screenshot](assets/demo-mobile.png) shows the 390 pixel
-layout. The next engineering task is a synthetic completion proof adapter. See the [roadmap](docs/ROADMAP.md).
+layout. The next task is to test placement frequency, dismissal and recovery
+with first time visitors. See the [roadmap](docs/ROADMAP.md).

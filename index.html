@@ -90,10 +90,32 @@
               <span class="mt-model-mark" aria-hidden="true"></span>
             </div>
             <div class="mt-head-actions">
-              <div class="mt-credit-chip" role="status" aria-live="polite">
+              <button
+                id="credits"
+                type="button"
+                class="mt-credit-chip"
+                aria-haspopup="dialog"
+                aria-controls="credits-dialog"
+                title="View credit activity"
+              >
                 <span class="mt-coin" aria-hidden="true"></span>
                 Sage Mini · <b id="balance">10</b> credits
-              </div>
+                <svg
+                  width="10"
+                  height="10"
+                  viewBox="0 0 10 10"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="m2 3.5 3 3 3-3"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
               <button
                 id="how"
                 class="mt-icon-btn"
@@ -404,12 +426,53 @@
                     />
                   </svg>
                 </button>
+                <button type="button" id="restart" hidden>Start over</button>
               </div>
             </form>
           </div>
         </div>
       </section>
     </main>
+
+    <dialog
+      class="mt-dialog mt-wallet"
+      id="credits-dialog"
+      aria-labelledby="credits-title"
+    >
+      <div class="mt-dialog-head">
+        <h2 id="credits-title">Sage Mini</h2>
+        <button
+          class="mt-dialog-close"
+          type="button"
+          data-close
+          aria-label="Close"
+        >
+          ×
+        </button>
+      </div>
+      <div class="mt-dialog-body">
+        <div class="mt-wallet-total">
+          <span class="mt-coin" aria-hidden="true"></span
+          ><b id="wallet-total"></b> credits
+        </div>
+        <p id="wallet-replies"></p>
+        <dl class="mt-statement">
+          <div>
+            <dt>Starting balance</dt>
+            <dd id="wallet-start"></dd>
+          </div>
+          <div>
+            <dt>Sponsored watches</dt>
+            <dd id="wallet-earned"></dd>
+          </div>
+          <div>
+            <dt>Replies</dt>
+            <dd id="wallet-spent"></dd>
+          </div>
+        </dl>
+        <p class="mt-wallet-note" id="wallet-remaining"></p>
+      </div>
+    </dialog>
 
     <dialog
       class="mt-dialog mt-dialog-small"
