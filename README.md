@@ -6,6 +6,8 @@ Matinee is a working reference for earning model credits in a chat. Play an
 8 second film, see 40 Sage Mini credits arrive, then spend 10 on a scripted
 reply. The sponsor and credits are fictional.
 
+[Watch the 16 second walkthrough](assets/matinee-demo.mp4) · [Run the interactive demo](#run-it-locally)
+
 ![The working demo: a simulated chat, a sponsored film card and a model scoped credit chip](assets/demo.png)
 
 [Read the protocol](docs/PROTOCOL.md) · [Host previews](https://automatron-workflows.github.io/matinee/hosts.html)
@@ -226,7 +228,8 @@ demo issuer runs in the browser and its key is public on purpose. The film is a
 demo cut from licensed stock footage, not a real campaign.
 
 A server side verifier example now ships in `server/`. It owns a server secret,
-checks a session and credits a ledger transactionally. See
+checks a session and credits a ledger transactionally. Server sessions expire
+after 30 minutes without a successful grant. See
 [docs/VERIFIER.md](docs/VERIFIER.md).
 
 Production still needs two things this repository deliberately leaves to the
@@ -286,5 +289,4 @@ Version 0.6.0 is prepared for review. The [public demo](https://automatron-workf
 remains on its previous release until approval. The npm package stays private.
 
 The [mobile demo screenshot](assets/demo-mobile.png) shows the 390 pixel
-layout. The next engineering task is the session store contract and concurrent
-redemption tests. See the [roadmap](docs/ROADMAP.md).
+layout. The next engineering task is a synthetic completion proof adapter. See the [roadmap](docs/ROADMAP.md).

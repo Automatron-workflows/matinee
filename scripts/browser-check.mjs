@@ -219,6 +219,11 @@ try {
     false,
   );
   await adAction("mute");
+  await page.waitForFunction(
+    () => document.querySelector("#player").elapsedMs > 1100,
+  );
+  const countdown = await text("#player .tag");
+  assert.match(countdown, /^0:0[1-7]$/);
   await page.screenshot({ path: `${output}/desktop-playing.png` });
   await adAction("pause");
   await page.waitForFunction(
@@ -227,6 +232,9 @@ try {
       "paused",
   );
   assert.equal((await videoState()).paused, true);
+  const pausedClock = await text("#player .tag");
+  await page.waitForTimeout(1100);
+  assert.equal(await text("#player .tag"), pausedClock);
   await adAction("resume");
   await page.waitForFunction(
     () =>
@@ -404,7 +412,12 @@ try {
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const [width, height] of [
+    [1366, 768],
+    [1280, 720],
     [1280, 800],
+    [1024, 675],
+    [768, 720],
+    [640, 480],
     [768, 1024],
     [320, 640],
   ]) {
@@ -415,12 +428,17 @@ try {
       return (
         document.documentElement.scrollWidth <= innerWidth &&
         box(".mt-head-actions").right <= box("#app").right &&
-        box("#player").bottom <= box("#composer").top &&
+        box("#composer").bottom <= innerHeight &&
+        box("#player").bottom <= box("#messages").bottom &&
+        box("#player").top >= box("#messages").top &&
+        Math.abs(box("#player").width - box("#composer").width) < 2 &&
+        Math.abs(box("#player").width / box("#player").height - 16 / 9) <
+          0.02 &&
         getComputedStyle(document.documentElement).scrollBehavior === "auto"
       );
     });
     assert.ok(geometry, `Demo must fit at ${width}px`);
-    await page.screenshot({ path: `${output}/demo-${width}.png` });
+    await page.screenshot({ path: `${output}/demo-${width}x${height}.png` });
   }
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
@@ -665,7 +683,8 @@ try {
       "missing film and denied playback give no credit",
       "simulated visibility and buffering events suspend the clock",
       "film, image and text share the session cap",
-      "reduced motion and 320, 768 and 1280 pixel layouts",
+      "reduced motion, compact screens and aligned composer",
+      "countdown follows playback and stops on pause",
       "pause and resume pause the film",
       "completion credits 40 once",
       "developer detail behind Developer",

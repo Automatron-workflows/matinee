@@ -188,7 +188,7 @@ const template = `
     border-radius: 50%;
     background: #fffdf8;
     color: #17150f;
-    box-shadow: 0 12px 34px #0006;
+    box-shadow: 0 0 0 5px #fff2, 0 0 0 6px #fff4, 0 10px 28px #0005;
     cursor: pointer;
     pointer-events: auto;
     transition: transform .2s ease, background .2s ease;
@@ -306,7 +306,9 @@ const template = `
     width: 0;
     height: 100%;
     background: #f3e7c8;
+    transition: width 100ms linear;
   }
+  :host(:not([data-status="playing"])) .meter span { transition: none; }
   .sound svg {
     width: 15px;
     height: 15px;
@@ -347,7 +349,7 @@ const template = `
   [hidden], .hidden { display: none !important; }
   button:focus-visible { outline: 2px solid var(--mt-accent); outline-offset: 3px; }
   @media (prefers-reduced-motion: reduce) {
-    .play, .paused-play, .complete-replay { transition: none; }
+    .play, .paused-play, .complete-replay, .meter span { transition: none; }
     .play:hover, .play:active { transform: none; }
   }
 </style>
@@ -996,7 +998,6 @@ export class MatineeElement extends HTMLElementBase {
 
   #paintChrome() {
     const seconds = Math.round(this.durationMs / 1000);
-    this.#refs.tag.textContent = formatClock(seconds);
     this.#refs.sponsor.textContent = `Sponsored · ${this.sponsor}`;
     this.#refs.reward.textContent = `+${this.reward} credits`;
     this.#refs.mute.hidden = !this.getAttribute("src");
@@ -1040,6 +1041,15 @@ export class MatineeElement extends HTMLElementBase {
     const progress =
       this.durationMs > 0 ? this.#elapsedMs / this.durationMs : 0;
     const percent = clamp(progress * 100, 0, 100);
+    const remaining = Math.ceil((this.durationMs - this.#elapsedMs) / 1000);
+    const clock = formatClock(remaining);
+    if (this.#refs.tag.textContent !== clock) {
+      this.#refs.tag.textContent = clock;
+      this.#refs.meter.setAttribute(
+        "aria-valuetext",
+        `${remaining} ${remaining === 1 ? "second" : "seconds"} remaining`,
+      );
+    }
     this.#refs.meterFill.style.width = `${percent}%`;
     this.#refs.meter.setAttribute("aria-valuenow", String(Math.round(percent)));
   }

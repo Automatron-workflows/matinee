@@ -20,6 +20,8 @@ const required = [
   "assets/still-matinee.mp4",
   "assets/still-matinee.jpg",
   "assets/demo.png",
+  "assets/demo-mobile.png",
+  "assets/matinee-demo.mp4",
   "assets/hosts.png",
 ];
 

@@ -100,7 +100,11 @@ radius and accent.
 
 The film is the motion. The page itself does not animate on load, and the app
 does not use decorative transitions. The player's progress bar and the pause and
-resume states explain what is happening.
+resume states explain what is happening. The duration counts down with the
+watch clock and holds while paused. A subtle change in the surrounding paper
+tone draws attention to playback. The film and composer share a column sized
+to the available height. Short landscape windows omit the opening greeting
+while preserving the question, answer and placement.
 
 Reduced motion removes transitions, but the film still takes real time and the
 progress bar still moves. The watch is a time based contract, not an animation.

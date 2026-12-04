@@ -2,6 +2,10 @@
 
 ## 0.6.0 · Review
 
+- Added a transactional verifier store with isolated snapshots, a 30 minute
+  idle deadline and concurrency tests. Custom stores now implement `transact`.
+- Added a muted walkthrough, a watch countdown and compact landscape layouts.
+- Applied a single 250ms timer tolerance to active and wall time.
 - Added a model scoped wallet with shared replay protection and a session cap.
 - Fixed a missing film awarding credits. Playback, visible area and active time
   now govern the watch. A failed film offers a retry.

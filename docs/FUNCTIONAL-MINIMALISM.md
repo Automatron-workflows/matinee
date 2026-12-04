@@ -23,7 +23,7 @@ This is a recorded review, not a certification or a user study.
 | Required states               | Idle, playing, paused, completed, spent balance, locked composer, verified receipt, rejected replay, session cap.                                                     |
 | Optional detail               | How it works, Developer receipt, event trace, inline placement snippet, host verification, transcript and Why this ad.                                                |
 | Host previews                 | A separate authored illustration with Claude, ChatGPT and Gemini style shells, a Before display card and an After native film card.                                   |
-| Verification                  | 36 Node tests, static audit, Chrome film flow, desktop and 390 pixel screenshots, host preview screenshots.                                                           |
+| Verification                  | 42 Node tests, static audit, Chrome film flow, desktop and 390 pixel screenshots, host preview screenshots.                                                           |
 
 ## Gate results
 
@@ -31,7 +31,7 @@ This is a recorded review, not a certification or a user study.
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Comprehension | Design review only. The first view is the app shell itself: model, credit chip, one short exchange, the format switcher and the film card. There is no hero and no marketing copy.                                    | `desktop-inline.png`; browser assertion that the film is inside `.mt-ad`, no side rail exists and the app starts in the first view.     |
 | Information   | Pass. Sponsor, duration, reward, cost, balance, model scope, locked state, pause, resume and the receipt result stay at the decision point. The credit chip and chat receipt carry the movement; the trace is behind Developer. | Browser flow and screenshots. The receipt id and raw proof are optional.                                                                |
-| Behavior      | Pass for the demo path. The real film starts, pauses, resumes, completes, credits once, refuses a replay, resets, pauses offscreen and exposes all four dialogs.                                                                    | `npm run test:browser`, 36 Node tests.                                                                                                  |
+| Behavior      | Pass for the demo path. The real film starts, pauses, resumes, completes, credits once, refuses a replay, resets, pauses offscreen and exposes all four dialogs.                                                                    | `npm run test:browser`, 42 Node tests.                                                                                                  |
 | Motion        | Pass for the tested path. The film is real video, the custom progress bar follows the watch, pause and resume work, and reduced motion removes page transitions. The visibility event is simulated in Chrome.           | Browser film playback, pause, resume and offscreen checks; CSS reduced motion. VoiceOver remains open. |
 | Access        | Partial. Native buttons, visible labels, a skip link, polite live regions, a transcript, labelled dialogs, focus return, a 32 pixel control floor and a no overflow 390 pixel layout are present. The film starts muted. | Browser skip link, focus return, small target and layout checks. VoiceOver review remains open.                                 |
 | Identity      | Pass. The page is a warm paper LLM app with a red play mark and wordmark and a real Still film. It is not a reskin of the Hardwire page or a dark developer tool.                                                                | Design review; screenshots.                                                                                                             |
@@ -80,7 +80,8 @@ page is covered by the browser check at desktop and 390 pixels.
   dialogs, sound, keyboard playback, reduced motion and offscreen pause.
 - The visibility and buffering events are simulated. Automated tab switching
   did not change the visibility state in this Chrome environment.
-- Layout checks cover widths of 320, 390, 768, 1280 and 1440 pixels. A separate
+- Layout checks cover widths from 320 through 1440 pixels, including compact
+  landscape windows at 640 by 480 and 768 by 720. A separate
   Chrome run at 200 percent zoom measured 640 CSS pixels in a 1280 pixel window
   with no document overflow. VoiceOver and a comprehension study remain open.
 - The hosts are illustrations. The film is a fictional campaign with licensed
