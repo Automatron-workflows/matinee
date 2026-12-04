@@ -1052,6 +1052,13 @@ matinee-card[data-format="text"] {
   gap: 7px;
   margin-bottom: 16px;
 }
+.mt-dialog-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--green);
+  font-size: 12px;
+}
 .mt-dialog-actions button,
 .mt-code-head button {
   min-height: 32px;

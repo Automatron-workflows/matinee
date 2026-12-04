@@ -3,6 +3,47 @@
 `<matinee-card>` is a framework independent custom element. It owns the film
 and the watch. The host owns verification and credits.
 
+## Publisher SDK
+
+Run `npm run build:sdk` to create a versioned ES module in `output/sdk/`.
+Copy the module and approved media into the publisher site. The example
+below uses the package export from this checkout. Place an empty container
+between turns, retain its position while playing and show the model in the host.
+
+```js
+import { mountPublisher } from "@automatron/matinee/publisher";
+import { film, sampleCampaign } from "./examples/campaign.mjs";
+
+const player = mountPublisher(document.querySelector("#placement"), {
+  campaign: sampleCampaign,
+  creative: film,
+  publisherId: "sage",
+  model: "Sage Mini",
+  rewardDetail: "4 replies",
+  submit: (claim, { signal }) => host.completeWatch(claim, { signal }),
+  onResult: (grant) => host.refreshCredits(grant.model),
+  onError: (error) => host.showError(error.message),
+});
+```
+
+`host` represents the publisher application. Its callback sends the claim to
+the trusted host backend and resolves with the [campaign store result](VERIFIER.md#campaign-store).
+A successful result includes `ok: true` and the signed receipt matching the
+watch. The SDK checks the response against the placement. Credit authority
+lives on the server. Refresh the host wallet after success to avoid granting
+twice. If a response is lost, reconcile the nonce before repeating a grant.
+
+Use `player.card.pause("user")` before opening host dialogs. Call
+`player.setEnabled(false)` at a frequency limit. Enabling requires a new play
+action. Read `player.pending` during verification. Call `player.destroy()` on
+unmount to abort pending callbacks, stop playback and release the container.
+Aborting a browser callback cannot reverse a committed grant.
+
+The approved creative supplies a matching ID, sponsor, title, local source and
+poster paths, and duration in whole seconds. The campaign supplies its ID,
+publisher, model, reward and completion goal. Campaign ID becomes the claim
+ad ID. Keep a stable mapping to the approved creative for its lifetime.
+
 ## Install the source
 
 The component is one module. Import it from this repository, or copy

@@ -2,6 +2,7 @@
 
 ## v0.6, review branch
 
+- Built the standalone publisher SDK, campaign studio and durable SQLite grant store.
 - Added dismissal and explicit recovery. The poster shows the reward in replies.
 - Added a synthetic provider for optional signed completion proof verification.
 - Made credit activity inspectable, added session restart and verified real tab switching.
@@ -68,9 +69,9 @@
    their first reply, recover the offer and explain the reward before playing.
    Record confusion between pause and dismiss. Compare the current first view
    with an offer shown only at the free limit. Keep the demo free of tracking.
-2. **Package build.** Produce a versioned ESM bundle and a single file component
-   build for hosts that do not use a bundler. Keep the package private until
-   the owner chooses a distribution route.
+2. **Provider pilot.** Agree on evidence binding with a pilot publisher and
+   measurement provider. Exercise proof rejection, grant reconciliation and
+   session rotation with their test fixtures before counting real delivery.
 3. **Consent record.** Define what the person agreed to, when, and how to
    withdraw. Do not infer consent from a watch.
 4. **Comprehension study.** Test whether a first time visitor can explain the

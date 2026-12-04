@@ -2,6 +2,8 @@ import { readFile, stat } from "node:fs/promises";
 
 const required = [
   "index.html",
+  "studio.html",
+  "studio.css",
   "hosts.html",
   "styles.css",
   "hosts.css",
@@ -23,8 +25,18 @@ const required = [
   "assets/demo.png",
   "assets/demo-mobile.png",
   "assets/matinee-demo.mp4",
+  "assets/matinee-studio.mp4",
   "assets/hosts.png",
 ];
+
+const campaignFiles = [
+  "studio.mjs",
+  "src/publisher.mjs",
+  "src/campaign.mjs",
+  "examples/campaign.mjs",
+  "server/campaigns.mjs",
+];
+required.push(...campaignFiles);
 
 const failures = [];
 
@@ -41,6 +53,7 @@ if (Object.keys(packageJson.dependencies ?? {}).length > 0)
   failures.push("The package must not have runtime dependencies.");
 
 const sources = [
+  ...campaignFiles,
   "app.mjs",
   "hosts.mjs",
   "server/verifier.mjs",
@@ -90,6 +103,14 @@ try {
 } catch {
   failures.push("Missing required film: assets/still-matinee.mp4");
 }
+
+const studio = await readFile("studio.html", "utf8");
+if (
+  !studio.includes("connect-src 'none'") ||
+  !studio.includes("media-src 'self'") ||
+  !studio.includes("Content-Security-Policy")
+)
+  failures.push("Campaign studio must keep the local demo policy.");
 
 const hosts = await readFile("hosts.html", "utf8");
 if (!hosts.includes("connect-src 'none'"))

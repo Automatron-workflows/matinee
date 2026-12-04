@@ -148,6 +148,15 @@ earn. A hidden document, a disabled card or less than 35 percent visible area
 pauses the watch. Returning requires explicit resume. A new creative starts
 from zero. This local policy supplies demo evidence only.
 
+## Campaign attribution
+
+The campaign SDK uses an immutable campaign ID as the version one ad ID.
+The host approves the association with a specific creative, publisher and
+model before delivery. The server uses a separate opaque publisher session
+for the shared cap. It records the verified receipt, nonce and model grant
+together. The campaign goal counts those grants across sessions. See the
+[campaign store](VERIFIER.md#campaign-store) for recovery after a lost response.
+
 ## Versioning
 
 `MATINEE_VERSION` is `1`. A breaking claim or receipt shape requires a new

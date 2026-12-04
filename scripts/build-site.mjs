@@ -14,16 +14,26 @@ for (const file of [
   "styles.css",
   "app.mjs",
   "LICENSE",
+  "studio.html",
+  "studio.css",
+  "studio.mjs",
   "hosts.html",
   "hosts.css",
   "hosts.mjs",
 ]) {
   await copyFile(resolve(root, file), resolve(output, file));
 }
-for (const file of ["index.mjs", "protocol.mjs", "issuer.mjs", "element.mjs"]) {
+for (const file of [
+  "index.mjs",
+  "protocol.mjs",
+  "issuer.mjs",
+  "element.mjs",
+  "campaign.mjs",
+  "publisher.mjs",
+]) {
   await copyFile(resolve(root, "src", file), resolve(output, "src", file));
 }
-for (const file of ["ad.json", "still-ad.mjs"]) {
+for (const file of ["ad.json", "still-ad.mjs", "campaign.mjs"]) {
   await copyFile(
     resolve(root, "examples", file),
     resolve(output, "examples", file),

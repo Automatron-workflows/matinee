@@ -19,3 +19,5 @@ export {
 export { DEMO_ISSUER_SECRET, issueReceipt, verifyReceipt } from "./issuer.mjs";
 
 export { MatineeElement, registerMatinee } from "./element.mjs";
+export { defineCampaign, placementFor } from "./campaign.mjs";
+export { mountPublisher } from "./publisher.mjs";

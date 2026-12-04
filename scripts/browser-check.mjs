@@ -740,6 +740,64 @@ try {
   );
   await page.screenshot({ path: `${output}/hosts-mobile.png` });
 
+  await page.setViewportSize({ width: 1360, height: 870 });
+  await page.goto(server.url + "studio.html");
+  await page.locator("#slot .play").waitFor();
+  await page.screenshot({ path: `${output}/studio.png` });
+  await page.locator("#new").click();
+  await page.locator("#name").fill("Morning test");
+  await page.locator("#amount").fill("60");
+  await page.locator("#target").fill("1");
+  await page.locator("#form .primary").click();
+  assert.equal(await text("#status"), "Paused");
+  assert.equal(await page.locator("matinee-card").count(), 1);
+  await page.locator("#toggle").click();
+  assert.equal(await text("#slot .reward"), "+60 credits");
+  await page.locator("#slot .play").click();
+  await page.waitForFunction(
+    () => document.querySelector("matinee-card").elapsedMs > 250,
+  );
+  await page.locator("#toggle").click();
+  assert.equal(await adStatus(), "paused");
+  await page.locator("#toggle").click();
+  assert.equal(await adStatus(), "paused");
+  await page.locator("#slot .paused-play").click();
+  await page.waitForFunction(
+    () => document.querySelector("#status").textContent === "Complete",
+    null,
+    { timeout: 15000 },
+  );
+  assert.equal(await text("#count"), "1");
+  assert.equal(await text("#issued"), "60");
+  assert.equal(await page.locator("#slot .complete-replay").isVisible(), false);
+  await page.locator("#receipt").click();
+  assert.match(await text("#detail-body"), /rcpt_/);
+  await page.keyboard.press("Escape");
+  const download = page.waitForEvent("download");
+  await page.locator("#export").click();
+  const file = await (await download).path();
+  await page.locator("#campaign").selectOption("still-morning");
+  assert.equal(await text("#issued"), "0");
+  assert.equal(await page.locator("matinee-card").count(), 1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.locator("#slot .play").waitFor();
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+    390,
+  );
+  await page.screenshot({
+    path: `${output}/studio-mobile.png`,
+    fullPage: true,
+  });
+  await page.locator("#file").setInputFiles(file);
+  await page.waitForFunction(
+    () => document.querySelector("#title").textContent === "Morning test",
+  );
+  assert.equal(await text("#status"), "Paused");
+  assert.equal(await text("#issued"), "0");
+  assert.equal(await text("#reward"), "60 credits");
+
   assert.deepEqual(errors, []);
   assert.ok(network.length >= 1);
   assert.ok(network.every((url) => url.startsWith(server.url)));
@@ -776,6 +834,8 @@ try {
       "host previews for Claude, ChatGPT and Gemini",
       "Before and After film comparison",
       "host previews at 390 pixels",
+      "campaign creation, pause, verified receipt and goal enforcement",
+      "publisher SDK teardown, campaign export and mobile import",
     ],
     requests: network,
     errors,

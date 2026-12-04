@@ -23,7 +23,10 @@
     ".": "./src/index.mjs",
     "./protocol": "./src/protocol.mjs",
     "./issuer": "./src/issuer.mjs",
-    "./element": "./src/element.mjs"
+    "./element": "./src/element.mjs",
+    "./publisher": "./src/publisher.mjs",
+    "./campaign": "./src/campaign.mjs",
+    "./server/campaigns": "./server/campaigns.mjs"
   },
   "files": [
     "src",
@@ -35,6 +38,9 @@
     "index.html",
     "styles.css",
     "app.mjs",
+    "studio.html",
+    "studio.css",
+    "studio.mjs",
     "hosts.html",
     "hosts.css",
     "hosts.mjs",
@@ -49,9 +55,12 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "test:browser": "node scripts/build-site.mjs && node scripts/browser-check.mjs && node scripts/visibility-check.mjs",
-    "check": "npm test && node scripts/check.mjs",
+    "test": "node --experimental-sqlite --test test/*.test.mjs",
+    "demo:campaign": "node --experimental-sqlite server/rehearse.mjs",
+    "build:sdk": "node scripts/build-sdk.mjs",
+    "test:browser": "node scripts/build-site.mjs && node scripts/browser-check.mjs && node scripts/visibility-check.mjs && npm run test:publisher",
+    "test:publisher": "npm run build:sdk && node --experimental-sqlite scripts/publisher-check.mjs",
+    "check": "npm test && node scripts/check.mjs && npm run build:sdk",
     "dev": "node scripts/serve.mjs",
     "verify": "node bin/matinee.mjs verify",
     "credit": "node bin/matinee.mjs credit",
@@ -71,6 +80,7 @@
     "chat"
   ],
   "devDependencies": {
+    "esbuild": "0.28.2",
     "playwright-core": "1.65.1"
   }
 }

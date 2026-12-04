@@ -161,7 +161,57 @@ Restarting the process clears the example store.
 The browser demo runs independently and resets its wallet on reload or
 explicit reset. It does not use the server's idle deadline.
 
-## Security notes
+## Campaign store
+
+Use the Node package export from a trusted host backend. The original HTTP
+example uses its own in memory session store. This separate campaign API
+requires proof verification and persists grants in SQLite. Node 22.12 needs
+`--experimental-sqlite`. The npm scripts supply the flag.
+
+```js
+import { openCampaignStore } from "@automatron/matinee/server/campaigns";
+import { film, sampleCampaign } from "./examples/campaign.mjs";
+
+const store = openCampaignStore({
+  path: databasePath,
+  verifyCompletion: provider.verifyCompletion,
+});
+store.register(sampleCampaign, film);
+store.setActive(sampleCampaign.id, true);
+const result = await store.complete({ publisherId, hostSession, claim, proof });
+const delivery = store.report(sampleCampaign.id);
+store.close();
+```
+
+Configure `MATINEE_SERVER_SECRET` outside the repository. Supply a private
+database path outside the served directory. The host resolves publisher and
+opaque session from its own authenticated context. Keep this session stable
+across card resets. The host defines its lifetime and rotates it on expiry.
+The callback `verifyCompletion(claim, proof, { publisherId, hostSession })`
+must return true only for provider evidence bound to this placement, watch and
+publisher session. The synthetic fixture signs the claim for tests. A real
+provider integration and authenticated transport remain host responsibilities.
+
+Register reviewed definitions through a trusted administrative path. Initial
+registration pauses delivery. Repeating registration preserves state and
+rejects changed terms for an existing ID. Activate once after approval, then
+use `setActive(id, false)` to pause. Edited terms require a fresh ID.
+Studio exports contain terms only. The server owns activation and counts.
+
+After proof verification, a SQLite write transaction checks delivery status,
+receipt ID, nonce, claim freshness and the publisher session cap across models.
+One row records both delivery and the model credit grant. Reports derive their
+totals from those rows. `earned` is cumulative session grants for that model.
+The publisher accounts for spending separately. Apply downstream updates
+idempotently by receipt ID. For an uncertain response call
+`store.findGrant(publisherId, hostSession, claim.nonce)` to recover the
+committed receipt and model. A replay returns `receipt_used`. Other refusals
+include `campaign_paused`, `campaign_complete`, `proof_invalid` and `session_cap`.
+Provider and storage failures can reject the promise. Retain the original
+nonce for reconciliation. The reference retains rows until the database is
+removed. It targets one local SQLite database.
+
+## Security notes for the HTTP example
 
 - The server secret never reaches a client. It is read from
   `MATINEE_SERVER_SECRET` at start.

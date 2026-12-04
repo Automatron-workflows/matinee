@@ -2,6 +2,9 @@
 
 ## 0.6.0 · Review
 
+- Added the standalone publisher SDK, local campaign studio, portable campaign
+  definitions and durable SQLite verification with a synthetic rehearsal.
+
 - Added voluntary dismissal and recovery. The poster shows how many replies a watch earns.
 
 - Added credit activity to the model chip and Start over to an exhausted session.

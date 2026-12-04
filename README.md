@@ -16,6 +16,35 @@ reply. The sponsor and credits are fictional.
 · [Functional Minimalism review](docs/FUNCTIONAL-MINIMALISM.md)
 · [Design notes](docs/DESIGN.md) · [Commercial pilot proposal](docs/ROADMAP.md#commercial-pilot-proposal)
 
+## Campaign studio
+
+[Watch the 22 second studio walkthrough](assets/matinee-studio.mp4)
+
+Open [Campaign studio](http://127.0.0.1:4173/studio.html) after starting the
+[local demo](#run-it-locally). Choose **New campaign**, enter a completion goal
+and credit reward, activate, then play the Still film. Inspect the last receipt
+and switch campaigns using the title. The goal counts completed watches.
+A test session permits three grants across campaigns. Starting another test
+session preserves campaign totals in the page.
+
+Export a JSON definition before reloading. Import restores the terms in a
+paused state. Delivery history stays local to the open page. The studio uses
+the public demo issuer. The Node service accepts the same definition and
+keeps a durable grant history when configured with a database file.
+
+```sh
+npm run build:sdk
+npm run demo:campaign
+npm run demo:campaign -- ./my-campaign.json
+npm run test:publisher
+```
+
+The rehearsal generates synthetic evidence and exercises replay refusal in
+an isolated database. The publisher test plays the actual film in Chrome and
+submits its claim through a local test bridge to the Node service.
+
+[Publisher SDK](docs/INTEGRATION.md#publisher-sdk) · [Campaign verification](docs/VERIFIER.md#campaign-store)
+
 ## What this is
 
 An LLM app can run out of credits. Matinee gives it one honest option: place a
@@ -271,6 +300,10 @@ src/protocol.mjs       claim validation, receipts, ledger
 src/issuer.mjs         demo HMAC issuer and verifier
 src/element.mjs        <matinee-card>, video player, timer and events
 src/index.mjs          public exports
+src/publisher.mjs      publisher SDK and placement lifecycle
+src/campaign.mjs       campaign definition and creative binding
+studio.html            campaign manager and delivery preview
+server/campaigns.mjs   transactional SQLite grants and reporting
 bin/matinee.mjs        verify, credit, sample and demo commands
 server/verifier.mjs    server side session ledger and verifier
 server/index.mjs       Node HTTP verifier example
