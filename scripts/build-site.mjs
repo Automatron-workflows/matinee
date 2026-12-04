@@ -29,6 +29,7 @@ for (const file of [
   "issuer.mjs",
   "element.mjs",
   "campaign.mjs",
+  "pilot.mjs",
   "publisher.mjs",
 ]) {
   await copyFile(resolve(root, "src", file), resolve(output, "src", file));

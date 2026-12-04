@@ -2,14 +2,17 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createSyntheticProvider } from "./completion-proof.mjs";
+import { createPilotFixture } from "./provider.mjs";
 import { openCampaignStore } from "./campaigns.mjs";
-import { film, sampleCampaign } from "../examples/campaign.mjs";
+import { film, pilotCampaign } from "../examples/campaign.mjs";
 
 const file = process.argv[2];
 const campaign = file
   ? JSON.parse(await readFile(file, "utf8"))
-  : sampleCampaign;
-const provider = createSyntheticProvider();
+  : pilotCampaign;
+const provider = campaign.pilot
+  ? createPilotFixture()
+  : createSyntheticProvider();
 const store = openCampaignStore({
   path: ":memory:",
   secret: randomUUID(),
@@ -29,12 +32,9 @@ try {
     elapsedMs: film.durationMs,
     reward: terms.reward,
   };
-  const request = {
-    publisherId: terms.publisherId,
-    hostSession: randomUUID(),
-    claim,
-    proof: provider.signCompletion(claim),
-  };
+  const context = { publisherId: terms.publisherId, hostSession: randomUUID() };
+  const proof = provider.signCompletion(claim, context);
+  const request = { ...context, claim, proof };
   const grant = await store.complete(request);
   const replay = await store.complete(request);
   if (!grant.ok || replay.code !== "receipt_used")
@@ -46,6 +46,10 @@ try {
         receiptId: grant.receipt.receiptId,
         replay: replay.code,
         delivery: store.report(terms.id),
+        statement: terms.pilot ? store.statement(terms.id) : undefined,
+        reconciliation: terms.pilot
+          ? store.reconcile(terms.id, [proof.eventId])
+          : undefined,
       },
       null,
       2,

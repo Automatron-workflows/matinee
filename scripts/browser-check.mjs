@@ -773,10 +773,27 @@ try {
   await page.locator("#receipt").click();
   assert.match(await text("#detail-body"), /rcpt_/);
   await page.keyboard.press("Escape");
+  await page.locator("#report").click();
+  assert.equal(await text("#proceeds"), "$0.016");
+  assert.equal(await text("#fee"), "$0.004");
+  assert.equal(await text("#total-credits"), "60");
+  await page.locator("#cohorts summary").click();
+  for (const [name, value] of Object.entries({
+    offerUsers: "2",
+    controlUsers: "1",
+    offerSubs: "2",
+    controlSubs: "1",
+    offerCosts: "0.010",
+    controlCosts: "0",
+  }))
+    await page.locator(`[name="${name}"]`).fill(value);
+  assert.match(await text("#lift"), /^\$0\.003 per eligible user/);
+  await page.screenshot({ path: `${output}/studio-report.png` });
+  await page.keyboard.press("Escape");
   const download = page.waitForEvent("download");
   await page.locator("#export").click();
   const file = await (await download).path();
-  await page.locator("#campaign").selectOption("still-morning");
+  await page.locator("#campaign").selectOption("still-pilot");
   assert.equal(await text("#issued"), "0");
   assert.equal(await page.locator("matinee-card").count(), 1);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -790,6 +807,18 @@ try {
     path: `${output}/studio-mobile.png`,
     fullPage: true,
   });
+  await page.locator("#report").click();
+  assert.equal(await text("#proceeds"), "$0.00");
+  await page.locator("#forecast").click();
+  assert.equal(await text("#proceeds"), "$0.048");
+  assert.equal(await page.locator("#cohorts").isVisible(), false);
+  assert.ok(
+    await page
+      .locator("#pilot")
+      .evaluate((el) => el.scrollWidth === el.clientWidth),
+  );
+  await page.screenshot({ path: `${output}/studio-report-mobile.png` });
+  await page.keyboard.press("Escape");
   await page.locator("#file").setInputFiles(file);
   await page.waitForFunction(
     () => document.querySelector("#title").textContent === "Morning test",
@@ -836,6 +865,7 @@ try {
       "host previews at 390 pixels",
       "campaign creation, pause, verified receipt and goal enforcement",
       "publisher SDK teardown, campaign export and mobile import",
+      "pilot delivery, cohort contribution and mobile goal projection",
     ],
     requests: network,
     errors,

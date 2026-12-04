@@ -26,6 +26,8 @@
     "./element": "./src/element.mjs",
     "./publisher": "./src/publisher.mjs",
     "./campaign": "./src/campaign.mjs",
+    "./pilot": "./src/pilot.mjs",
+    "./server/provider": "./server/provider.mjs",
     "./server/campaigns": "./server/campaigns.mjs"
   },
   "files": [

@@ -35,6 +35,8 @@ const campaignFiles = [
   "src/campaign.mjs",
   "examples/campaign.mjs",
   "server/campaigns.mjs",
+  "server/provider.mjs",
+  "src/pilot.mjs",
 ];
 required.push(...campaignFiles);
 

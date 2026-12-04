@@ -2,6 +2,9 @@
 
 ## 0.6.0 · Review
 
+- Added provider event reconciliation, pilot pricing and an exportable
+  comparison of modeled publisher contribution in Campaign Studio.
+
 - Added the standalone publisher SDK, local campaign studio, portable campaign
   definitions and durable SQLite verification with a synthetic rehearsal.
 

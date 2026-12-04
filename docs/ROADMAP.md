@@ -2,6 +2,7 @@
 
 ## v0.6, review branch
 
+- Added provider event binding, pilot reconciliation, pricing and cohort comparisons.
 - Built the standalone publisher SDK, campaign studio and durable SQLite grant store.
 - Added dismissal and explicit recovery. The poster shows the reward in replies.
 - Added a synthetic provider for optional signed completion proof verification.
@@ -70,8 +71,8 @@
    Record confusion between pause and dismiss. Compare the current first view
    with an offer shown only at the free limit. Keep the demo free of tracking.
 2. **Provider pilot.** Agree on evidence binding with a pilot publisher and
-   measurement provider. Exercise proof rejection, grant reconciliation and
-   session rotation with their test fixtures before counting real delivery.
+   measurement provider. Run the same event reconciliation with provider
+   fixtures and agree on how to resolve missing events before counting real delivery.
 3. **Consent record.** Define what the person agreed to, when, and how to
    withdraw. Do not infer consent from a watch.
 4. **Comprehension study.** Test whether a first time visitor can explain the

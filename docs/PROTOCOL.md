@@ -157,6 +157,11 @@ for the shared cap. It records the verified receipt, nonce and model grant
 together. The campaign goal counts those grants across sessions. See the
 [campaign store](VERIFIER.md#campaign-store) for recovery after a lost response.
 
+For pilot campaigns the provider signature binds its event ID, publisher
+and host session to the original claim. A unique provider event maps to one
+grant. The provider link lives in the server database. Campaign pricing and
+cohort inputs stay outside the version one claim and receipt.
+
 ## Versioning
 
 `MATINEE_VERSION` is `1`. A breaking claim or receipt shape requires a new

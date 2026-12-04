@@ -2,12 +2,13 @@ import { defineCampaign, placementFor } from "./src/campaign.mjs";
 import { mountPublisher } from "./src/publisher.mjs";
 import { issueReceipt, verifyReceipt } from "./src/issuer.mjs";
 import { createWallet, creditWallet } from "./src/protocol.mjs";
-import { film, sampleCampaign } from "./examples/campaign.mjs";
+import { deliveryStatement, compareCohorts } from "./src/pilot.mjs";
+import { film, pilotCampaign } from "./examples/campaign.mjs";
 
 const $ = (id) => document.getElementById(id);
 const campaigns = new Map();
 const maxAds = 3;
-const model = sampleCampaign.model;
+const model = pilotCampaign.model;
 let wallet = createWallet({ [model]: 0 });
 let selected;
 let player;
@@ -31,6 +32,7 @@ function render() {
   $("reward").textContent = terms.reward + " credits";
   $("issued").textContent = (completed * terms.reward).toLocaleString();
   $("receipt").hidden = !receipt;
+  $("report").hidden = !terms.pilot;
   $("toggle").textContent = done
     ? "Goal reached"
     : active
@@ -54,7 +56,7 @@ function select(id) {
   player = mountPublisher($("slot"), {
     campaign: terms,
     creative: film,
-    publisherId: sampleCampaign.publisherId,
+    publisherId: pilotCampaign.publisherId,
     model,
     // Public demo issuer only. Production hosts supply their backend callback.
     async submit(claim, { signal }) {
@@ -91,13 +93,19 @@ function add(input, active = false) {
   const terms = defineCampaign(input);
   if (
     terms.model !== model ||
-    terms.publisherId !== sampleCampaign.publisherId ||
+    terms.publisherId !== pilotCampaign.publisherId ||
     terms.creativeId !== film.id
   )
     throw new Error("Choose a Still campaign for Sage Mini.");
   if (campaigns.has(terms.id))
     throw new Error("That campaign is already in this session.");
-  campaigns.set(terms.id, { terms, active, completed: 0, receipt: null });
+  campaigns.set(terms.id, {
+    terms,
+    active,
+    completed: 0,
+    receipt: null,
+    inputs: {},
+  });
   $("campaign").add(new Option(terms.name, terms.id));
   select(terms.id);
 }
@@ -140,11 +148,16 @@ $("form").oninput = updatePreview;
 $("form").onsubmit = (event) => {
   event.preventDefault();
   add({
-    ...sampleCampaign,
+    ...pilotCampaign,
     id: crypto.randomUUID(),
     name: $("name").value,
     reward: $("amount").valueAsNumber,
     goal: $("target").valueAsNumber,
+    pilot: {
+      providerId: "synthetic",
+      priceMicros: Math.round($("price").valueAsNumber * 1000),
+      feeBps: Math.round($("share").valueAsNumber * 100),
+    },
   });
   $("editor").close();
   $("toggle").focus();
@@ -165,16 +178,21 @@ for (const close of document.querySelectorAll("[data-close]"))
 
 $("export").onclick = () => {
   pauseFilm();
+  download(selected.terms.id, selected.terms);
+};
+
+function download(filename, data) {
   const link = document.createElement("a");
-  link.download = selected.terms.id + ".json";
+  link.download = filename + ".json";
   link.href = URL.createObjectURL(
-    new Blob([JSON.stringify(selected.terms, null, 2)], {
+    new Blob([JSON.stringify(data, null, 2)], {
       type: "application/json",
     }),
   );
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-};
+}
+
 $("import").onclick = () => {
   pauseFilm();
   $("file").click();
@@ -195,4 +213,82 @@ $("file").onchange = async () => {
     );
   }
 };
-add(sampleCampaign, true);
+const usd = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 6,
+});
+const money = (micros) => usd.format(micros / 1000000);
+
+function readCohort(group) {
+  const values = selected.inputs;
+  return {
+    eligible: Number(values[group + "Users"]),
+    subscriptionMicros: Math.round(Number(values[group + "Subs"]) * 1000000),
+    costMicros: Math.round(Number(values[group + "Costs"]) * 1000000),
+  };
+}
+
+function renderReport(forecast) {
+  const { terms, completed } = selected;
+  const count = forecast ? terms.goal : completed;
+  const statement = deliveryStatement(terms, count);
+  $("pilot-name").textContent =
+    terms.name +
+    " · " +
+    money(terms.pilot.priceMicros * 1000) +
+    " per 1,000 watches";
+  $("forecast").setAttribute("aria-pressed", String(forecast));
+  $("delivered").setAttribute("aria-pressed", String(!forecast));
+  $("proceeds").textContent = money(statement.publisherMicros);
+  $("volume").textContent =
+    count.toLocaleString() + (count === 1 ? " watch" : " watches");
+  $("gross").textContent = money(statement.grossMicros);
+  $("fee-label").textContent =
+    "Platform share · " + terms.pilot.feeBps / 100 + "%";
+  $("fee").textContent = money(statement.feeMicros);
+  $("total-credits").textContent = statement.credits.toLocaleString();
+  $("publisher-bar").style.width = statement.grossMicros
+    ? (100 * statement.publisherMicros) / statement.grossMicros + "%"
+    : "0%";
+  $("publisher-bar").parentElement.classList.toggle("empty", count === 0);
+  $("cohorts").hidden = forecast;
+  const report = {
+    source: "Local simulation",
+    basis: forecast ? "goal" : "test delivery",
+    currency: "USD",
+    terms,
+    statement,
+  };
+  $("lift").textContent = "Enter all six values to compare the groups.";
+  if (!forecast && $("comparison").matches(":valid")) {
+    const offer = readCohort("offer");
+    const control = readCohort("control");
+    const comparison = compareCohorts(statement, offer, control);
+    report.cohorts = { offer, control, ...comparison };
+    $("lift").textContent =
+      money(comparison.liftPerUser) +
+      " per eligible user · Offer " +
+      money(comparison.offerPerUser) +
+      " · Control " +
+      money(comparison.controlPerUser);
+  }
+  $("download-report").onclick = () => download(terms.id + "-report", report);
+}
+
+$("report").onclick = () => {
+  pauseFilm();
+  for (const input of $("comparison").querySelectorAll("input"))
+    input.value = selected.inputs[input.name] ?? "";
+  $("cohorts").open = false;
+  renderReport(false);
+  $("pilot").showModal();
+};
+$("delivered").onclick = () => renderReport(false);
+$("forecast").onclick = () => renderReport(true);
+$("comparison").oninput = () => {
+  selected.inputs = Object.fromEntries(new FormData($("comparison")));
+  renderReport(false);
+};
+$("comparison").onsubmit = (event) => event.preventDefault();
+add(pilotCampaign, true);

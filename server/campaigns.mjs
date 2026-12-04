@@ -1,3 +1,4 @@
+import { deliveryStatement } from "../src/pilot.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { defineCampaign, placementFor } from "../src/campaign.mjs";
 import {
@@ -48,6 +49,12 @@ export function openCampaignStore({
       host_session TEXT NOT NULL, model TEXT NOT NULL, credits INTEGER NOT NULL,
       granted_at INTEGER NOT NULL, receipt TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS provider_events (
+      provider TEXT NOT NULL, event_id TEXT NOT NULL,
+      receipt_id TEXT UNIQUE NOT NULL REFERENCES grants(receipt_id),
+      PRIMARY KEY(provider, event_id)
+    );
+    CREATE INDEX IF NOT EXISTS grant_window ON grants(campaign, granted_at);
     CREATE INDEX IF NOT EXISTS delivery ON grants(campaign);
     CREATE INDEX IF NOT EXISTS history ON grants(publisher, host_session);
   `);
@@ -93,7 +100,71 @@ export function openCampaignStore({
     return report(id);
   }
 
-  function grant(receipt, placement, publisherId, hostSession) {
+  // Report half open UTC windows using the grant time. Session identifiers
+  // and the signed receipt stay in the store.
+  function reportingWindow(
+    id,
+    { from = 0, to = Number.MAX_SAFE_INTEGER } = {},
+  ) {
+    if (
+      !Number.isSafeInteger(from) ||
+      !Number.isSafeInteger(to) ||
+      from < 0 ||
+      from >= to
+    )
+      throw new RangeError("Choose a valid reporting window.");
+    const row = lookup.get(id);
+    if (!row) throw new RangeError("Unknown campaign.");
+    const campaign = JSON.parse(row.terms);
+    if (!campaign.pilot)
+      throw new TypeError("This campaign has no pilot terms.");
+    return { campaign, from, to };
+  }
+
+  function statement(id, window) {
+    const { campaign, from, to } = reportingWindow(id, window);
+    const { completed } = db
+      .prepare(
+        `
+      SELECT count(*) AS completed FROM grants JOIN provider_events USING(receipt_id)
+      WHERE campaign = ? AND granted_at >= ? AND granted_at < ?
+    `,
+      )
+      .get(id, from, to);
+    return { ...deliveryStatement(campaign, completed), from, to };
+  }
+
+  function reconcile(id, eventIds, window) {
+    if (
+      !Array.isArray(eventIds) ||
+      eventIds.some(
+        (value) =>
+          typeof value !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(value),
+      )
+    )
+      throw new TypeError("Supply unique provider event IDs.");
+    const expected = new Set(eventIds);
+    if (expected.size !== eventIds.length)
+      throw new TypeError("Duplicate provider event IDs.");
+    const { from, to } = reportingWindow(id, window);
+    const missingAtProvider = [];
+    let matched = 0;
+    const events = db
+      .prepare(
+        `
+      SELECT event_id FROM grants JOIN provider_events USING(receipt_id)
+      WHERE campaign = ? AND granted_at >= ? AND granted_at < ? ORDER BY event_id
+    `,
+      )
+      .all(id, from, to);
+    for (const { event_id } of events) {
+      if (expected.delete(event_id)) matched++;
+      else missingAtProvider.push(event_id);
+    }
+    return { matched, missingAtProvider, missingAtPublisher: [...expected] };
+  }
+
+  function grant(receipt, placement, publisherId, hostSession, event) {
     const prior = db
       .prepare(
         "SELECT receipt_id FROM grants WHERE receipt_id = ? OR nonce = ?",
@@ -101,6 +172,15 @@ export function openCampaignStore({
       .get(receipt.receiptId, receipt.nonce);
     if (prior)
       return refused("receipt_used", "This watch has already been credited.");
+    if (
+      event &&
+      db
+        .prepare(
+          "SELECT 1 FROM provider_events WHERE provider = ? AND event_id = ?",
+        )
+        .get(event.providerId, event.eventId)
+    )
+      return refused("event_used", "This provider event already has a grant.");
     const { status } = report(receipt.adId);
     if (status !== "active")
       return refused("campaign_" + status, "The campaign is " + status + ".");
@@ -133,6 +213,10 @@ export function openCampaignStore({
       at,
       JSON.stringify(receipt),
     );
+    if (event)
+      db.prepare(
+        "INSERT INTO provider_events(provider, event_id, receipt_id) VALUES (?, ?, ?)",
+      ).run(event.providerId, event.eventId, receipt.receiptId);
     return {
       ok: true,
       receipt,
@@ -156,15 +240,30 @@ export function openCampaignStore({
     )
       return refused("claim_invalid", "Supply a completion claim.");
     const row = lookup.get(claim.adId);
-    if (!row || JSON.parse(row.terms).publisherId !== publisherId)
+    const campaign = row && JSON.parse(row.terms);
+    if (!campaign || campaign.publisherId !== publisherId)
       return refused("ad_mismatch", "Unknown placement for this publisher.");
     const placement = JSON.parse(row.placement);
+    let event;
     const verifier = createMatineeVerifier({
       ads: [placement],
       secret,
       now,
-      verifyCompletion: (value, evidence) =>
-        verifyCompletion(value, evidence, { publisherId, hostSession }),
+      async verifyCompletion(value, evidence) {
+        const result = await verifyCompletion(value, evidence, {
+          publisherId,
+          hostSession,
+        });
+        if (!campaign.pilot) return result === true;
+        if (
+          result?.providerId !== campaign.pilot.providerId ||
+          typeof result.eventId !== "string" ||
+          !/^[a-zA-Z0-9_-]{1,128}$/.test(result.eventId)
+        )
+          return false;
+        event = { providerId: result.providerId, eventId: result.eventId };
+        return true;
+      },
     });
     // Only persist the v1 fields. Publisher data never travels in the receipt.
     const {
@@ -195,7 +294,13 @@ export function openCampaignStore({
     // No await inside the transaction. Recheck eligibility after provider latency.
     db.exec("BEGIN IMMEDIATE");
     try {
-      const result = grant(issued.receipt, placement, publisherId, hostSession);
+      const result = grant(
+        issued.receipt,
+        placement,
+        publisherId,
+        hostSession,
+        event,
+      );
       db.exec(result.ok ? "COMMIT" : "ROLLBACK");
       return result;
     } catch (error) {
@@ -219,6 +324,8 @@ export function openCampaignStore({
     register,
     setActive,
     report,
+    statement,
+    reconcile,
     complete,
     findGrant,
     close: () => db.close(),

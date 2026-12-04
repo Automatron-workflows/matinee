@@ -7,7 +7,9 @@ import { randomUUID } from "node:crypto";
 import { defineCampaign, placementFor } from "@automatron/matinee/campaign";
 import { mountPublisher } from "@automatron/matinee/publisher";
 import { openCampaignStore } from "@automatron/matinee/server/campaigns";
-import { film, sampleCampaign } from "../examples/campaign.mjs";
+import { createPilotFixture } from "../server/provider.mjs";
+import { compareCohorts, deliveryStatement } from "../src/pilot.mjs";
+import { film, sampleCampaign, pilotCampaign } from "../examples/campaign.mjs";
 import { createSyntheticProvider } from "../server/completion-proof.mjs";
 import { verifyReceipt, DEMO_ISSUER_SECRET } from "../src/issuer.mjs";
 
@@ -197,4 +199,130 @@ test("pausing while proof verification is pending prevents delivery", async (t) 
   gate.resolve(true);
   assert.equal((await pending).code, "campaign_paused");
   assert.equal(store.report(id).completed, 0);
+});
+
+test("a pilot binds the provider event to one publisher session and refuses a second grant", async (t) => {
+  const provider = createPilotFixture();
+  const { store, request, open } = fixture(t, {
+    verifyCompletion: provider.verifyCompletion,
+  });
+  const { id } = pilotCampaign;
+  store.register(pilotCampaign, film);
+  store.setActive(id, true);
+  const first = request({ adId: id });
+  first.proof = provider.signCompletion(first.claim, first, "event_1");
+  const moved = { ...first, hostSession: randomUUID() };
+  assert.equal((await store.complete(moved)).code, "proof_invalid");
+  assert.equal(
+    (
+      await store.complete({
+        ...first,
+        proof: { ...first.proof, eventId: "event_2" },
+      })
+    ).code,
+    "proof_invalid",
+  );
+  assert.equal(store.statement(id).completed, 0);
+  const second = request({ adId: id });
+  second.proof = provider.signCompletion(second.claim, second, "event_1");
+  const results = await Promise.all([
+    store.complete(first),
+    open().complete(second),
+  ]);
+  assert.equal(results.filter((r) => r.ok).length, 1);
+  assert.equal(results.filter((r) => r.code === "event_used").length, 1);
+  assert.equal(store.report(id).credits, 40);
+  assert.equal(store.statement(id).publisherMicros, 16000);
+});
+
+test("pilot reporting survives restart and reconciles adjacent windows without exposing sessions", async (t) => {
+  const provider = createPilotFixture();
+  let time = Date.now();
+  const { store, request, open, close } = fixture(t, {
+    verifyCompletion: provider.verifyCompletion,
+    now: () => time,
+    maxAds: 1,
+  });
+  const { id } = pilotCampaign;
+  store.register(pilotCampaign, film);
+  store.setActive(id, true);
+  async function submit(eventId, session) {
+    const input = request({ adId: id });
+    input.hostSession = session;
+    input.proof = provider.signCompletion(input.claim, input, eventId);
+    return store.complete(input);
+  }
+  assert.ok((await submit("first", "publisher_session_one")).ok);
+  assert.equal(
+    (await submit("second", "publisher_session_one")).code,
+    "session_cap",
+  );
+  time += 1000;
+  assert.ok((await submit("second", "publisher_session_two")).ok);
+  close();
+  const reopened = open();
+  assert.equal(reopened.statement(id, { to: time }).completed, 1);
+  assert.equal(reopened.statement(id, { from: time }).completed, 1);
+  assert.equal(reopened.statement(id).grossMicros, 40000);
+  assert.doesNotMatch(
+    JSON.stringify(reopened.statement(id)),
+    /publisher_session|nonce|signature/,
+  );
+  assert.deepEqual(reopened.reconcile(id, ["first", "other"]), {
+    matched: 1,
+    missingAtProvider: ["second"],
+    missingAtPublisher: ["other"],
+  });
+  assert.throws(() => reopened.reconcile(id, ["first", "first"]));
+  assert.throws(() => reopened.statement(id, { from: time, to: time }));
+  assert.throws(() =>
+    reopened.register(
+      { ...pilotCampaign, pilot: { ...pilotCampaign.pilot, feeBps: 0 } },
+      film,
+    ),
+  );
+});
+
+test("legacy grants stay outside pilot reporting and boolean proofs cannot authorize pilot delivery", async (t) => {
+  const { store, request } = fixture(t);
+  store.register(sampleCampaign, film);
+  assert.throws(() => store.statement(sampleCampaign.id));
+  store.register(pilotCampaign, film);
+  store.setActive(pilotCampaign.id, true);
+  assert.equal(
+    (await store.complete(request({ adId: pilotCampaign.id }))).code,
+    "proof_invalid",
+  );
+  assert.equal(store.report(pilotCampaign.id).completed, 0);
+});
+
+test("fees round per completion and publisher lift includes all eligible users", () => {
+  const campaign = defineCampaign({
+    ...pilotCampaign,
+    pilot: { providerId: "fixture", priceMicros: 5, feeBps: 5000 },
+  });
+  const statement = deliveryStatement(campaign, 3);
+  assert.equal(statement.feeMicros, 9);
+  assert.equal(statement.publisherMicros, 6);
+  assert.equal(statement.grossMicros, 15);
+  const offer = { eligible: 2, subscriptionMicros: 40, costMicros: 12 };
+  const control = { eligible: 1, subscriptionMicros: 20, costMicros: 1 };
+  assert.deepEqual(compareCohorts(statement, offer, control), {
+    offerPerUser: 17,
+    controlPerUser: 19,
+    liftPerUser: -2,
+  });
+  assert.throws(() =>
+    compareCohorts(statement, { ...offer, eligible: 0 }, control),
+  );
+  assert.throws(() =>
+    compareCohorts(statement, offer, { ...control, costMicros: -1 }),
+  );
+  assert.throws(() => deliveryStatement(campaign, 4));
+  assert.throws(() =>
+    defineCampaign({
+      ...campaign,
+      pilot: { ...campaign.pilot, feeBps: 10001 },
+    }),
+  );
 });

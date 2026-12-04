@@ -188,8 +188,8 @@ database path outside the served directory. The host resolves publisher and
 opaque session from its own authenticated context. Keep this session stable
 across card resets. The host defines its lifetime and rotates it on expiry.
 The callback `verifyCompletion(claim, proof, { publisherId, hostSession })`
-must return true only for provider evidence bound to this placement, watch and
-publisher session. The synthetic fixture signs the claim for tests. A real
+returns true for a legacy campaign after verifying the watch. A campaign
+with pilot terms requires a verified provider ID and event ID. A real
 provider integration and authenticated transport remain host responsibilities.
 
 Register reviewed definitions through a trusted administrative path. Initial
@@ -210,6 +210,47 @@ include `campaign_paused`, `campaign_complete`, `proof_invalid` and `session_cap
 Provider and storage failures can reject the promise. Retain the original
 nonce for reconciliation. The reference retains rows until the database is
 removed. It targets one local SQLite database.
+
+### Pilot events and statements
+
+A campaign may specify immutable `pilot` terms. Use a fresh ID for a new
+provider, price or platform share. `priceMicros` is USD millionths per watch
+and `feeBps` is the platform share in basis points. The studio example uses
+`{ providerId: "synthetic", priceMicros: 20000, feeBps: 2000 }`.
+
+```js
+import { createProviderVerifier } from "@automatron/matinee/server/provider";
+import { openCampaignStore } from "@automatron/matinee/server/campaigns";
+
+const verifyCompletion = createProviderVerifier({ providerId, publicKey });
+const store = openCampaignStore({ path: databasePath, verifyCompletion });
+const window = { from: startUtcMs, to: endUtcMs };
+const statement = store.statement(campaignId, window);
+const differences = store.reconcile(campaignId, providerEventIds, window);
+store.close();
+```
+
+Provide the trusted Ed25519 public KeyObject on the server. The proof
+contains `providerId`, `eventId` and a base64url signature over the bytes
+returned by `providerPayload(claim, context, providerId, eventId)`. This binds
+the ordered version one fields to the provider event, publisher and host
+session. Event IDs contain 1 to 128 ASCII letters, digits, underscores or
+hyphens. The adapter returns `{ providerId, eventId }` on success. A provider
+with its own signature format can supply a callback with that return shape.
+Use `createPilotFixture()` only to rehearse this exchange locally.
+
+The database writes the event link and grant atomically. Reusing a provider
+event for a distinct grant returns `event_used`. Existing databases gain a
+separate event table when opened. Legacy campaigns retain their original
+grant history and use `report()`. Pilot statements count matched grant rows
+by server grant time. The start is inclusive and the end exclusive, both in
+Unix milliseconds. Omitting the window covers the entire campaign.
+Reconciliation takes unique event IDs for the same campaign and window. It
+returns the match count and IDs missing from either participant.
+
+The modeled fee rounds to the nearest USD millionth per event, with ties
+rounded up. `grossMicros` equals `feeMicros` plus `publisherMicros`.
+The service records simulated proceeds only. It never initiates payments.
 
 ## Security notes for the HTTP example
 

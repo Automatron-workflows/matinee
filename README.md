@@ -18,7 +18,7 @@ reply. The sponsor and credits are fictional.
 
 ## Campaign studio
 
-[Watch the 22 second studio walkthrough](assets/matinee-studio.mp4)
+[Watch the 25 second studio walkthrough](assets/matinee-studio.mp4)
 
 Open [Campaign studio](http://127.0.0.1:4173/studio.html) after starting the
 [local demo](#run-it-locally). Choose **New campaign**, enter a completion goal
@@ -26,6 +26,14 @@ and credit reward, activate, then play the Still film. Inspect the last receipt
 and switch campaigns using the title. The goal counts completed watches.
 A test session permits three grants across campaigns. Starting another test
 session preserves campaign totals in the page.
+
+Open **Pilot pricing** when creating a campaign. The example assumes $20 USD
+per thousand completed watches and a 20% platform share. Choose **Pilot report**
+to see modeled proceeds from local watches. **At goal** calculates the projection
+at full delivery. **Test delivery** lets you enter aggregate costs and
+subscription contribution for eligible users in the offer and control groups.
+The comparison shows a descriptive difference per eligible user. Exporting
+the report includes any complete comparison entered for that campaign.
 
 Export a JSON definition before reloading. Import restores the terms in a
 paused state. Delivery history stays local to the open page. The studio uses
@@ -39,7 +47,8 @@ npm run demo:campaign -- ./my-campaign.json
 npm run test:publisher
 ```
 
-The rehearsal generates synthetic evidence and exercises replay refusal in
+The rehearsal matches a signed synthetic event to one grant, checks the pilot
+statement and exercises replay refusal in
 an isolated database. The publisher test plays the actual film in Chrome and
 submits its claim through a local test bridge to the Node service.
 
@@ -302,6 +311,8 @@ src/element.mjs        <matinee-card>, video player, timer and events
 src/index.mjs          public exports
 src/publisher.mjs      publisher SDK and placement lifecycle
 src/campaign.mjs       campaign definition and creative binding
+src/pilot.mjs          delivery estimates and cohort contribution
+server/provider.mjs    provider event verification and isolated test signer
 studio.html            campaign manager and delivery preview
 server/campaigns.mjs   transactional SQLite grants and reporting
 bin/matinee.mjs        verify, credit, sample and demo commands

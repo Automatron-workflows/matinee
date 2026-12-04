@@ -13,14 +13,14 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import { film, sampleCampaign } from "../examples/campaign.mjs";
+import { film, pilotCampaign } from "../examples/campaign.mjs";
 import { openCampaignStore } from "../server/campaigns.mjs";
-import { createSyntheticProvider } from "../server/completion-proof.mjs";
+import { createPilotFixture } from "../server/provider.mjs";
 import { startServer } from "./serve.mjs";
 
 const { version } = JSON.parse(await readFile("package.json", "utf8"));
 const root = await mkdtemp(join(tmpdir(), "matinee-publisher-"));
-const provider = createSyntheticProvider();
+const provider = createPilotFixture();
 const store = openCampaignStore({
   path: ":memory:",
   secret: randomUUID(),
@@ -47,16 +47,19 @@ try {
       : { channel: "chrome" }),
   });
   const page = await browser.newPage({ viewport: { width: 820, height: 640 } });
-  store.register(sampleCampaign, film);
-  store.setActive(sampleCampaign.id, true);
+  store.register(pilotCampaign, film);
+  store.setActive(pilotCampaign.id, true);
   const hostSession = randomUUID();
   let submitted;
   await page.exposeFunction("submitWatch", async (claim) => {
     submitted = {
-      publisherId: sampleCampaign.publisherId,
+      publisherId: pilotCampaign.publisherId,
       hostSession,
       claim,
-      proof: provider.signCompletion(claim),
+      proof: provider.signCompletion(claim, {
+        publisherId: pilotCampaign.publisherId,
+        hostSession,
+      }),
     };
     return store.complete(submitted);
   });
@@ -80,7 +83,7 @@ try {
         },
       });
     },
-    { campaign: sampleCampaign, creative: film },
+    { campaign: pilotCampaign, creative: film },
   );
   await page.locator("matinee-card .play").click();
   await page.waitForFunction(
@@ -99,7 +102,12 @@ try {
   );
   assert.equal(await page.locator("matinee-card").count(), 0);
   assert.equal((await store.complete(submitted)).code, "receipt_used");
-  assert.equal(store.report(sampleCampaign.id).credits, sampleCampaign.reward);
+  assert.equal(store.report(pilotCampaign.id).credits, pilotCampaign.reward);
+  assert.equal(store.statement(pilotCampaign.id).publisherMicros, 16000);
+  assert.equal(
+    store.reconcile(pilotCampaign.id, [submitted.proof.eventId]).matched,
+    1,
+  );
   console.log(
     "Standalone publisher SDK passed Chrome playback, synthetic proof and SQLite redemption.",
   );

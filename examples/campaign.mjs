@@ -17,3 +17,9 @@ export const sampleCampaign = defineCampaign({
   reward: 40,
   goal: 3,
 });
+
+export const pilotCampaign = defineCampaign({
+  ...sampleCampaign,
+  id: "still-pilot",
+  pilot: { providerId: "synthetic", priceMicros: 20000, feeBps: 2000 },
+});

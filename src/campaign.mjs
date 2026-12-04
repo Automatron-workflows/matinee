@@ -24,6 +24,26 @@ function limit(value, max, field) {
   return value;
 }
 
+function pilotTerms(input) {
+  if (
+    !Number.isInteger(input?.feeBps) ||
+    input.feeBps < 0 ||
+    input.feeBps > 10000
+  )
+    throw new RangeError(
+      "The platform share must be between 0 and 100 percent.",
+    );
+  return Object.freeze({
+    providerId: id(input.providerId, "provider ID"),
+    priceMicros: limit(
+      input.priceMicros,
+      100000000,
+      "Price per watch in USD millionths",
+    ),
+    feeBps: input.feeBps,
+  });
+}
+
 export function defineCampaign(input) {
   if (input?.version !== 1)
     throw new TypeError("Unsupported campaign version.");
@@ -36,6 +56,7 @@ export function defineCampaign(input) {
     model: label(input.model, "model"),
     reward: limit(input.reward, 1000, "Reward"),
     goal: limit(input.goal, 10000000, "Completion goal"),
+    ...(input.pilot === undefined ? {} : { pilot: pilotTerms(input.pilot) }),
   });
 }
 
