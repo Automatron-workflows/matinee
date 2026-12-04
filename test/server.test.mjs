@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import {
+  createMatineeVerifier,
+  createSessionStore,
+  SESSION_IDLE_MS,
+} from "../server/verifier.mjs";
 import { createMatineeServer } from "../server/index.mjs";
 import { DEMO_ISSUER_SECRET, issueReceipt } from "../src/issuer.mjs";
 
@@ -194,4 +199,122 @@ test("the verifier rejects malformed requests", async (t) => {
 
   const missing = await fetch(`${matinee.base}/nope`);
   assert.equal(missing.status, 404);
+});
+
+test("simultaneous HTTP redemptions credit a receipt exactly once", async (t) => {
+  const server = await startServer({ secret: "test-secret" });
+  t.after(() => server.close());
+  const { receipt } = await server.verifier.issue(claim());
+  const responses = await Promise.all(
+    Array.from({ length: 8 }, () => server.redeem({ receipt })),
+  );
+  assert.equal(responses.filter((r) => r.status === 200).length, 1);
+  for (const r of responses.filter((r) => r.status !== 200)) {
+    assert.equal(r.status, 409);
+    assert.equal((await r.json()).code, "receipt_used");
+  }
+  const state = server.verifier.store.read(receipt.sessionId);
+  assert.equal(state.ledger.balance, 40);
+  assert.deepEqual(state.nonces, [receipt.nonce]);
+});
+
+test("independent verifiers sharing a store cannot exceed the cap", async () => {
+  const memory = createSessionStore();
+  const store = {
+    async transact(id, update) {
+      return memory.transact(id, update);
+    },
+  };
+  const options = { ads: [ad], secret: "test-secret", maxAds: 2, store };
+  const hosts = [
+    createMatineeVerifier(options),
+    createMatineeVerifier(options),
+  ];
+  const results = await Promise.all(
+    Array.from({ length: 10 }, async (_, i) => {
+      const { receipt } = await hosts[0].issue(
+        claim({ nonce: `nonce_concurrent_${i}` }),
+      );
+      return hosts[i % 2].redeem(receipt);
+    }),
+  );
+  assert.deepEqual(
+    results
+      .filter((r) => r.ok)
+      .map((r) => r.balance)
+      .sort(),
+    [40, 80],
+  );
+  assert.equal(results.filter((r) => r.code === "session_cap").length, 8);
+  const state = memory.read(claim().sessionId);
+  assert.equal(state.ledger.adsWatched, 2);
+  assert.equal(state.nonces.length, 2);
+  assert.equal(state.ledger.usedReceipts.length, 2);
+});
+
+test("concurrent receipts using the same nonce share one grant", async () => {
+  const host = createMatineeVerifier({ ads: [ad], secret: "test-secret" });
+  const first = claim();
+  const second = { ...first, startedAt: first.startedAt - 1000 };
+  const grants = await Promise.all(
+    [first, second].map(async (c) =>
+      host.redeem((await host.issue(c)).receipt),
+    ),
+  );
+  assert.equal(grants.filter((g) => g.ok).length, 1);
+  assert.equal(grants.find((g) => !g.ok).code, "claim_invalid");
+  assert.equal(host.store.read(first.sessionId).ledger.balance, 40);
+});
+
+test("only successful grants extend the idle deadline and expired receipts stay stale", async () => {
+  let now = Date.now();
+  const host = createMatineeVerifier({
+    ads: [ad],
+    secret: "test-secret",
+    now: () => now,
+  });
+  const fresh = (nonce) =>
+    host.issue(
+      claim({ nonce, startedAt: now - ad.durationMs, completedAt: now }),
+    );
+  const { receipt } = await fresh("nonce_first_grant");
+  const key = receipt.sessionId;
+  const first = await host.redeem(receipt);
+  first.state.entries[0].amount = 0;
+  host.store.read(key).nonces.pop();
+  const before = host.store.read(key);
+  assert.equal(before.ledger.entries[0].amount, 40);
+  assert.deepEqual(before.nonces, [receipt.nonce]);
+  now += 1000;
+  assert.equal((await host.redeem(receipt)).code, "receipt_used");
+  assert.deepEqual(host.store.read(key), before);
+  const second = (await fresh("nonce_second_grant")).receipt;
+  assert.equal((await host.redeem(second)).balance, 80);
+  now += SESSION_IDLE_MS - 1;
+  assert.equal(host.store.has(key), true);
+  now++;
+  assert.equal(host.store.has(key), false);
+  assert.equal((await host.redeem(second)).code, "claim_invalid");
+  assert.equal(host.store.has(key), false);
+  assert.equal(
+    (await host.redeem((await fresh("nonce_next_session")).receipt)).balance,
+    40,
+  );
+});
+
+test("failed transactions discard changes to nested session state", async () => {
+  const host = createMatineeVerifier({ ads: [ad], secret: "test-secret" });
+  const { receipt } = await host.issue(claim());
+  await host.redeem(receipt);
+  const before = host.store.read(receipt.sessionId);
+  assert.throws(
+    () =>
+      host.store.transact(receipt.sessionId, (draft) => {
+        draft.ledger.entries.pop();
+        draft.nonces.length = 0;
+        throw new Error("Discard this update");
+      }),
+    /Discard this update/,
+  );
+  assert.deepEqual(host.store.read(receipt.sessionId), before);
 });

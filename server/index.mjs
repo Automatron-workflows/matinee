@@ -61,17 +61,25 @@ async function readJson(req) {
  *   secret: string,
  *   ads?: readonly import("../src/protocol.mjs").AdDefinition[],
  *   maxAds?: number,
+ *   store?: import("./verifier.mjs").SessionStore,
+ *   now?: () => number,
  * }} options
  * @returns {Promise<{ server: import("node:http").Server, verifier: ReturnType<typeof createMatineeVerifier> }>}
  */
-export async function createMatineeServer({ secret, ads, maxAds } = {}) {
+export async function createMatineeServer({
+  secret,
+  ads,
+  maxAds,
+  store,
+  now,
+} = {}) {
   if (!ads) {
     const bundled = JSON.parse(
       await readFile(new URL("../examples/ad.json", import.meta.url), "utf8"),
     );
     ads = [bundled];
   }
-  const verifier = createMatineeVerifier({ ads, secret, maxAds });
+  const verifier = createMatineeVerifier({ ads, secret, maxAds, store, now });
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://localhost");

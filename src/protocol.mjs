@@ -88,6 +88,7 @@ function fail(code, message) {
   throw new MatineeError(code, message);
 }
 
+const TIMER_TOLERANCE_MS = 250;
 const CLAIM_FRESHNESS_MS = 5 * 60 * 1000;
 const CLOCK_SKEW_MS = 60 * 1000;
 const SESSION_ID = /^[a-zA-Z0-9_-]{8,64}$/;
@@ -134,7 +135,7 @@ export function assertValidClaim(claim, definition, now = Date.now()) {
     fail("claim_invalid", "The claim completed before it started.");
   if (
     !Number.isFinite(claim.elapsedMs) ||
-    claim.elapsedMs < definition.durationMs - 250
+    claim.elapsedMs < definition.durationMs - TIMER_TOLERANCE_MS
   )
     fail(
       "claim_invalid",
@@ -145,8 +146,10 @@ export function assertValidClaim(claim, definition, now = Date.now()) {
       "claim_invalid",
       "The claim duration does not match the sponsored message.",
     );
-  // Active watch time cannot exceed the wall clock window that contains it.
-  if (claim.completedAt - claim.startedAt < claim.elapsedMs - 5_000)
+  // Apply one timer boundary to both clocks, never one discount per clock.
+  const requiredWindow =
+    Math.max(claim.elapsedMs, definition.durationMs) - TIMER_TOLERANCE_MS;
+  if (claim.completedAt - claim.startedAt < requiredWindow)
     fail("claim_invalid", "The claim timestamps do not cover the watch.");
   // Wall clock drift is possible, but a claim from the future is not.
   if (claim.completedAt - now > CLOCK_SKEW_MS)

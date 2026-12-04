@@ -57,12 +57,14 @@ Validation rejects:
 | Session id or nonce shape                  | `claim_invalid`   |
 | Elapsed time below duration minus 250ms    | `claim_invalid`   |
 | Elapsed time above duration plus 60s       | `claim_invalid`   |
-| Wall clock window shorter than active time | `claim_invalid`   |
+| Wall clock window outside timer tolerance | `claim_invalid`   |
 | Completion more than 60s in the future     | `claim_invalid`   |
 | Completion older than 5 minutes            | `claim_invalid`   |
 
-The 250ms tolerance covers a timer boundary. It is not a licence to shorten the
-ad. The demo player sets elapsed time to the exact duration.
+The elapsed time and wall clock window share one 250ms tolerance. The window
+must cover the greater of the required duration and reported active time,
+allowing that single boundary. Pauses can lengthen the wall clock window.
+The demo player sets elapsed time to the exact duration.
 
 ## Receipt
 

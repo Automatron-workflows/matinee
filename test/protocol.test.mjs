@@ -82,6 +82,21 @@ test("a claim cannot invent watch time or stretch its timestamps", () => {
   );
 });
 
+test("wall time and active time share one timer boundary", () => {
+  const completedAt = Date.now();
+  const watch = (wallMs, elapsedMs) =>
+    assertValidClaim(
+      claim({ startedAt: completedAt - wallMs, completedAt, elapsedMs }),
+      stillAd,
+      completedAt,
+    );
+  assert.doesNotThrow(() => watch(7750, 8000));
+  assert.doesNotThrow(() => watch(14000, 8000));
+  assert.throws(() => watch(7749, 8000), isCode("claim_invalid"));
+  assert.throws(() => watch(7500, 7750), isCode("claim_invalid"));
+  assert.throws(() => watch(8000, 8251), isCode("claim_invalid"));
+});
+
 test("an expired or future claim is refused", () => {
   const now = Date.now();
   assert.throws(

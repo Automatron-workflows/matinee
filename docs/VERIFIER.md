@@ -33,7 +33,9 @@ the demo uses.
 
 ### `POST /matinee/verify`
 
-Validate a completion claim and issue a signed receipt.
+Validate a completion claim and issue a signed receipt. The example timestamps
+are illustrative. Generate a fresh claim with `node bin/matinee.mjs sample`
+and use the actual returned receipt for redemption.
 
 ```json
 {
@@ -41,8 +43,8 @@ Validate a completion claim and issue a signed receipt.
     "version": 1,
     "adId": "still-matinee",
     "sessionId": "ses_example",
-    "startedAt": 0,
-    "completedAt": 8000,
+    "startedAt": 1794926880000,
+    "completedAt": 1794926888000,
     "elapsedMs": 8000,
     "reward": 40,
     "nonce": "nonce_abcdefghijklmnop"
@@ -66,13 +68,13 @@ Verify a receipt signature and credit a session ledger once.
     "version": 1,
     "adId": "still-matinee",
     "sessionId": "ses_example",
-    "startedAt": 0,
-    "completedAt": 8000,
+    "startedAt": 1794926880000,
+    "completedAt": 1794926888000,
     "elapsedMs": 8000,
     "reward": 40,
     "nonce": "nonce_abcdefghijklmnop",
     "receiptId": "rcpt_...",
-    "issuedAt": 0,
+    "issuedAt": 1794926888001,
     "signature": "..."
   }
 }
@@ -100,8 +102,32 @@ Malformed requests are rejected with `400`, `405`, `413`, `415` or `404`.
 - The completion nonce is used once per session.
 - The session cap is enforced on the server.
 
-A rejected credit leaves the session unchanged. The read, nonce check, signature
-check and write happen in one synchronous section.
+## Session store contract
+
+The verifier checks the signature before entering the transaction. The host
+can pass a store to `createMatineeServer` or `createMatineeVerifier`. Custom
+stores must implement `transact(sessionId, update)` in place of the earlier
+separate read and write calls.
+
+1. Serialize transactions for the same session across all workers. Supply
+   `update(current, at)` with an isolated snapshot and the store's current
+   time in milliseconds. Missing or expired records supply `undefined`.
+2. The synchronous update checks receipt identity, nonce, freshness and cap.
+   It returns a new record with the ledger, used nonces and `expiresAt`.
+   The ledger includes balance, watch count, entries and used receipt IDs.
+3. Commit the whole record atomically and return an independent snapshot,
+   directly or through a promise. An exception discards every change.
+   Rejections never refresh the deadline.
+
+The example expires a session after 30 minutes without a successful grant.
+This demo default exceeds the five minute claim lifetime plus clock skew.
+The next successful write prunes expired records. A fresh claim can start a
+new balance under the same ID after expiry. Old receipts remain stale.
+The optional `read` and `has` helpers inspect the in memory example for tests.
+Restarting the process clears the example store.
+
+The browser demo runs independently and resets its wallet on reload or
+explicit reset. It does not use the server's idle deadline.
 
 ## Security notes
 
