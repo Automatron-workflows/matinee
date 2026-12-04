@@ -162,6 +162,12 @@ and host session to the original claim. A unique provider event maps to one
 grant. The provider link lives in the server database. Campaign pricing and
 cohort inputs stay outside the version one claim and receipt.
 
+For approved inventory the provider signs the reservation ID in the
+`matinee.reservation.v1` domain before the original provider fields. The server
+takes the publisher identity from the authenticated account. Capturing a hold,
+crediting the grant and linking the event are one transaction. Invoice issuance
+groups each captured hold exactly once. The card retains the version one claim.
+
 ## Versioning
 
 `MATINEE_VERSION` is `1`. A breaking claim or receipt shape requires a new

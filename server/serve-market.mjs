@@ -1,0 +1,31 @@
+import { createPublicKey } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { openCampaignStore } from "./campaigns.mjs";
+import { createMarketServer } from "./index.mjs";
+import { createProviderVerifier } from "./provider.mjs";
+
+const {
+  MATINEE_MARKET_DB: path,
+  MATINEE_PROVIDER_ID: providerId,
+  MATINEE_PROVIDER_PUBLIC_KEY_FILE: keyFile,
+} = process.env;
+if (!path || path === ":memory:" || !keyFile || !providerId)
+  throw new Error(
+    "Configure the market database, provider ID and provider public key file.",
+  );
+const publicKey = createPublicKey(await readFile(keyFile));
+const store = openCampaignStore({
+  path,
+  verifyCompletion: createProviderVerifier({ providerId, publicKey }),
+});
+const server = createMarketServer(store.market);
+server.listen(Number(process.env.PORT || 8788), "127.0.0.1", () => {
+  console.log(
+    "Matinee account API listening on 127.0.0.1:" + server.address().port,
+  );
+});
+function close() {
+  server.close(() => store.close());
+}
+process.once("SIGINT", close);
+process.once("SIGTERM", close);

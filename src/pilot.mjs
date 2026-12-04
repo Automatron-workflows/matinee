@@ -20,6 +20,23 @@ export function deliveryStatement(campaign, completed) {
   };
 }
 
+export function invoiceSummary(
+  campaign,
+  count,
+  { id, advertiserId, issuedAt },
+) {
+  if (count === 0)
+    throw new RangeError("An invoice needs at least one completed watch.");
+  return {
+    id,
+    advertiserId,
+    issuedAt,
+    currency: "USD",
+    unitMicros: campaign.pilot.priceMicros,
+    ...deliveryStatement(campaign, count),
+  };
+}
+
 export function compareCohorts(statement, offer, control) {
   function contribution(
     { eligible, subscriptionMicros, costMicros },

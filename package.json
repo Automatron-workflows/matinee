@@ -27,6 +27,7 @@
     "./publisher": "./src/publisher.mjs",
     "./campaign": "./src/campaign.mjs",
     "./pilot": "./src/pilot.mjs",
+    "./server/http": "./server/index.mjs",
     "./server/provider": "./server/provider.mjs",
     "./server/campaigns": "./server/campaigns.mjs"
   },
@@ -68,6 +69,7 @@
     "credit": "node bin/matinee.mjs credit",
     "demo": "node bin/matinee.mjs demo",
     "build:site": "node scripts/build-site.mjs",
+    "serve:market": "node --experimental-sqlite server/serve-market.mjs",
     "serve": "node server/index.mjs"
   },
   "keywords": [

@@ -160,99 +160,133 @@
       <div class="basis">
         <button id="delivered" aria-pressed="true">Test delivery</button>
         <button id="forecast" aria-pressed="false">At goal</button>
+        <button id="billing-tab" aria-pressed="false">Billing</button>
       </div>
-      <div class="summary">
-        <span>Publisher proceeds</span>
-        <output id="proceeds"></output>
-        <span id="volume"></span>
-      </div>
-      <div class="split" aria-hidden="true"><div id="publisher-bar"></div></div>
-      <dl>
-        <div>
-          <dt>Sponsor spend</dt>
-          <dd id="gross"></dd>
+      <section id="billing" hidden aria-label="Demo billing">
+        <div class="summary">
+          <span>Unbilled delivery</span>
+          <output id="unbilled"></output>
+          <span id="unbilled-count"></span>
         </div>
-        <div>
-          <dt id="fee-label">Platform share</dt>
-          <dd id="fee"></dd>
-        </div>
-        <div>
-          <dt>Credits issued</dt>
-          <dd id="total-credits"></dd>
-        </div>
-      </dl>
-      <details id="cohorts">
-        <summary>Compare publisher contribution</summary>
-        <p>
-          Enter totals for the same period. Include everyone offered the film,
-          even if they declined. Exclude sponsor proceeds from subscriptions.
-        </p>
-        <form id="comparison">
-          <div class="compare-grid">
-            <span></span><b>Offer</b><b>Control</b>
-            <span>Eligible users</span>
-            <input
-              aria-label="Offer eligible users"
-              name="offerUsers"
-              type="number"
-              min="1"
-              max="1000000000"
-              required
-            />
-            <input
-              aria-label="Control eligible users"
-              name="controlUsers"
-              type="number"
-              min="1"
-              max="1000000000"
-              required
-            />
-            <span>Subscription contribution ($)</span>
-            <input
-              aria-label="Offer subscription contribution"
-              name="offerSubs"
-              type="number"
-              min="-1000000000"
-              max="1000000000"
-              step="0.000001"
-              required
-            />
-            <input
-              aria-label="Control subscription contribution"
-              name="controlSubs"
-              type="number"
-              min="-1000000000"
-              max="1000000000"
-              step="0.000001"
-              required
-            />
-            <span>Inference and other costs ($)</span>
-            <input
-              aria-label="Offer variable costs"
-              name="offerCosts"
-              type="number"
-              min="0"
-              max="1000000000"
-              step="0.000001"
-              required
-            />
-            <input
-              aria-label="Control variable costs"
-              name="controlCosts"
-              type="number"
-              min="0"
-              max="1000000000"
-              step="0.000001"
-              required
-            />
+        <dl>
+          <div>
+            <dt>Advertiser</dt>
+            <dd>Still</dd>
           </div>
-          <output id="lift" role="status"></output>
-        </form>
-      </details>
-      <p class="fine">
-        Illustrative USD amounts. This local simulation uses fictional credits.
-      </p>
-      <button class="primary" id="download-report">Export report ↓</button>
+          <div>
+            <dt>Publisher</dt>
+            <dd>Sage</dd>
+          </div>
+          <div>
+            <dt>Campaign budget</dt>
+            <dd id="budget"></dd>
+          </div>
+          <div>
+            <dt>Inventory remaining</dt>
+            <dd id="inventory"></dd>
+          </div>
+        </dl>
+        <p id="billing-note" role="status"></p>
+        <button class="primary" id="issue">Issue test invoice</button>
+        <div id="invoices"></div>
+      </section>
+      <section id="economics" aria-label="Publisher economics">
+        <div class="summary">
+          <span>Publisher proceeds</span>
+          <output id="proceeds"></output>
+          <span id="volume"></span>
+        </div>
+        <div class="split" aria-hidden="true">
+          <div id="publisher-bar"></div>
+        </div>
+        <dl>
+          <div>
+            <dt>Sponsor spend</dt>
+            <dd id="gross"></dd>
+          </div>
+          <div>
+            <dt id="fee-label">Platform share</dt>
+            <dd id="fee"></dd>
+          </div>
+          <div>
+            <dt>Credits issued</dt>
+            <dd id="total-credits"></dd>
+          </div>
+        </dl>
+        <details id="cohorts">
+          <summary>Compare publisher contribution</summary>
+          <p>
+            Enter totals for the same period. Include everyone offered the film,
+            even if they declined. Exclude sponsor proceeds from subscriptions.
+          </p>
+          <form id="comparison">
+            <div class="compare-grid">
+              <span></span><b>Offer</b><b>Control</b>
+              <span>Eligible users</span>
+              <input
+                aria-label="Offer eligible users"
+                name="offerUsers"
+                type="number"
+                min="1"
+                max="1000000000"
+                required
+              />
+              <input
+                aria-label="Control eligible users"
+                name="controlUsers"
+                type="number"
+                min="1"
+                max="1000000000"
+                required
+              />
+              <span>Subscription contribution ($)</span>
+              <input
+                aria-label="Offer subscription contribution"
+                name="offerSubs"
+                type="number"
+                min="-1000000000"
+                max="1000000000"
+                step="0.000001"
+                required
+              />
+              <input
+                aria-label="Control subscription contribution"
+                name="controlSubs"
+                type="number"
+                min="-1000000000"
+                max="1000000000"
+                step="0.000001"
+                required
+              />
+              <span>Inference and other costs ($)</span>
+              <input
+                aria-label="Offer variable costs"
+                name="offerCosts"
+                type="number"
+                min="0"
+                max="1000000000"
+                step="0.000001"
+                required
+              />
+              <input
+                aria-label="Control variable costs"
+                name="controlCosts"
+                type="number"
+                min="0"
+                max="1000000000"
+                step="0.000001"
+                required
+              />
+            </div>
+            <output id="lift" role="status"></output>
+          </form>
+        </details>
+        <p class="fine">
+          Illustrative USD amounts. This local simulation uses fictional
+          credits.
+        </p>
+        <button class="primary" id="download-report">Export report ↓</button>
+      </section>
     </dialog>
     <dialog id="detail" aria-labelledby="detail-title">
       <h2 id="detail-title"></h2>

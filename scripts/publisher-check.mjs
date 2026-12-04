@@ -47,33 +47,62 @@ try {
       : { channel: "chrome" }),
   });
   const page = await browser.newPage({ viewport: { width: 820, height: 640 } });
-  store.register(pilotCampaign, film);
-  store.setActive(pilotCampaign.id, true);
+  const { market } = store;
+  const publisher = market.provision({
+    id: pilotCampaign.publisherId,
+    role: "publisher",
+    name: "Sage",
+  });
+  const advertiser = market.provision({
+    id: "still",
+    role: "advertiser",
+    name: "Still",
+  });
+  const campaignId = pilotCampaign.id;
+  market.approve({
+    advertiserId: advertiser.id,
+    campaign: pilotCampaign,
+    creative: film,
+    starts: Date.now(),
+    ends: Date.now() + 600000,
+  });
+  await market.request(advertiser.token, "delivery", {
+    campaignId,
+    active: true,
+  });
   const hostSession = randomUUID();
+  const reservation = await market.request(publisher.token, "reserve", {
+    model: pilotCampaign.model,
+    hostSession,
+    requestId: randomUUID(),
+  });
+  assert.equal(reservation.ok, true);
   let submitted;
-  await page.exposeFunction("submitWatch", async (claim) => {
+  await page.exposeFunction("releaseWatch", (reservationId) =>
+    market.request(publisher.token, "release", { hostSession, reservationId }),
+  );
+  await page.exposeFunction("submitWatch", async (claim, reservationId) => {
+    const context = { publisherId: publisher.id, hostSession, reservationId };
     submitted = {
-      publisherId: pilotCampaign.publisherId,
-      hostSession,
+      ...context,
       claim,
-      proof: provider.signCompletion(claim, {
-        publisherId: pilotCampaign.publisherId,
-        hostSession,
-      }),
+      proof: provider.signCompletion(claim, context),
     };
-    return store.complete(submitted);
+    return market.request(publisher.token, "complete", submitted);
   });
   await page.goto(server.url);
   await page.evaluate(
-    async ({ campaign, creative }) => {
-      const { mountPublisher } = await import("./publisher.mjs");
+    async ({ reservation, creative }) => {
+      const { mountReserved } = await import("./publisher.mjs");
       const output = document.querySelector("output");
-      const player = mountPublisher(document.querySelector("main"), {
-        campaign,
+      const player = mountReserved(document.querySelector("main"), {
+        reservation,
         creative,
-        publisherId: campaign.publisherId,
-        model: campaign.model,
-        submit: (claim) => window.submitWatch(claim),
+        publisherId: "sage",
+        model: "Sage Mini",
+        release: window.releaseWatch,
+        submit: (claim, { reservationId }) =>
+          window.submitWatch(claim, reservationId),
         onError: (error) => {
           output.value = error.message;
         },
@@ -83,7 +112,7 @@ try {
         },
       });
     },
-    { campaign: pilotCampaign, creative: film },
+    { reservation, creative: film },
   );
   await page.locator("matinee-card .play").click();
   await page.waitForFunction(
@@ -101,7 +130,16 @@ try {
     grant.receipt.receiptId,
   );
   assert.equal(await page.locator("matinee-card").count(), 0);
-  assert.equal((await store.complete(submitted)).code, "receipt_used");
+  assert.equal(
+    (await market.request(publisher.token, "complete", submitted)).code,
+    "receipt_used",
+  );
+  const { invoice } = await market.request(advertiser.token, "invoice", {
+    campaignId,
+    requestId: randomUUID(),
+  });
+  assert.equal(invoice.grossMicros, 20000);
+  assert.equal(invoice.completed, 1);
   assert.equal(store.report(pilotCampaign.id).credits, pilotCampaign.reward);
   assert.equal(store.statement(pilotCampaign.id).publisherMicros, 16000);
   assert.equal(
@@ -109,7 +147,7 @@ try {
     1,
   );
   console.log(
-    "Standalone publisher SDK passed Chrome playback, synthetic proof and SQLite redemption.",
+    "Publisher SDK passed authenticated reservation, Chrome playback, synthetic proof, redemption and invoicing.",
   );
 } finally {
   await browser?.close();

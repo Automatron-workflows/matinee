@@ -18,7 +18,7 @@ reply. The sponsor and credits are fictional.
 
 ## Campaign studio
 
-[Watch the 25 second studio walkthrough](assets/matinee-studio.mp4)
+[Watch the 29 second studio walkthrough](assets/matinee-studio.mp4)
 
 Open [Campaign studio](http://127.0.0.1:4173/studio.html) after starting the
 [local demo](#run-it-locally). Choose **New campaign**, enter a completion goal
@@ -34,6 +34,10 @@ at full delivery. **Test delivery** lets you enter aggregate costs and
 subscription contribution for eligible users in the offer and control groups.
 The comparison shows a descriptive difference per eligible user. Exporting
 the report includes any complete comparison entered for that campaign.
+
+Choose **Pilot report** then **Billing** to inspect the remaining inventory
+and issue a test invoice. Each invoice includes only new completed watches.
+Download a copy from the billing history. All studio data resets on reload.
 
 Export a JSON definition before reloading. Import restores the terms in a
 paused state. Delivery history stays local to the open page. The studio uses
@@ -53,6 +57,23 @@ an isolated database. The publisher test plays the actual film in Chrome and
 submits its claim through a local test bridge to the Node service.
 
 [Publisher SDK](docs/INTEGRATION.md#publisher-sdk) · [Campaign verification](docs/VERIFIER.md#campaign-store)
+
+## Publisher and advertiser accounts
+
+The separate Node account API uses revocable service credentials. A trusted
+operator approves the advertiser, publisher, model, creative, price and date
+window. Advertisers activate delivery and issue invoices. Publisher backends
+reserve available watches and submit independent evidence. The server writes
+the grant, provider event and billable reservation in one SQLite transaction.
+
+Use `npm run test:publisher` to exercise the full path with local accounts,
+a real Chrome watch, a synthetic provider and one invoice. Use
+`npm run serve:market` with the [account server configuration](docs/VERIFIER.md#account-api)
+to accept requests on loopback. The public studio simulates invoices locally.
+The server tracks amounts due. Payment collection, tax handling and publisher
+payouts require a separate integration.
+
+[Reserved publisher placements](docs/INTEGRATION.md#reserved-inventory) · [Billing and delivery API](docs/VERIFIER.md#account-api)
 
 ## What this is
 
@@ -313,6 +334,8 @@ src/publisher.mjs      publisher SDK and placement lifecycle
 src/campaign.mjs       campaign definition and creative binding
 src/pilot.mjs          delivery estimates and cohort contribution
 server/provider.mjs    provider event verification and isolated test signer
+server/market.mjs      accounts, reservations and invoices
+server/serve-market.mjs authenticated account API on loopback
 studio.html            campaign manager and delivery preview
 server/campaigns.mjs   transactional SQLite grants and reporting
 bin/matinee.mjs        verify, credit, sample and demo commands

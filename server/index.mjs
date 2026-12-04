@@ -90,7 +90,18 @@ export async function createMatineeServer({
     now,
     verifyCompletion,
   });
-  const server = createServer(async (req, res) => {
+  return { server: httpServer({ verifier }), verifier };
+}
+
+// The account API listens separately from the original demonstration verifier.
+export function createMarketServer(market) {
+  if (typeof market?.request !== "function")
+    throw new TypeError("Supply a campaign market.");
+  return httpServer({ market });
+}
+
+function httpServer({ verifier, market }) {
+  return createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
       const route = `${req.method} ${url.pathname}`;
@@ -98,6 +109,41 @@ export async function createMatineeServer({
       if (route === "GET /health") {
         sendJson(res, 200, { ok: true });
         return;
+      }
+
+      if (market) {
+        const match =
+          /^\/v1\/(account|reserve|release|complete|recover|delivery|report|invoice|lines)$/.exec(
+            url.pathname,
+          );
+        if (!match) return sendJson(res, 404, { ok: false, code: "not_found" });
+        if (req.method !== "POST")
+          return sendJson(res, 405, { ok: false, code: "method_not_allowed" });
+        const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(
+          req.headers.authorization ?? "",
+        )?.[1];
+        if (!token)
+          return sendJson(res, 401, { ok: false, code: "unauthorized" });
+        const result = await market.request(
+          token,
+          match[1],
+          await readJson(req),
+        );
+        const codes = {
+          unauthorized: 401,
+          forbidden: 403,
+          unknown_campaign: 404,
+          unknown_invoice: 404,
+          unknown_reservation: 404,
+          invalid_request: 400,
+          proof_invalid: 422,
+          claim_invalid: 422,
+        };
+        return sendJson(
+          res,
+          result.ok ? 200 : (codes[result.code] ?? 409),
+          result,
+        );
       }
 
       if (route === "POST /matinee/verify") {
@@ -179,7 +225,6 @@ export async function createMatineeServer({
       });
     }
   });
-  return { server, verifier };
 }
 
 if (

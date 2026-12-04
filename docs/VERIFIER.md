@@ -161,6 +161,81 @@ Restarting the process clears the example store.
 The browser demo runs independently and resets its wallet on reload or
 explicit reset. It does not use the server's idle deadline.
 
+## Account API
+
+Run `npm run serve:market` on a trusted backend. Set `MATINEE_MARKET_DB` to
+a private SQLite path outside the served project, `MATINEE_SERVER_SECRET` to the
+issuer secret, `MATINEE_PROVIDER_ID` to the approved measurement provider and
+`MATINEE_PROVIDER_PUBLIC_KEY_FILE` to its Ed25519 public PEM file. The server
+listens on `127.0.0.1:8788` by default. Keep the loopback service behind a
+trusted transport when connecting separate machines. The original
+`npm run serve` remains a standalone verifier example.
+
+Use a trusted administrative process with the same database and verifier
+configuration to provision service accounts and approve reviewed terms.
+The following example assumes a configured `store` from the campaign store
+section and an operator supplied secure credential sink.
+
+```js
+const { market } = store;
+const publisher = market.provision({ id: "sage", name: "Sage", role: "publisher" });
+const advertiser = market.provision({ id: "still", name: "Still", role: "advertiser" });
+await saveCredential(publisher.id, publisher.token);
+await saveCredential(advertiser.id, advertiser.token);
+market.approve({
+  advertiserId: advertiser.id,
+  campaign: reviewedCampaign,
+  creative: approvedFilm,
+  starts: startUtcMs,
+  ends: endUtcMs,
+});
+```
+
+Each account receives one random 256 bit bearer token. Store only its digest
+in SQLite. `market.suspend(id)` disables the account. `market.rotate(id)`
+returns a replacement token, invalidates the old token and enables the account.
+These operator actions are local. Clients use a backend service account.
+Keep tokens outside browser code, creative files and campaign exports.
+
+Approve an unused, paused campaign whose publisher matches the account and
+whose pilot provider matches the configured verifier. The studio uses a
+synthetic provider by default. For a real provider, assign new approved terms
+and a fresh campaign ID. Start and end times use Unix milliseconds.
+
+Every action accepts JSON with `POST /v1/<action>` and an
+`Authorization: Bearer <token>` header. The in process equivalent is
+`await market.request(token, action, body)`. Send an empty object to
+`account` to retrieve the account identity. Use unique opaque request IDs and
+host session IDs of 8 to 128 letters, digits, underscores or hyphens.
+
+| Role | Action | Body fields | Result |
+| --- | --- | --- | --- |
+| Advertiser | `delivery` | `campaignId, active` | Activate or pause owned inventory |
+| Advertiser | `report` | `campaignId` | Schedule, available and reserved units, grants, unbilled totals and invoice history |
+| Advertiser | `invoice` | `campaignId, requestId` | Capture all verified, uninvoiced watches for this campaign |
+| Advertiser | `lines` | `invoiceId, after?` | Up to 100 provider event IDs, grant times and unit prices. Pass `next` as `after` until null |
+| Publisher | `reserve` | `model, hostSession, requestId` | An approved campaign, reservation ID and expiry |
+| Publisher | `release` | `hostSession, reservationId` | Return unused inventory |
+| Publisher | `complete` | `hostSession, reservationId, claim, proof` | Grant credits once after verification |
+| Publisher | `recover` | `hostSession, reservationId` | Retrieve the original receipt and model after a lost response |
+
+The server selects the earliest ending eligible placement, with campaign ID
+as the tie breaker. Holds last five minutes at most and end with the booking.
+Both active holds and completed grants count toward the session cap and goal.
+Retry a reservation with its original request ID. A closed reservation needs
+a new opportunity. A pause stops fulfillment. Existing holds expire or can
+be released. The provider signs the reservation ID with the publisher and
+host session using the `matinee.reservation.v1` payload defined in
+`server/provider.mjs`. Plain pilot signatures remain valid for unbooked pilots.
+
+A successful grant creates one billable delivery. Its receipt, provider link
+and reservation commit together. Invoice issuance attaches all open deliveries
+to a single invoice transactionally. Retry with the same request ID to recover
+the original invoice, even after new delivery. A fresh request with no open
+deliveries returns `nothing_to_invoice`. The ledger uses integer USD millionths.
+Invoices document usage and amounts due. Collection, tax, disputes and payouts
+are outside this reference.
+
 ## Campaign store
 
 Use the Node package export from a trusted host backend. The original HTTP

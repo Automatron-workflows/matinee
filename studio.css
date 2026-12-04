@@ -452,6 +452,7 @@ summary {
   margin: 14px 0;
 }
 .basis {
+  grid-template-columns: 1.25fr 1fr 1fr;
   padding: 4px;
   border-radius: 12px;
   background: #f1ede6;
@@ -523,6 +524,16 @@ summary {
   margin: 14px 0;
   border-radius: 8px;
 }
+#billing-note {
+  font-size: 13px;
+  margin: 16px 0;
+}
+#invoices button {
+  display: block;
+  margin: 8px auto 0;
+  color: var(--green);
+}
+#issue,
 #download-report {
   width: 100%;
 }

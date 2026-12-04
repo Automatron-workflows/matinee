@@ -2,6 +2,8 @@
 
 ## v0.6, review branch
 
+- Added service accounts, scheduled inventory, expiring holds and advertiser usage invoices.
+
 - Added provider event binding, pilot reconciliation, pricing and cohort comparisons.
 - Built the standalone publisher SDK, campaign studio and durable SQLite grant store.
 - Added dismissal and explicit recovery. The poster shows the reward in replies.
@@ -72,7 +74,8 @@
    with an offer shown only at the free limit. Keep the demo free of tracking.
 2. **Provider pilot.** Agree on evidence binding with a pilot publisher and
    measurement provider. Run the same event reconciliation with provider
-   fixtures and agree on how to resolve missing events before counting real delivery.
+   fixtures, including reservation signatures, session rotation and invoice
+   line reconciliation. Agree on missing event handling before live delivery.
 3. **Consent record.** Define what the person agreed to, when, and how to
    withdraw. Do not infer consent from a watch.
 4. **Comprehension study.** Test whether a first time visitor can explain the

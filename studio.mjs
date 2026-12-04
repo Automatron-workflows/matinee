@@ -2,7 +2,11 @@ import { defineCampaign, placementFor } from "./src/campaign.mjs";
 import { mountPublisher } from "./src/publisher.mjs";
 import { issueReceipt, verifyReceipt } from "./src/issuer.mjs";
 import { createWallet, creditWallet } from "./src/protocol.mjs";
-import { deliveryStatement, compareCohorts } from "./src/pilot.mjs";
+import {
+  deliveryStatement,
+  compareCohorts,
+  invoiceSummary,
+} from "./src/pilot.mjs";
 import { film, pilotCampaign } from "./examples/campaign.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -105,6 +109,7 @@ function add(input, active = false) {
     completed: 0,
     receipt: null,
     inputs: {},
+    invoices: [],
   });
   $("campaign").add(new Option(terms.name, terms.id));
   select(terms.id);
@@ -229,6 +234,64 @@ function readCohort(group) {
   };
 }
 
+function setReportTab(id) {
+  for (const button of document.querySelectorAll(".basis button"))
+    button.setAttribute("aria-pressed", String(button.id === id));
+  $("billing").hidden = id !== "billing-tab";
+  $("economics").hidden = id === "billing-tab";
+}
+
+function unbilledCount() {
+  return (
+    selected.completed -
+    selected.invoices.reduce((sum, invoice) => sum + invoice.completed, 0)
+  );
+}
+
+function renderBilling() {
+  setReportTab("billing-tab");
+  const { terms, completed, invoices } = selected;
+  const pending = unbilledCount();
+  $("budget").textContent = money(terms.pilot.priceMicros * terms.goal);
+  $("inventory").textContent = (terms.goal - completed).toLocaleString();
+  $("unbilled").textContent = money(terms.pilot.priceMicros * pending);
+  $("unbilled-count").textContent =
+    pending === 1 ? "1 watch" : pending.toLocaleString() + " watches";
+  $("billing-note").textContent =
+    completed === 0
+      ? "Complete a film to preview billing."
+      : pending
+        ? "Test invoices use simulated delivery. No money moves."
+        : "All completed watches have been invoiced.";
+  $("issue").disabled = pending === 0;
+  $("invoices").replaceChildren();
+  for (const invoice of invoices) {
+    const button = document.createElement("button");
+    button.className = "link";
+    button.textContent =
+      "Download " + invoice.id + " · " + money(invoice.grossMicros) + " ↓";
+    button.onclick = () => download(terms.id + "-" + invoice.id, invoice);
+    $("invoices").prepend(button);
+  }
+}
+
+$("billing-tab").onclick = renderBilling;
+$("issue").onclick = () => {
+  const { terms, invoices } = selected;
+  const count = unbilledCount();
+  if (!count) return;
+  invoices.push({
+    source: "Local simulation",
+    ...invoiceSummary(terms, count, {
+      id: "demo-" + String(invoices.length + 1).padStart(3, "0"),
+      advertiserId: "still",
+      issuedAt: Date.now(),
+    }),
+  });
+  renderBilling();
+  $("invoices").firstElementChild.focus();
+};
+
 function renderReport(forecast) {
   const { terms, completed } = selected;
   const count = forecast ? terms.goal : completed;
@@ -238,8 +301,7 @@ function renderReport(forecast) {
     " · " +
     money(terms.pilot.priceMicros * 1000) +
     " per 1,000 watches";
-  $("forecast").setAttribute("aria-pressed", String(forecast));
-  $("delivered").setAttribute("aria-pressed", String(!forecast));
+  setReportTab(forecast ? "forecast" : "delivered");
   $("proceeds").textContent = money(statement.publisherMicros);
   $("volume").textContent =
     count.toLocaleString() + (count === 1 ? " watch" : " watches");

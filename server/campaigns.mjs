@@ -1,3 +1,4 @@
+import { createMarket } from "./market.mjs";
 import { deliveryStatement } from "../src/pilot.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { defineCampaign, placementFor } from "../src/campaign.mjs";
@@ -227,7 +228,7 @@ export function openCampaignStore({
     };
   }
 
-  async function complete({ publisherId, hostSession, claim, proof }) {
+  async function complete({ publisherId, hostSession, claim, proof }, access) {
     if (
       typeof hostSession !== "string" ||
       !/^[a-zA-Z0-9_-]{8,128}$/.test(hostSession)
@@ -253,6 +254,7 @@ export function openCampaignStore({
         const result = await verifyCompletion(value, evidence, {
           publisherId,
           hostSession,
+          ...(access ? { reservationId: access.reservationId } : {}),
         });
         if (!campaign.pilot) return result === true;
         if (
@@ -301,6 +303,13 @@ export function openCampaignStore({
         hostSession,
         event,
       );
+      if (result.ok) {
+        const captured = market.capture(issued.receipt, access);
+        if (!captured.ok) {
+          db.exec("ROLLBACK");
+          return captured;
+        }
+      }
       db.exec(result.ok ? "COMMIT" : "ROLLBACK");
       return result;
     } catch (error) {
@@ -320,13 +329,22 @@ export function openCampaignStore({
     if (row) return { model: row.model, receipt: JSON.parse(row.receipt) };
   }
 
+  const market = createMarket(db, {
+    register,
+    report,
+    setActive,
+    complete,
+    now,
+    maxAds,
+  });
   return {
+    market: market.api,
     register,
     setActive,
     report,
     statement,
     reconcile,
-    complete,
+    complete: (input) => complete(input),
     findGrant,
     close: () => db.close(),
   };

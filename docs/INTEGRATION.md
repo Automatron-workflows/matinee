@@ -44,6 +44,42 @@ poster paths, and duration in whole seconds. The campaign supplies its ID,
 publisher, model, reward and completion goal. Campaign ID becomes the claim
 ad ID. Keep a stable mapping to the approved creative for its lifetime.
 
+## Reserved inventory
+
+Use `mountReserved` with the [account API](VERIFIER.md#account-api).
+The publisher backend owns the service credential and an opaque host session.
+It generates a stable request ID for each opportunity and maps the returned
+creative ID to approved media. Mount only after a successful reservation.
+On `no_inventory` or `session_cap`, continue the normal conversation.
+
+```js
+import { mountReserved } from "@automatron/matinee/publisher";
+
+const reservation = await host.reserve({ model: "Sage Mini" });
+if (reservation.ok) {
+  const player = mountReserved(slot, {
+    reservation,
+    publisherId: "sage",
+    model: "Sage Mini",
+    creative: host.creative(reservation.campaign.creativeId),
+    submit: (claim, { reservationId, signal }) =>
+      host.completeWatch({ reservationId, claim, signal }),
+    release: (reservationId) => host.release(reservationId),
+    onResult: (grant) => host.refreshCredits(grant.model),
+    onError: (error) => host.showError(error.message),
+  });
+  host.onDismiss(() => player.destroy());
+}
+```
+
+The publisher supplies the host callbacks. The browser receives an expiring
+placement, while the backend attaches the provider proof and host session.
+Each reserved player supports one completion. Destroying it before submission
+releases the hold. Expiry disables playback. A lost response after submission
+requires recovery by reservation ID. Refresh the wallet from the server.
+If the provider explicitly refuses evidence, release the unused reservation
+or let the hold expire.
+
 ## Install the source
 
 The component is one module. Import it from this repository, or copy

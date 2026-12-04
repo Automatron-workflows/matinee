@@ -2,6 +2,9 @@
 
 ## 0.6.0 · Review
 
+- Added authenticated publisher and advertiser service accounts, scheduled
+  delivery, reserved SDK placements, usage invoices and the billing demo.
+
 - Added provider event reconciliation, pilot pricing and an exportable
   comparison of modeled publisher contribution in Campaign Studio.
 

@@ -789,6 +789,13 @@ try {
     await page.locator(`[name="${name}"]`).fill(value);
   assert.match(await text("#lift"), /^\$0\.003 per eligible user/);
   await page.screenshot({ path: `${output}/studio-report.png` });
+  await page.locator("#billing-tab").click();
+  assert.equal(await text("#unbilled"), "$0.02");
+  await page.locator("#issue").click();
+  assert.equal(await text("#unbilled"), "$0.00");
+  assert.equal(await page.locator("#issue").isDisabled(), true);
+  assert.match(await text("#invoices"), /demo-001/);
+  await page.screenshot({ path: `${output}/studio-billing.png` });
   await page.keyboard.press("Escape");
   const download = page.waitForEvent("download");
   await page.locator("#export").click();
@@ -818,6 +825,15 @@ try {
       .evaluate((el) => el.scrollWidth === el.clientWidth),
   );
   await page.screenshot({ path: `${output}/studio-report-mobile.png` });
+  await page.locator("#billing-tab").click();
+  assert.equal(await text("#inventory"), "3");
+  assert.equal(await page.locator("#issue").isDisabled(), true);
+  assert.ok(
+    await page
+      .locator("#pilot")
+      .evaluate((el) => el.scrollWidth === el.clientWidth),
+  );
+  await page.screenshot({ path: `${output}/studio-billing-mobile.png` });
   await page.keyboard.press("Escape");
   await page.locator("#file").setInputFiles(file);
   await page.waitForFunction(
@@ -866,6 +882,7 @@ try {
       "campaign creation, pause, verified receipt and goal enforcement",
       "publisher SDK teardown, campaign export and mobile import",
       "pilot delivery, cohort contribution and mobile goal projection",
+      "test invoice issuance and empty mobile billing state",
     ],
     requests: network,
     errors,
