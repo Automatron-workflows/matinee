@@ -8,6 +8,7 @@ const MAX_BODY_BYTES = 64 * 1024;
 
 const statusForCode = {
   signature_invalid: 401,
+  proof_invalid: 422,
   receipt_used: 409,
   session_cap: 409,
   ad_mismatch: 404,
@@ -61,6 +62,7 @@ async function readJson(req) {
  *   secret: string,
  *   ads?: readonly import("../src/protocol.mjs").AdDefinition[],
  *   maxAds?: number,
+ *   verifyCompletion?: import("./completion-proof.mjs").VerifyCompletion,
  *   store?: import("./verifier.mjs").SessionStore,
  *   now?: () => number,
  * }} options
@@ -69,6 +71,7 @@ async function readJson(req) {
 export async function createMatineeServer({
   secret,
   ads,
+  verifyCompletion,
   maxAds,
   store,
   now,
@@ -79,7 +82,14 @@ export async function createMatineeServer({
     );
     ads = [bundled];
   }
-  const verifier = createMatineeVerifier({ ads, secret, maxAds, store, now });
+  const verifier = createMatineeVerifier({
+    ads,
+    secret,
+    maxAds,
+    store,
+    now,
+    verifyCompletion,
+  });
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
@@ -92,7 +102,7 @@ export async function createMatineeServer({
 
       if (route === "POST /matinee/verify") {
         const body = await readJson(req);
-        const result = await verifier.issue(body?.claim);
+        const result = await verifier.issue(body?.claim, body?.proof);
         sendJson(
           res,
           result.ok ? 200 : (statusForCode[result.code] ?? 422),

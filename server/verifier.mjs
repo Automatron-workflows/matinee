@@ -62,6 +62,7 @@ export function createSessionStore(now = Date.now) {
  *   ads: readonly import("../src/protocol.mjs").AdDefinition[],
  *   secret: string,
  *   maxAds?: number,
+ *   verifyCompletion?: import("./completion-proof.mjs").VerifyCompletion,
  *   store?: SessionStore,
  *   now?: () => number,
  * }} options
@@ -69,6 +70,7 @@ export function createSessionStore(now = Date.now) {
 export function createMatineeVerifier({
   ads,
   secret,
+  verifyCompletion,
   maxAds = DEFAULT_MAX_ADS,
   now = Date.now,
   store = createSessionStore(now),
@@ -81,13 +83,16 @@ export function createMatineeVerifier({
     throw new TypeError(
       "The session store must implement transact(id, update).",
     );
+  if (verifyCompletion !== undefined && typeof verifyCompletion !== "function")
+    throw new TypeError("verifyCompletion must be a function.");
   const adById = new Map(ads.map((ad) => [ad.id, ad]));
 
   /**
    * @param {unknown} claim
+   * @param {unknown} [proof]
    * @returns {Promise<{ ok: true, receipt: import("../src/protocol.mjs").CreditReceipt } | { ok: false, code: string, message: string }>}
    */
-  async function issue(claim) {
+  async function issue(claim, proof) {
     try {
       const ad =
         claim && typeof claim === "object" ? adById.get(claim.adId) : undefined;
@@ -97,6 +102,17 @@ export function createMatineeVerifier({
           "The claim belongs to an unknown sponsored film.",
         );
       assertValidClaim(claim, ad, now());
+      if (verifyCompletion) {
+        claim = Object.freeze({ ...claim });
+        if (proof == null || (await verifyCompletion(claim, proof)) !== true)
+          return {
+            ok: false,
+            code: "proof_invalid",
+            message: "A valid completion proof is required.",
+          };
+        // Provider verification may take time. Check freshness again before issuance.
+        assertValidClaim(claim, ad, now());
+      }
       const receipt = await issueReceipt(claim, secret, now());
       await verifyReceipt(receipt, secret);
       return { ok: true, receipt };

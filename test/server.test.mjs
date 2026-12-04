@@ -1,4 +1,5 @@
 import test from "node:test";
+import { createSyntheticProvider } from "../server/completion-proof.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
@@ -317,4 +318,66 @@ test("failed transactions discard changes to nested session state", async () => 
     /Discard this update/,
   );
   assert.deepEqual(host.store.read(receipt.sessionId), before);
+});
+
+test("a configured provider requires proof before issuing a redeemable receipt", async (t) => {
+  const provider = createSyntheticProvider();
+  const server = await startServer({
+    secret: "test-secret",
+    verifyCompletion: provider.verifyCompletion,
+  });
+  t.after(() => server.close());
+  const watch = claim();
+  const proof = provider.signCompletion(watch);
+  for (const body of [
+    { claim: watch },
+    { claim: watch, proof: "invalid" },
+    { claim: watch, proof: createSyntheticProvider().signCompletion(watch) },
+    { claim: { ...watch, sessionId: "ses_other_session" }, proof },
+    { claim: { ...watch, nonce: "nonce_another_watch" }, proof },
+    { claim: { ...watch, startedAt: watch.startedAt - 1000 }, proof },
+  ]) {
+    const response = await server.verify(body);
+    assert.equal(response.status, 422);
+    assert.equal((await response.json()).code, "proof_invalid");
+  }
+  assert.equal(server.verifier.store.has(watch.sessionId), false);
+  const issued = await (await server.verify({ claim: watch, proof })).json();
+  assert.equal(issued.ok, true);
+  assert.equal(Object.hasOwn(issued.receipt, "proof"), false);
+  assert.equal((await server.redeem({ receipt: issued.receipt })).status, 200);
+  assert.equal((await server.redeem({ receipt: issued.receipt })).status, 409);
+});
+
+test("a slow provider cannot extend claim freshness", async () => {
+  const watch = claim();
+  let time = watch.completedAt;
+  const host = createMatineeVerifier({
+    ads: [ad],
+    secret: "test-secret",
+    now: () => time,
+    async verifyCompletion() {
+      time += 301000;
+      return true;
+    },
+  });
+  assert.equal((await host.issue(watch, "test")).code, "claim_invalid");
+  assert.equal(host.store.has(watch.sessionId), false);
+});
+
+test("an unavailable proof provider never falls back to claim only issuance", async (t) => {
+  const host = await startServer({
+    secret: "test-secret",
+    async verifyCompletion() {
+      throw new Error("Fixture unavailable");
+    },
+  });
+  t.after(() => host.close());
+  const watch = claim();
+  const response = await host.verify({ claim: watch, proof: "test" });
+  assert.equal(response.status, 500);
+  const body = await response.json();
+  assert.equal(body.code, "server_error");
+  assert.equal(body.receipt, undefined);
+  assert.equal(host.verifier.store.has(watch.sessionId), false);
 });

@@ -102,6 +102,38 @@ Malformed requests are rejected with `400`, `405`, `413`, `415` or `404`.
 - The completion nonce is used once per session.
 - The session cap is enforced on the server.
 
+## Optional completion proof
+
+The default reference accepts a claim alone. To require separate evidence,
+pass a `verifyCompletion(claim, proof)` function to `createMatineeVerifier` or
+`createMatineeServer`. The callback may be asynchronous. Only an explicit
+`true` allows issuance. An absent or refused proof returns `proof_invalid`
+with HTTP 422. An unavailable provider stops issuance. Claim freshness is
+checked again after the callback.
+
+```js
+import { createSyntheticProvider } from "./server/completion-proof.mjs";
+import { createMatineeVerifier } from "./server/verifier.mjs";
+import { stillAd } from "./examples/still-ad.mjs";
+
+const provider = createSyntheticProvider();
+const verifier = createMatineeVerifier({
+  ads: [stillAd],
+  secret: process.env.MATINEE_SERVER_SECRET,
+  verifyCompletion: provider.verifyCompletion,
+});
+// The test fixture supplies a fresh claim.
+const proof = provider.signCompletion(claim);
+const result = await verifier.issue(claim, proof);
+```
+
+HTTP callers include `proof` beside `claim` on the verification endpoint.
+Redemption and the version one receipt are unchanged. The synthetic fixture
+uses a fresh Ed25519 key pair in memory and signs all eight claim fields.
+Its signing helper has no HTTP route. The browser receives neither the
+provider nor its keys. This tests a verifier interface only. A synthetic
+signature does not establish independent viewing evidence.
+
 ## Session store contract
 
 The verifier checks the signature before entering the transaction. The host
