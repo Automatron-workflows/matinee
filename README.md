@@ -14,7 +14,7 @@ reply. The sponsor and credits are fictional.
 · [Inline placements](docs/PLACEMENTS.md) · [Integrate the component](docs/INTEGRATION.md)
 · [Server verifier](docs/VERIFIER.md) · [Security boundary](docs/SECURITY.md)
 · [Functional Minimalism review](docs/FUNCTIONAL-MINIMALISM.md)
-· [Design notes](docs/DESIGN.md)
+· [Design notes](docs/DESIGN.md) · [Commercial pilot proposal](docs/ROADMAP.md#commercial-pilot-proposal)
 
 ## What this is
 
@@ -27,7 +27,11 @@ the credit movement. The model never selects or endorses the sponsor.
 
 The demo is a working end to end reference. The chat is a working shell with a
 model, a credit chip and a composer. A reply costs 10 credits. An 8 second film
-earns 40 credits for **Sage Mini**. The player pauses when the tab is hidden or
+earns 40 credits for **Sage Mini**, enough for four replies. Dismiss the card
+to discard partial progress and keep earned credits. **Show sponsored placement**
+restores the offer and waits for you to press play.
+
+The player pauses when the tab is hidden or
 the film leaves the view. Completion produces a claim; the host verifies a
 signed receipt and updates the credit chip. Open the chip to see the starting
 balance, watch grants, reply costs and remaining watches. Replaying a receipt

@@ -97,9 +97,9 @@ try {
   });
   assert.equal(adChrome.sponsor, "Still");
   assert.equal(await text("#player .sponsor"), "Sponsored · Still");
-  assert.equal(await text("#player .reward"), "+40 credits");
+  assert.equal(await text("#player .reward"), "+40 credits · 4 replies");
   assert.equal(adChrome.duration, "0:08");
-  assert.match(adChrome.playLabel, /Earn 40 credits/);
+  assert.match(adChrome.playLabel, /Earn 40 credits · 4 replies/);
 
   const visibleText = await page.evaluate(() => {
     const clone = document.querySelector("main")?.cloneNode(true);
@@ -195,6 +195,16 @@ try {
   );
   assert.match(await text("#thread"), /10 credits per reply/);
 
+  await page.locator("#dismiss").click();
+  assert.equal(
+    await page.locator("#send").getAttribute("aria-label"),
+    "Show sponsored placement",
+  );
+  await page.locator("#send").click();
+  assert.equal(await adStatus(), "idle");
+  assert.equal(await page.locator("#player").isVisible(), true);
+  assert.equal(await text("#balance"), "0");
+
   await page.locator("#send").click();
   await page.waitForFunction(
     () =>
@@ -274,6 +284,10 @@ try {
   await page.screenshot({ path: `${output}/credit-activity.png` });
   await page.keyboard.press("Escape");
 
+  await page.locator("#dismiss").click();
+  assert.equal(await text("#balance"), "40");
+  assert.equal(await page.locator("#player").isVisible(), false);
+
   // The receipt and trace are optional detail behind Developer.
   await page.locator("#developer").scrollIntoViewIfNeeded();
   await page.locator("#developer").click();
@@ -294,6 +308,7 @@ try {
   assert.equal(replayRejected, true);
 
   await page.locator("#reset").click();
+  assert.equal(await page.locator("#player").isVisible(), true);
   assert.equal(await text("#balance"), "10");
   assert.equal(
     await page.evaluate(
@@ -346,6 +361,27 @@ try {
   assert.notEqual(mobile.nav[0]?.display, "none");
   await page.locator("#app").scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${output}/mobile-demo.png` });
+
+  // Dismiss an active watch with the keyboard and recover without autoplay.
+  await page.locator("#player .play").click();
+  await page.waitForFunction(
+    () => document.querySelector("#player").elapsedMs > 250,
+  );
+  await page.locator("#dismiss").press("Enter");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "restore");
+  assert.equal(await page.locator("#player").isVisible(), false);
+  assert.equal((await videoState()).paused, true);
+  assert.equal(
+    await page.locator("#player").evaluate((card) => card.elapsedMs),
+    0,
+  );
+  assert.equal(await page.locator("#replay").isDisabled(), true);
+  assert.equal(await page.locator("#message").isEnabled(), true);
+  await page.screenshot({ path: `${output}/mobile-dismissed.png` });
+  await page.keyboard.press("Enter");
+  assert.equal(await page.locator(".mt-ad:focus").count(), 1);
+  assert.equal(await adStatus(), "idle");
+  assert.equal(await text("#balance"), "10");
 
   // Leaving the viewport pauses the clock. It does not auto resume.
   await page.setViewportSize({ width: 390, height: 320 });
@@ -721,6 +757,7 @@ try {
       "skip link and focus outline",
       "visible controls meet the 32 pixel review floor",
       "initial balance and locked composer",
+      "dismissal clears partial time, preserves receipts and restores without autoplay",
       "scripted reply spends ten credits",
       "keyboard playback, sound, disable and dialog pause",
       "missing film and denied playback give no credit",

@@ -104,6 +104,7 @@ for those.
 
 | State            | What the person sees                                       |
 | ---------------- | ---------------------------------------------------------- |
+| Dismissed        | The host clears partial time and keeps earned credits. Show sponsored placement restores the card without starting it. |
 | Scrolled away    | The film pauses. The card offers resume.                   |
 | Tab hidden       | The film pauses. It does not auto resume.                  |
 | Film missing     | The watch stops with a retry message and no claim. |
@@ -137,7 +138,7 @@ stay on the [demo](../index.html).
 - Should the host show one film per answer, per session or only when the balance
   is low?
 - Should the film length adapt to the host's surface?
-- Should the person be able to dismiss a film permanently?
+- Should dismissal carry over to a new session? The demo resets on reload.
 - How does a model-scoped wallet behave across a model switch?
 - What viewability threshold and duration would an advertiser accept?
 - What consent and disclosure are sufficient for a production ad network?

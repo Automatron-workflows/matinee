@@ -2,6 +2,7 @@
 
 ## v0.6, review branch
 
+- Added dismissal and explicit recovery. The poster shows the reward in replies.
 - Added a synthetic provider for optional signed completion proof verification.
 - Made credit activity inspectable, added session restart and verified real tab switching.
 - Added atomic session updates, idle expiry and concurrent redemption tests.
@@ -63,8 +64,10 @@
 
 ## Next, in order
 
-1. **Placement policy.** Study frequency, dismissal and recovery. The demo
-   shows the remaining count in Why this ad.
+1. **Placement study.** Ask five first time visitors to decline a watch, send
+   their first reply, recover the offer and explain the reward before playing.
+   Record confusion between pause and dismiss. Compare the current first view
+   with an offer shown only at the free limit. Keep the demo free of tracking.
 2. **Package build.** Produce a versioned ESM bundle and a single file component
    build for hosts that do not use a bundler. Keep the package private until
    the owner chooses a distribution route.
@@ -76,7 +79,49 @@
 5. **Accessibility review.** Run a VoiceOver walkthrough and a full keyboard
    journey across browsers. Record the findings.
 
-## Explicitly not planned
+## Commercial pilot proposal
+
+The public reference uses a fictional sponsor, scripted replies and a public
+issuer. A commercial pilot would be a separate product decision. The following
+numbers are assumptions for a negotiation, with no live campaign behind them.
+
+Start with independent writing tools where a publisher can cap the length and
+cost of a rewrite. Offer extra rewrites at the free limit. Keep the existing
+reset and subscription choices available. Sell a single short film directly to
+a sponsor that wants to reach writers. Choose inventory by application category.
+Keep prompts, outputs and personal identifiers with the publisher.
+
+| Period | Decision | Evidence to collect |
+| --- | --- | --- |
+| Days 1 to 30 | Can a sponsor fund the work? | Two publishers provide aggregate eligible volume, marginal costs and paid conversion. One sponsor agrees to a price per verified completion and an outcome such as incremental aided recall. |
+| Days 31 to 60 | Can both sides reconcile delivery? | Start with one host. Match a provider signed completion ID to one durable credit grant and one billable entry. Reconcile retries and disputes daily. Report aggregate redemption separately. |
+| Days 61 to 90 | Does the offer create incremental value? | Compare randomly assigned eligible users with the normal free limit. Include people who dismiss. Compare contribution per eligible user, seven day return and paid conversion. Use a voluntary brand survey in both groups. |
+
+At an illustrative $20 per thousand verified completions, a 20% platform share
+leaves the publisher $0.016 per completion. After $0.002 of other variable
+costs, four fully used replies break even at $0.0035 each before subscription
+effects. Budget against the cost of a long permitted request. Reduce the
+reward or raise the price if the margin disappears.
+
+Compute incremental publisher contribution as the difference between groups
+in sponsor proceeds plus subscription contribution less inference and other
+variable costs, per eligible user over the same period. Count each cost once.
+Agree on sample size, a minimum lift and acceptable retention and conversion
+losses before launch. Treat an inconclusive test as a reason to keep testing.
+
+Expand when a sponsor renews, publisher contribution improves within those
+limits and a second host can use the same reconciliation contract. At $0.004
+in platform revenue per completion, $1 million requires 250 million completions.
+Check reachable volume before building an exchange. If volume is too small,
+test a publisher software fee for sponsored credits.
+
+For implementation precedents see [rewarded ad rules](https://support.google.com/admob/answer/7313578?hl=en),
+[provider verification](https://developers.google.com/admob/android/ssv)
+and [independent measurement](https://iabtechlab.com/standards/open-measurement-sdk/).
+A signed reward event establishes its source. Measuring viewability and
+estimating sponsor impact require separate evidence.
+
+## Explicitly not planned for the public reference
 
 - Targeting or behavioural profiles.
 - Real advertising inventory.

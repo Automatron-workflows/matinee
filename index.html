@@ -380,9 +380,24 @@
                       />
                     </svg>
                   </button>
+                  <button
+                    id="dismiss"
+                    class="mt-icon-btn"
+                    type="button"
+                    aria-label="Dismiss sponsored placement"
+                    title="Dismiss sponsored placement"
+                  >
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor"
+                      stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                      <path d="M5 5l10 10M15 5L5 15" />
+                    </svg>
+                  </button>
                 </div>
               </div>
-              <article class="mt-ad" aria-label="Sponsored placement">
+              <button id="restore" type="button" hidden>
+                Show sponsored placement
+              </button>
+              <article class="mt-ad" tabindex="-1" aria-label="Sponsored placement">
                 <matinee-card
                   id="player"
                   data-format="film"
@@ -498,6 +513,10 @@
         <p>
           Your messages stay on this page. There is no targeting, tracking or
           advertiser connection.
+        </p>
+        <p>
+          Pause to keep your progress. Dismissing clears an unfinished watch.
+          You can bring the offer back whenever you choose.
         </p>
         <p class="mt-dialog-note" id="remaining"></p>
       </div>

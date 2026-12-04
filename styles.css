@@ -810,8 +810,25 @@ matinee-card[data-format="text"] {
   width: 16px;
   height: 16px;
 }
+.mt-toolbar[hidden],
 .mt-context [hidden] {
   display: none;
+}
+#restore {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-soft);
+  background: transparent;
+  font: 500 12px var(--sans);
+}
+#restore:hover {
+  background: var(--surface-warm);
+}
+.mt-ad:focus-visible {
+  outline: 2px solid var(--red-deep);
+  outline-offset: 3px;
 }
 .mt-thread-live:not(:empty) {
   padding-top: 12px;

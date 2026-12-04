@@ -45,6 +45,7 @@ const CREATIVES = {
 
 const COPY = {
   earn: "Earn 40 credits",
+  restore: "Show sponsored placement",
   replies: {
     cost: "10 credits per reply. A film earns 40.",
     why: "A sponsor covers the model. You watch. The ledger moves.",
@@ -68,6 +69,10 @@ const el = {
   credits: $("#credits"),
   restart: $("#restart"),
   player: $("#player"),
+  placement: $(".mt-ad"),
+  toolbar: $(".mt-toolbar"),
+  dismiss: $("#dismiss"),
+  restore: $("#restore"),
   trace: $("#trace"),
   receipt: $("#receipt"),
   replay: $("#replay"),
@@ -196,11 +201,11 @@ function renderThread({ scroll = false } = {}) {
 function updateSend() {
   const locked = modelBalance(ledger, MODEL) < MESSAGE_COST;
   const canEarn = remainingAds(ledger, MAX_ADS) > 0;
-  const label = locked
-    ? canEarn
-      ? COPY.earn
-      : "Session limit reached"
-    : "Send";
+  let label = "Send";
+  if (locked) {
+    label = el.placement.hidden ? COPY.restore : COPY.earn;
+    if (!canEarn) label = "Session limit reached";
+  }
   el.send.setAttribute("aria-label", label);
   el.send.setAttribute("title", label);
   el.send.disabled =
@@ -221,11 +226,13 @@ function renderBalance() {
   el.send.hidden = !el.restart.hidden;
   $("#remaining").textContent =
     `${left} of ${MAX_ADS} sponsored watches remaining this session.`;
-  el.message.placeholder = locked
-    ? left
-      ? "Watch to earn 40 credits"
-      : "Session limit reached"
-    : "Message Sage · 10 credits";
+  el.message.placeholder = "Message Sage · 10 credits";
+  if (locked) {
+    el.message.placeholder = el.placement.hidden
+      ? COPY.restore
+      : "Watch to earn 40 credits";
+    if (!left) el.message.placeholder = "Session limit reached";
+  }
   el.message.disabled = locked;
   el.send.classList.toggle("is-earn", locked && left > 0);
   updateSend();
@@ -317,8 +324,35 @@ function setFormat(next) {
   addTrace("format:changed", format);
 }
 
+function setDismissed(dismissed) {
+  el.toolbar.hidden = dismissed;
+  el.placement.hidden = dismissed;
+  el.restore.hidden = !dismissed;
+}
+
+function restorePlacement() {
+  setDismissed(false);
+  renderBalance();
+  addTrace("placement:restored", format);
+  el.placement.focus({ preventScroll: true });
+  el.placement.scrollIntoView({ block: "center", behavior: "instant" });
+}
+
+el.dismiss.addEventListener("click", () => {
+  if (el.player.status === "playing") el.player.pause("user");
+  // A completed claim may still be awaiting verification.
+  if (el.player.status !== "completed") el.player.reset();
+  setDismissed(true);
+  renderBalance();
+  addTrace("placement:dismissed", format);
+  el.announcer.textContent = "Sponsored placement dismissed.";
+  el.restore.focus();
+});
+el.restore.addEventListener("click", restorePlacement);
+
 function startPlayer(source) {
   if (remainingAds(ledger, MAX_ADS) === 0) return;
+  if (el.placement.hidden) return restorePlacement();
   addTrace("player:start", source);
   el.player.scrollIntoView({ block: "center", behavior: "instant" });
   el.player.start();
@@ -327,10 +361,6 @@ function startPlayer(source) {
 function send(value) {
   const text = value.trim();
   if (!text) return;
-  if (modelBalance(ledger, MODEL) < MESSAGE_COST) {
-    startPlayer("composer");
-    return;
-  }
   try {
     const result = spendWallet(
       ledger,
@@ -445,6 +475,7 @@ function reset() {
   milestone = -1;
   el.message.value = "";
   el.announcer.textContent = "";
+  setDismissed(false);
   if (format === "film") el.player.reset();
   else setFormat("film");
   el.replayNote.dataset.state = "idle";
@@ -557,6 +588,7 @@ el.player.addEventListener("matinee:reset", () => {
   addTrace("matinee:reset", "film returned to start");
 });
 
+el.player.setAttribute("reward-detail", `${AD.reward / MESSAGE_COST} replies`);
 addTrace("component:mounted", `${START_BALANCE} credits · ${MAX_ADS} watches`);
 renderThread();
 renderChrome();

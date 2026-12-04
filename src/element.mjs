@@ -545,6 +545,7 @@ export class MatineeElement extends HTMLElementBase {
     "title",
     "duration",
     "reward",
+    "reward-detail",
     "src",
     "poster",
     "disabled",
@@ -678,6 +679,10 @@ export class MatineeElement extends HTMLElementBase {
 
   attributeChangedCallback(name, previous, next) {
     if (previous === next) return;
+    if (name === "reward-detail") {
+      this.#paintChrome();
+      return;
+    }
     if (name !== "disabled" && this.#status !== "idle") this.reset();
     if (name === "src") this.#refs.notice.hidden = true;
     if (name === "src" || name === "poster") this.#syncMedia();
@@ -999,7 +1004,9 @@ export class MatineeElement extends HTMLElementBase {
   #paintChrome() {
     const seconds = Math.round(this.durationMs / 1000);
     this.#refs.sponsor.textContent = `Sponsored · ${this.sponsor}`;
-    this.#refs.reward.textContent = `+${this.reward} credits`;
+    const detail = this.getAttribute("reward-detail")?.trim();
+    const reward = `${this.reward} credits${detail ? ` · ${detail}` : ""}`;
+    this.#refs.reward.textContent = `+${reward}`;
     this.#refs.mute.hidden = !this.getAttribute("src");
     this.#refs.fallbackTitle.textContent = this.#title;
     this.#refs.pausedPlay.disabled = this.disabled;
@@ -1009,11 +1016,11 @@ export class MatineeElement extends HTMLElementBase {
     this.#refs.limit.hidden = !this.disabled || this.#status !== "idle";
     this.#refs.video.setAttribute(
       "aria-label",
-      `${this.sponsor} sponsored film. ${this.#title}. ${seconds} seconds. Earn ${this.reward} credits.`,
+      `${this.sponsor} sponsored film. ${this.#title}. ${seconds} seconds. Earn ${reward}.`,
     );
     this.#refs.play.setAttribute(
       "aria-label",
-      `Play ${this.sponsor} ${this.getAttribute("src") ? "film" : "placement"}. Earn ${this.reward} credits.`,
+      `Play ${this.sponsor} ${this.getAttribute("src") ? "film" : "placement"}. Earn ${reward}.`,
     );
     this.#refs.play.setAttribute("title", "Play");
     this.#refs.pause.setAttribute("aria-label", "Pause sponsored placement");

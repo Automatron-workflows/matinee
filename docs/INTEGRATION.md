@@ -139,6 +139,7 @@ is inspectable. That is a demo choice, not the production recommendation.
 | `poster`   | absent                    | Clean poster frame.                 |
 | `duration` | `15`                      | Seconds, 5 through 120.             |
 | `reward`   | `40`                      | Credits, 1 through 1000.            |
+| `reward-detail` | absent | Short host supplied equivalent, such as `4 replies`. Display only. |
 | `disabled` | absent                    | Closes the player for this session. |
 
 ## Events

@@ -2,6 +2,8 @@
 
 ## 0.6.0 · Review
 
+- Added voluntary dismissal and recovery. The poster shows how many replies a watch earns.
+
 - Added credit activity to the model chip and Start over to an exhausted session.
 - Verified real tab switching in Chrome with native focus behavior.
 - Added an optional server proof callback and an isolated synthetic signer.
