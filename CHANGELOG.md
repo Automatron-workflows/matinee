@@ -1,5 +1,13 @@
 # Changelog
 
+## Closed beta preview
+
+* Added invitation redemption, independent provider callbacks and signed
+  observation reconciliation on invoice lines.
+* Added optional sandbox onboarding, batched advertiser Checkout, destination
+  charges and publisher payout events.
+* Reworked the studio around a timed filmstrip and a one watch billing demo.
+
 ## 0.6.0 · Review
 
 - Added authenticated publisher and advertiser service accounts, scheduled

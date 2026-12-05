@@ -5,9 +5,9 @@ from the browser demo. It owns a server secret, validates a completion claim
 against the published ad definition, issues a signed receipt and credits a
 session ledger exactly once.
 
-This is a reference, not a production service. It has no accounts, no database,
-no ad network proof and no billing. It shows the shape a production verifier
-must have.
+The standalone verifier uses in memory sessions. The separate
+[account API](#account-api) adds durable grants, service accounts, signed
+evidence and optional sandbox billing.
 
 ## Run it
 
@@ -233,8 +233,90 @@ and reservation commit together. Invoice issuance attaches all open deliveries
 to a single invoice transactionally. Retry with the same request ID to recover
 the original invoice, even after new delivery. A fresh request with no open
 deliveries returns `nothing_to_invoice`. The ledger uses integer USD millionths.
-Invoices document usage and amounts due. Collection, tax, disputes and payouts
-are outside this reference.
+Invoices document usage and amounts due. The optional sandbox handles collection
+and records connected account payouts separately.
+
+## Closed beta
+
+### Activate an account
+
+From a trusted process call `market.invite({id, role})`. Choose `publisher` or
+`advertiser`. Deliver the token once through a secure channel. Reissuing an
+invitation invalidates the previous token. An invitation expires in 24 hours.
+
+The partner backend sends `POST /v1/join` with the invitation as a bearer
+token and a JSON body containing `name`. Save the returned service token
+immediately. The operator controls identity and role. Activation consumes
+the invitation in the account transaction. Use operator rotation if the
+response is lost. There is no public account directory or browser login.
+
+### Require provider measurement
+
+Set `MATINEE_INDEPENDENT=1` on every account server for the same database.
+Embedded users pass `independent: true` with a provider signature verifier.
+This blocks publisher completion submissions. Have the measurement service
+send `POST /v1/measurement` with JSON fields `reservationId`, `claim`,
+`measurement: {visibleMs, playedMs}` and `proof: {providerId, eventId, signature}`.
+The signature authenticates this callback. Use the signed byte order in
+[the protocol](PROTOCOL.md#provider-measurement). Provide the service with the
+opaque host session and reservation over a trusted channel. Never send a
+conversation or signing key. The provider must observe playback and visibility
+itself. The included signer uses synthetic observations for testing.
+
+An accepted callback returns only `{ok:true}`. Repeat identical submissions
+safely. Use authenticated `recover` to get the original grant. Only show credit
+after recovery succeeds. Invoice lines include both measured times when
+available. Reconcile the event IDs with a separate provider export.
+
+### Connect a Stripe sandbox
+
+Run `npm ci --ignore-scripts` including development tools on the sandbox
+server. Stripe is an optional development adapter. It stays out of both
+browser builds. Without a key the account API returns `payments_disabled`.
+
+| Setting | Value |
+| --- | --- |
+| `MATINEE_STRIPE_KEY` | Restricted test key with access to Accounts v2, Account Links and Checkout. Live keys are rejected. |
+| `MATINEE_RETURN_ORIGIN` | HTTPS origin of your authenticated partner portal |
+| `MATINEE_STRIPE_WEBHOOK_SECRET` | Platform event secret for `POST /v1/stripe` |
+| `MATINEE_CONNECT_WEBHOOK_SECRET` | Separate connected account event secret for `POST /v1/connect` |
+
+Forward the original body and Stripe signature over trusted transport.
+Subscribe the platform to `checkout.session.completed`,
+`checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`
+and `checkout.session.expired`. For connected accounts receive `payout.created`,
+`payout.updated`, `payout.paid`, `payout.failed` and `payout.canceled`.
+Use snapshot events. Keep the database and secrets outside any served folder.
+
+1. The publisher calls `onboard` with `email` and a two letter uppercase
+   `country`. Open the returned Stripe hosted link only for that partner.
+   The Express recipient uses platform responsibility for fees and losses.
+   After account creation call `onboard` with an empty object to refresh.
+   The portal handles `/onboarding/refresh` and `/onboarding/return`.
+2. Call `payouts` with an empty object. The ready flag means transfers are
+   active. A bank payout may still fail. Amounts use the currency's minor units.
+3. The advertiser issues usage invoices, then calls `checkout` with
+   `campaignId`. Follow the returned URL if present. The server combines the
+   oldest whole invoices up to the largest exact cent split of at least
+   $0.50 USD. Twenty five watches at two cents yield forty cents for Sage.
+   `collection_threshold` leaves all invoices available for a later batch.
+4. The partner portal handles `/billing/return` and `/billing/cancel`.
+   Read `collections` for the campaign. Each invoice row repeats its batch
+   totals in cents. Group by collection ID before summing. A signed paid
+   Checkout event confirms payment. Expiry or failure releases invoices.
+   Retries reuse the original creation key. Investigate ambiguous attempts
+   after 23 hours before retrying with a new identity.
+5. A destination charge routes the publisher share to its connected balance.
+   Stripe schedules bank payouts separately and may pool several transfers.
+   Read `payouts` for account history. A later failure can reverse paid status.
+
+The operator must provide the authenticated portal, return pages and secure
+event forwarding. Before accepting money, validate partner eligibility,
+fees, refunds, disputes, tax, bank reconciliation and provider evidence.
+No real transaction or external measurement is part of the local rehearsal.
+
+See [Stripe destination charges](https://docs.stripe.com/connect/destination-charges)
+and [Checkout fulfillment](https://docs.stripe.com/checkout/fulfillment).
 
 ## Campaign store
 
@@ -325,7 +407,7 @@ returns the match count and IDs missing from either participant.
 
 The modeled fee rounds to the nearest USD millionth per event, with ties
 rounded up. `grossMicros` equals `feeMicros` plus `publisherMicros`.
-The service records simulated proceeds only. It never initiates payments.
+The rehearsal records simulated proceeds only. It never initiates payments.
 
 ## Security notes for the HTTP example
 

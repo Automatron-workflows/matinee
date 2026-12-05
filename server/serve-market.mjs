@@ -1,6 +1,7 @@
 import { createPublicKey } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { openCampaignStore } from "./campaigns.mjs";
+import { configuredSandbox } from "./stripe.mjs";
 import { createMarketServer } from "./index.mjs";
 import { createProviderVerifier } from "./provider.mjs";
 
@@ -16,6 +17,8 @@ if (!path || path === ":memory:" || !keyFile || !providerId)
 const publicKey = createPublicKey(await readFile(keyFile));
 const store = openCampaignStore({
   path,
+  payments: await configuredSandbox(process.env),
+  independent: process.env.MATINEE_INDEPENDENT === "1",
   verifyCompletion: createProviderVerifier({ providerId, publicKey }),
 });
 const server = createMarketServer(store.market);

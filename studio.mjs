@@ -1,3 +1,4 @@
+import { collectionPlan } from "./src/collection.mjs";
 import { defineCampaign, placementFor } from "./src/campaign.mjs";
 import { mountPublisher } from "./src/publisher.mjs";
 import { issueReceipt, verifyReceipt } from "./src/issuer.mjs";
@@ -21,12 +22,36 @@ function notice(message) {
   $("notice").textContent = message;
 }
 
+function frame(elapsed) {
+  const fraction = Math.min(1, elapsed / film.durationMs);
+  $("playhead").style.left = 100 * fraction + "%";
+  $("counter").textContent =
+    "00:" +
+    String(Math.floor((fraction * film.durationMs) / 1000)).padStart(2, "0");
+}
+$("slot").addEventListener("matinee:progress", (event) =>
+  frame(event.detail.elapsedMs),
+);
 function render() {
   const { terms, active, completed, receipt } = selected;
   const done = completed >= terms.goal;
   const capped = wallet.adsWatched >= maxAds;
   const status = done ? "Complete" : active ? "Active" : "Paused";
   $("title").textContent = terms.name;
+  const lastSpace = terms.name.lastIndexOf(" ");
+  if (lastSpace > 0) {
+    const accent = document.createElement("em");
+    accent.textContent = terms.name.slice(lastSpace + 1);
+    $("title").replaceChildren(terms.name.slice(0, lastSpace + 1), accent);
+  }
+  frame(
+    player.card.status === "completed"
+      ? film.durationMs
+      : player.card.elapsedMs,
+  );
+  $("toggle").hidden = done;
+  $("toggle").toggleAttribute("data-paused", !active);
+  $("report").classList.toggle("primary", completed > 0);
   $("status").textContent = status;
   $("status").dataset.state = status;
   $("goal").textContent = "of " + terms.goal.toLocaleString();
@@ -37,11 +62,7 @@ function render() {
   $("issued").textContent = (completed * terms.reward).toLocaleString();
   $("receipt").hidden = !receipt;
   $("report").hidden = !terms.pilot;
-  $("toggle").textContent = done
-    ? "Goal reached"
-    : active
-      ? "Pause campaign"
-      : "Activate campaign";
+  $("toggle").textContent = active ? "Pause campaign" : "Activate campaign";
   $("toggle").disabled = done;
   $("session").hidden = !capped || done || !active;
   $("cover").hidden = active && (!done || player.card.status === "completed");
@@ -110,6 +131,8 @@ function add(input, active = false) {
     receipt: null,
     inputs: {},
     invoices: [],
+    settled: 0,
+    payment: null,
   });
   $("campaign").add(new Option(terms.name, terms.id));
   select(terms.id);
@@ -263,7 +286,44 @@ function renderBilling() {
       : pending
         ? "Test invoices use simulated delivery. No money moves."
         : "All completed watches have been invoiced.";
+  const { payment, settled } = selected;
+  const plan = collectionPlan(invoices.slice(settled));
+  const paid = payment && !payment.sent;
+  const finished = payment?.sent && !plan && settled === invoices.length;
   $("issue").disabled = pending === 0;
+  $("issue").hidden = !pending && invoices.length > 0;
+  $("collect").hidden = !plan || paid || pending > 0;
+  $("payout").hidden = !paid || pending > 0;
+  $("billing-stage").textContent = "Unbilled delivery";
+  if (!pending && invoices.length) {
+    const batch = paid || finished ? payment : plan;
+    if (batch) {
+      const gross = money(batch.amount * 10000);
+      const proceeds = money(batch.publisherAmount * 10000);
+      const share = money((batch.amount - batch.publisherAmount) * 10000);
+      $("billing-stage").textContent = finished
+        ? "Publisher payout simulated"
+        : paid
+          ? "Payment simulated"
+          : "Ready to collect";
+      $("unbilled").textContent = finished ? proceeds : gross;
+      $("unbilled-count").textContent = finished
+        ? "Sent to Sage · Demo only"
+        : "Sage " + proceeds + " · Matinee " + share;
+      $("billing-note").textContent = finished
+        ? "Still paid " +
+          gross +
+          ". Matinee retained " +
+          share +
+          ". No money moved."
+        : "Local simulation. No money moves.";
+      $("collect").textContent = "Simulate payment · " + gross;
+      $("payout").textContent = "Simulate payout · " + proceeds;
+    } else {
+      $("billing-note").textContent =
+        "Waiting for at least $0.50 with whole cents for both parties. Small invoices carry forward.";
+    }
+  }
   $("invoices").replaceChildren();
   for (const invoice of invoices) {
     const button = document.createElement("button");
@@ -275,6 +335,23 @@ function renderBilling() {
   }
 }
 
+function advanceBilling() {
+  renderBilling();
+  const next = ["collect", "payout"].find((id) => !$(id).hidden);
+  (next ? $(next) : $("invoices").firstElementChild).focus();
+}
+$("collect").onclick = () => {
+  const batch = collectionPlan(selected.invoices.slice(selected.settled));
+  if (!batch || selected.payment?.sent === false) return;
+  selected.payment = { ...batch, sent: false };
+  selected.settled += batch.count;
+  advanceBilling();
+};
+$("payout").onclick = () => {
+  if (selected.payment?.sent !== false) return;
+  selected.payment.sent = true;
+  advanceBilling();
+};
 $("billing-tab").onclick = renderBilling;
 $("issue").onclick = () => {
   const { terms, invoices } = selected;
@@ -288,8 +365,7 @@ $("issue").onclick = () => {
       issuedAt: Date.now(),
     }),
   });
-  renderBilling();
-  $("invoices").firstElementChild.focus();
+  advanceBilling();
 };
 
 function renderReport(forecast) {
@@ -297,10 +373,7 @@ function renderReport(forecast) {
   const count = forecast ? terms.goal : completed;
   const statement = deliveryStatement(terms, count);
   $("pilot-name").textContent =
-    terms.name +
-    " · " +
-    money(terms.pilot.priceMicros * 1000) +
-    " per 1,000 watches";
+    terms.name + " · " + money(terms.pilot.priceMicros) + " per watch";
   setReportTab(forecast ? "forecast" : "delivered");
   $("proceeds").textContent = money(statement.publisherMicros);
   $("volume").textContent =
@@ -353,4 +426,21 @@ $("comparison").oninput = () => {
   renderReport(false);
 };
 $("comparison").onsubmit = (event) => event.preventDefault();
-add(pilotCampaign, true);
+const beta = new URLSearchParams(location.search).has("beta");
+if (beta) {
+  $("report").textContent = "Delivery & billing";
+  $("pilot-title").textContent = "Delivery & billing";
+  document.querySelector("main .fine").textContent =
+    "Closed beta simulation · $1 per watch. No money moves. Reload to reset.";
+}
+add(
+  beta
+    ? {
+        ...pilotCampaign,
+        id: "still-beta",
+        goal: 1,
+        pilot: { ...pilotCampaign.pilot, priceMicros: 1000000 },
+      }
+    : pilotCampaign,
+  true,
+);

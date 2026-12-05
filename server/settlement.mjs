@@ -1,0 +1,288 @@
+import { createHash, randomUUID, randomInt } from "node:crypto";
+import { collectionPlan } from "../src/collection.mjs";
+
+const refuse = (code) => ({ ok: false, code });
+const retryWindow = 23 * 60 * 60 * 1000;
+
+export function createSettlement(db, { payments, write, authenticate, now }) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS recipients(
+      publisher TEXT PRIMARY KEY REFERENCES accounts(id), destination TEXT UNIQUE,
+      attempt TEXT UNIQUE NOT NULL, fingerprint TEXT NOT NULL, started INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS collections(
+      id TEXT PRIMARY KEY, campaign TEXT NOT NULL REFERENCES orders(campaign),
+      destination TEXT NOT NULL, amount INTEGER NOT NULL, publisher_amount INTEGER NOT NULL,
+      suffix TEXT NOT NULL, started INTEGER NOT NULL, state TEXT NOT NULL,
+      session TEXT UNIQUE, url TEXT, intent TEXT UNIQUE
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS pending_collection ON collections(campaign)
+      WHERE state IN ('creating','open','processing');
+    CREATE TABLE IF NOT EXISTS collected_invoices(
+      invoice TEXT PRIMARY KEY REFERENCES invoices(id), batch TEXT NOT NULL REFERENCES collections(id)
+    );
+    CREATE TABLE IF NOT EXISTS payment_events(id TEXT PRIMARY KEY, received INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS payouts(
+      id TEXT PRIMARY KEY, destination TEXT NOT NULL, status TEXT NOT NULL,
+      amount INTEGER NOT NULL, currency TEXT NOT NULL, updated INTEGER NOT NULL
+    );
+  `);
+  const recipient = db.prepare("SELECT * FROM recipients WHERE publisher = ?");
+  const batchById = db.prepare("SELECT * FROM collections WHERE id = ?");
+  const owner = db.prepare(
+    "SELECT * FROM orders WHERE campaign = ? AND advertiser = ?",
+  );
+
+  async function onboard(account, input, token) {
+    let row = recipient.get(account.id);
+    if (!row?.destination) {
+      const { email, country } = input;
+      if (
+        typeof email !== "string" ||
+        email.length > 254 ||
+        !/^[^@\s]+@[^@\s]+$/.test(email) ||
+        typeof country !== "string" ||
+        !/^[A-Z]{2}$/.test(country)
+      )
+        return refuse("invalid_request");
+      const fingerprint = createHash("sha256")
+        .update(JSON.stringify([email, country]))
+        .digest("hex");
+      db.prepare(
+        "INSERT OR IGNORE INTO recipients(publisher,attempt,fingerprint,started) VALUES(?,?,?,?)",
+      ).run(account.id, randomUUID(), fingerprint, now());
+      row = recipient.get(account.id);
+      if (row.fingerprint !== fingerprint || now() - row.started >= retryWindow)
+        return refuse("onboarding_review");
+      const id = await payments.createRecipient(
+        { ...account, email, country },
+        row.attempt,
+      );
+      db.prepare(
+        "UPDATE recipients SET destination = ? WHERE publisher = ? AND destination IS NULL",
+      ).run(id, account.id);
+      row = recipient.get(account.id);
+    }
+    if (!authenticate(token)) return refuse("unauthorized");
+    const url = await payments.onboarding(row.destination);
+    return authenticate(token) ? { ok: true, url } : refuse("unauthorized");
+  }
+
+  function prepare(order, destination) {
+    const pending = db
+      .prepare(
+        "SELECT * FROM collections WHERE campaign = ? AND state IN ('creating','open','processing')",
+      )
+      .get(order.campaign);
+    if (pending) return { ok: true, batch: pending };
+    const invoices = db
+      .prepare(
+        `SELECT id,summary FROM invoices WHERE campaign = ?
+      AND NOT EXISTS (SELECT 1 FROM collected_invoices WHERE invoice = invoices.id)
+      ORDER BY issued,rowid`,
+      )
+      .all(order.campaign);
+    if (!invoices.length) return refuse("nothing_to_collect");
+    const plan = collectionPlan(invoices.map((row) => JSON.parse(row.summary)));
+    if (!plan) return refuse("collection_threshold");
+    const id = randomUUID();
+    const suffix = Array.from({ length: 8 }, () =>
+      String.fromCharCode(97 + randomInt(26)),
+    ).join("");
+    db.prepare(
+      `INSERT INTO collections(id,campaign,destination,amount,publisher_amount,suffix,started,state)
+      VALUES(?,?,?,?,?,?,?,'creating')`,
+    ).run(
+      id,
+      order.campaign,
+      destination,
+      plan.amount,
+      plan.publisherAmount,
+      suffix,
+      now(),
+    );
+    const attach = db.prepare("INSERT INTO collected_invoices VALUES(?,?)");
+    for (const invoice of invoices.slice(0, plan.count))
+      attach.run(invoice.id, id);
+    return { ok: true, batch: batchById.get(id) };
+  }
+
+  async function checkout(order, token) {
+    const destination = recipient.get(order.publisher)?.destination;
+    if (!destination || !(await payments.ready(destination)))
+      return refuse("publisher_not_ready");
+    const result = write(() => {
+      if (!authenticate(token)) return refuse("unauthorized");
+      if (
+        !db
+          .prepare("SELECT 1 FROM accounts WHERE id = ? AND enabled = 1")
+          .get(order.publisher)
+      )
+        return refuse("publisher_not_ready");
+      return prepare(order, destination);
+    });
+    if (!result.ok) return result;
+    let { batch } = result;
+    if (batch.state === "creating") {
+      if (now() - batch.started >= retryWindow)
+        return refuse("collection_review");
+      const session = await payments.checkout(batch);
+      db.prepare(
+        "UPDATE collections SET state='open', session=?, url=? WHERE id=? AND state='creating'",
+      ).run(session.id, session.url, batch.id);
+      batch = batchById.get(batch.id);
+    }
+    if (!authenticate(token)) return refuse("unauthorized");
+    return {
+      ok: true,
+      id: batch.id,
+      status: batch.state,
+      amount: batch.amount,
+      url: batch.url,
+    };
+  }
+
+  async function request(token, action, input) {
+    const account = authenticate(token);
+    if (!account) return refuse("unauthorized");
+    if (!payments) return refuse("payments_disabled");
+    if (account.role === "publisher") {
+      if (action === "onboard") return onboard(account, input, token);
+      if (action !== "payouts") return refuse("forbidden");
+      const destination = recipient.get(account.id)?.destination;
+      if (!destination) return { ok: true, ready: false, payouts: [] };
+      const ready = await payments.ready(destination);
+      if (!authenticate(token)) return refuse("unauthorized");
+      return {
+        ok: true,
+        ready,
+        payouts: db
+          .prepare(
+            "SELECT id,status,amount,currency,updated FROM payouts WHERE destination=? ORDER BY updated DESC",
+          )
+          .all(destination),
+      };
+    }
+    if (!["checkout", "collections"].includes(action))
+      return refuse("forbidden");
+    const order =
+      typeof input.campaignId === "string" &&
+      owner.get(input.campaignId, account.id);
+    if (!order) return refuse("unknown_campaign");
+    if (action === "checkout") return checkout(order, token);
+    const rows = db
+      .prepare(
+        `SELECT c.id,c.state,c.amount,c.publisher_amount AS publisherAmount,
+      i.id AS invoiceId FROM invoices i LEFT JOIN collected_invoices ci ON i.id=ci.invoice
+      LEFT JOIN collections c ON c.id=ci.batch WHERE i.campaign=? ORDER BY i.issued,i.rowid`,
+      )
+      .all(order.campaign);
+    return { ok: true, rows };
+  }
+
+  function applyCheckout(type, session) {
+    const batch = batchById.get(session.metadata?.collection ?? "");
+    if (
+      !batch ||
+      !batch.session ||
+      batch.session !== session.id ||
+      session.client_reference_id !== batch.id ||
+      session.currency !== "usd" ||
+      session.amount_total !== batch.amount ||
+      session.mode !== "payment"
+    )
+      return refuse("session_mismatch");
+    if (["paid", "expired", "failed"].includes(batch.state))
+      return { ok: true };
+    if (batch.intent && batch.intent !== session.payment_intent)
+      return refuse("session_mismatch");
+    let state;
+    if (type === "checkout.session.expired") {
+      if (batch.state !== "open") return refuse("session_mismatch");
+      state = "expired";
+    } else if (type === "checkout.session.async_payment_failed")
+      state = "failed";
+    else if (
+      session.payment_status === "paid" &&
+      typeof session.payment_intent === "string" &&
+      session.payment_intent.length > 0
+    )
+      state = "paid";
+    else if (
+      type === "checkout.session.completed" &&
+      session.payment_status === "unpaid"
+    )
+      state = "processing";
+    else return refuse("session_mismatch");
+    db.prepare(
+      "UPDATE collections SET state=?, session=?, intent=?, url=NULL WHERE id=?",
+    ).run(state, session.id, session.payment_intent ?? null, batch.id);
+    if (state === "expired" || state === "failed")
+      db.prepare("DELETE FROM collected_invoices WHERE batch=?").run(batch.id);
+    return { ok: true };
+  }
+
+  function webhook(raw, signature, connected) {
+    if (!payments) return refuse("payments_disabled");
+    let event;
+    try {
+      event = payments.verify(raw, signature, connected);
+    } catch {
+      return refuse("signature_invalid");
+    }
+    if (event.livemode !== false || !!event.account !== connected)
+      return refuse("event_scope");
+    const object = event.data.object;
+    return write(() => {
+      if (db.prepare("SELECT 1 FROM payment_events WHERE id=?").get(event.id))
+        return { ok: true };
+      if (
+        connected &&
+        [
+          "payout.created",
+          "payout.updated",
+          "payout.failed",
+          "payout.paid",
+          "payout.canceled",
+        ].includes(event.type)
+      ) {
+        if (
+          !db
+            .prepare("SELECT 1 FROM recipients WHERE destination=?")
+            .get(event.account)
+        )
+          return refuse("unknown_recipient");
+        db.prepare(
+          `INSERT INTO payouts VALUES(?,?,?,?,?,?)
+          ON CONFLICT(id) DO UPDATE SET status=excluded.status,updated=excluded.updated
+          WHERE payouts.destination=excluded.destination AND payouts.updated<=excluded.updated
+          AND payouts.status NOT IN ('failed','canceled')
+          AND (payouts.status!='paid' OR excluded.status='failed')`,
+        ).run(
+          object.id,
+          event.account,
+          object.status,
+          object.amount,
+          object.currency,
+          event.created,
+        );
+      } else if (
+        !connected &&
+        [
+          "checkout.session.completed",
+          "checkout.session.async_payment_succeeded",
+          "checkout.session.async_payment_failed",
+          "checkout.session.expired",
+        ].includes(event.type)
+      ) {
+        if (!object.metadata?.collection) return { ok: true };
+        const result = applyCheckout(event.type, object);
+        if (!result.ok) return result;
+      } else return { ok: true };
+      db.prepare("INSERT INTO payment_events VALUES(?,?)").run(event.id, now());
+      return { ok: true };
+    });
+  }
+
+  return { request, webhook };
+}

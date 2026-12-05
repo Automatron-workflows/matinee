@@ -24,6 +24,7 @@ const provider = createPilotFixture();
 const store = openCampaignStore({
   path: ":memory:",
   secret: randomUUID(),
+  independent: true,
   verifyCompletion: provider.verifyCompletion,
 });
 let server;
@@ -48,9 +49,11 @@ try {
   });
   const page = await browser.newPage({ viewport: { width: 820, height: 640 } });
   const { market } = store;
-  const publisher = market.provision({
+  const invitation = market.invite({
     id: pilotCampaign.publisherId,
     role: "publisher",
+  });
+  const publisher = await market.request(invitation.token, "join", {
     name: "Sage",
   });
   const advertiser = market.provision({
@@ -82,13 +85,23 @@ try {
     market.request(publisher.token, "release", { hostSession, reservationId }),
   );
   await page.exposeFunction("submitWatch", async (claim, reservationId) => {
-    const context = { publisherId: publisher.id, hostSession, reservationId };
+    const context = {
+      publisherId: publisher.id,
+      hostSession,
+      reservationId,
+      measurement: { visibleMs: film.durationMs, playedMs: film.durationMs },
+    };
     submitted = {
       ...context,
       claim,
       proof: provider.signCompletion(claim, context),
     };
-    return market.request(publisher.token, "complete", submitted);
+    const measured = await market.measure(submitted);
+    if (!measured.ok) return measured;
+    return market.request(publisher.token, "recover", {
+      hostSession,
+      reservationId,
+    });
   });
   await page.goto(server.url);
   await page.evaluate(
@@ -132,8 +145,9 @@ try {
   assert.equal(await page.locator("matinee-card").count(), 0);
   assert.equal(
     (await market.request(publisher.token, "complete", submitted)).code,
-    "receipt_used",
+    "measurement_required",
   );
+  assert.deepEqual(await market.measure(submitted), { ok: true });
   const { invoice } = await market.request(advertiser.token, "invoice", {
     campaignId,
     requestId: randomUUID(),

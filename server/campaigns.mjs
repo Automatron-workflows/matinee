@@ -20,6 +20,8 @@ export function openCampaignStore({
   path,
   secret = process.env.MATINEE_SERVER_SECRET,
   verifyCompletion,
+  payments,
+  independent = false,
   maxAds = DEFAULT_MAX_ADS,
   now = Date.now,
 }) {
@@ -255,6 +257,7 @@ export function openCampaignStore({
           publisherId,
           hostSession,
           ...(access ? { reservationId: access.reservationId } : {}),
+          ...(access?.measurement ? { measurement: access.measurement } : {}),
         });
         if (!campaign.pilot) return result === true;
         if (
@@ -334,6 +337,8 @@ export function openCampaignStore({
     report,
     setActive,
     complete,
+    independent,
+    payments,
     now,
     maxAds,
   });

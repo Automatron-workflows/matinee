@@ -30,6 +30,7 @@ for (const file of [
   "element.mjs",
   "campaign.mjs",
   "pilot.mjs",
+  "collection.mjs",
   "publisher.mjs",
 ]) {
   await copyFile(resolve(root, "src", file), resolve(output, "src", file));
@@ -45,6 +46,7 @@ for (const file of [
   "matinee-og.png",
   "still-matinee.mp4",
   "still-matinee.jpg",
+  "still-sequence.jpg",
 ]) {
   await copyFile(
     resolve(root, "assets", file),

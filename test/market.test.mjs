@@ -1,3 +1,6 @@
+import Stripe from "stripe";
+import { stripeSandbox, configuredSandbox } from "../server/stripe.mjs";
+import { collectionPlan } from "../src/collection.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -11,7 +14,15 @@ import { film, pilotCampaign } from "../examples/campaign.mjs";
 
 async function setup(
   t,
-  { goal = 3, gate, startsIn = 0, endsIn = 600000 } = {},
+  {
+    goal = 3,
+    gate,
+    payments,
+    independent = false,
+    priceMicros = 20000,
+    startsIn = 0,
+    endsIn = 600000,
+  } = {},
 ) {
   const folder = mkdtempSync(join(tmpdir(), "matinee-market-"));
   const path = join(folder, "db.sqlite");
@@ -22,6 +33,8 @@ async function setup(
   function open() {
     const store = openCampaignStore({
       path,
+      payments,
+      independent,
       secret,
       now: () => time,
       async verifyCompletion(...args) {
@@ -38,7 +51,11 @@ async function setup(
   });
   const store = open();
   const { market } = store;
-  const campaign = { ...pilotCampaign, goal };
+  const campaign = {
+    ...pilotCampaign,
+    goal,
+    pilot: { ...pilotCampaign.pilot, priceMicros },
+  };
   const campaignId = campaign.id;
   const publisher = market.provision({
     id: "sage",
@@ -84,6 +101,14 @@ async function setup(
       publisherId: publisher.id,
       hostSession,
       reservationId: reservation.reservationId,
+      ...(independent
+        ? {
+            measurement: {
+              visibleMs: film.durationMs,
+              playedMs: film.durationMs,
+            },
+          }
+        : {}),
     };
     return {
       ...context,
@@ -132,6 +157,17 @@ test("market HTTP uses server credentials, roles and account scoped access", asy
     );
     return { status: response.status, data: await response.json() };
   }
+  const invitation = market.invite({ id: "newpartner", role: "publisher" });
+  const joined = await post("join", invitation.token, { name: "Partner" });
+  assert.equal(joined.status, 200);
+  assert.equal(
+    (await post("payouts", joined.data.token)).data.code,
+    "payments_disabled",
+  );
+  assert.equal(
+    (await post("join", invitation.token, { name: "Again" })).status,
+    401,
+  );
   const target = { campaignId: terms.campaign.id };
   assert.equal((await post("report", other.token, target)).status, 404);
   assert.equal((await post("invoice", publisher.token, target)).status, 403);
@@ -278,4 +314,339 @@ test("expired holds and direct redemption cannot bypass booking or create a char
   const raw = watch({});
   assert.equal((await store.complete(raw)).code, "reservation_required");
   assert.equal((await manage("report")).completed, 0);
+});
+
+test("HTTP callbacks authenticate the exact Stripe bytes and provider measurements", async (t) => {
+  const stripe = new Stripe(randomUUID());
+  const webhookSecret = randomUUID(),
+    connectSecret = randomUUID();
+  const payments = stripeSandbox({
+    stripe,
+    webhookSecret,
+    connectSecret,
+    origin: "https://example.org",
+  });
+  const { market, watch, publish, input } = await setup(t, {
+    payments,
+    independent: true,
+  });
+  const server = createMarketServer(market);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const post = async (action, body, signature = "") => {
+    const response = await fetch(
+      "http://127.0.0.1:" + server.address().port + "/v1/" + action,
+      {
+        method: "POST",
+        body,
+        headers: {
+          "content-type": "application/json",
+          "stripe-signature": signature,
+        },
+      },
+    );
+    return { status: response.status, body: await response.json() };
+  };
+  const payload = JSON.stringify(
+    {
+      id: randomUUID(),
+      livemode: false,
+      type: "checkout.session.completed",
+      data: { object: { metadata: {} } },
+    },
+    null,
+    2,
+  );
+  const sig = stripe.webhooks.generateTestHeaderString({
+    payload,
+    secret: webhookSecret,
+  });
+  assert.equal((await post("stripe", payload, sig)).status, 200);
+  assert.equal(
+    (await post("stripe", payload + " ", sig)).body.code,
+    "signature_invalid",
+  );
+  assert.equal(
+    (await post("connect", payload, sig)).body.code,
+    "signature_invalid",
+  );
+  const live = payload.replace("false", "true");
+  assert.equal(
+    (
+      await post(
+        "stripe",
+        live,
+        stripe.webhooks.generateTestHeaderString({
+          payload: live,
+          secret: webhookSecret,
+        }),
+      )
+    ).body.code,
+    "event_scope",
+  );
+  const { reservationId, measurement, claim, proof } = watch(
+    await publish("reserve", input),
+  );
+  const callback = { reservationId, measurement, claim, proof };
+  assert.equal(
+    (await post("measurement", JSON.stringify({ ...callback, proof: null })))
+      .status,
+    422,
+  );
+  assert.deepEqual(await post("measurement", JSON.stringify(callback)), {
+    status: 200,
+    body: { ok: true },
+  });
+  assert.ok((await publish("recover", { ...input, reservationId })).receipt);
+});
+
+test("closed beta invitations bind identity and expire after one day", async (t) => {
+  const { market, advance, open } = await setup(t);
+  const invite = () => market.invite({ id: "reader", role: "publisher" });
+  const old = invite(),
+    fresh = invite();
+  const join = (token) =>
+    market.request(token, "join", {
+      name: "Reader",
+      role: "advertiser",
+      id: "still",
+    });
+  assert.equal((await join(old.token)).code, "unauthorized");
+  const account = await join(fresh.token);
+  assert.equal(account.id, "reader");
+  assert.equal(account.role, "publisher");
+  assert.notEqual(account.token, fresh.token);
+  assert.equal(
+    (await open().market.request(fresh.token, "join", { name: "Again" })).code,
+    "unauthorized",
+  );
+  assert.equal(invite().code, "account_exists");
+  assert.equal(
+    (await market.request(account.token, "payouts")).code,
+    "payments_disabled",
+  );
+  const expired = market.invite({ id: "late", role: "advertiser" });
+  advance(86400000);
+  assert.equal((await join(expired.token)).code, "unauthorized");
+});
+
+test("provider evidence binds both watch metrics and produces one auditable invoice line", async (t) => {
+  const { market, publish, manage, input, watch, advance, open } = await setup(
+    t,
+    { independent: true },
+  );
+  const body = watch(await publish("reserve", input));
+  assert.equal((await publish("complete", body)).code, "measurement_required");
+  for (const visibleMs of [0, 7999, 8001, 9999, "8000"]) {
+    assert.equal(
+      (
+        await market.measure({
+          ...body,
+          measurement: { ...body.measurement, visibleMs },
+        })
+      ).ok,
+      false,
+    );
+  }
+  assert.equal((await publish("recover", body)).code, "no_grant");
+  assert.deepEqual(await market.measure(body), { ok: true });
+  assert.deepEqual(await market.measure(body), { ok: true });
+  assert.ok((await publish("recover", body)).receipt);
+  const { invoice } = await manage("invoice", { requestId: randomUUID() });
+  const { lines } = await manage("lines", { invoiceId: invoice.id });
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].visibleMs, film.durationMs);
+  assert.equal(lines[0].playedMs, film.durationMs);
+  advance(86400000);
+  assert.deepEqual(await open().market.measure(body), { ok: true });
+  assert.equal(
+    (
+      await market.measure({
+        ...body,
+        proof: { ...body.proof, eventId: randomUUID() },
+      })
+    ).ok,
+    false,
+  );
+});
+
+test("USD collections preserve fractional shares and only include whole invoices", () => {
+  const line = {
+    currency: "USD",
+    grossMicros: 20000,
+    publisherMicros: 16000,
+    feeMicros: 4000,
+  };
+  assert.equal(collectionPlan([line]), null);
+  assert.deepEqual(collectionPlan(Array(26).fill(line)), {
+    count: 25,
+    amount: 50,
+    publisherAmount: 40,
+  });
+  assert.throws(() => collectionPlan([{ ...line, feeMicros: 1 }]));
+});
+
+test("sandbox settlement verifies signed callbacks, retries and connected payout reversals", async (t) => {
+  await assert.rejects(
+    configuredSandbox({ MATINEE_STRIPE_KEY: "invalid" }),
+    /sandbox/,
+  );
+  const stripe = new Stripe(randomUUID());
+  const webhookSecret = randomUUID(),
+    connectSecret = randomUUID();
+  const payments = stripeSandbox({
+    stripe,
+    origin: "https://example.org",
+    webhookSecret,
+    connectSecret,
+  });
+  let active = false,
+    creating = 0,
+    session,
+    attempt;
+  stripe.v2.core.accounts.create = async (data) => {
+    assert.equal(data.metadata.publisher, "sage");
+    creating++;
+    return { livemode: false, id: "acct_sage" };
+  };
+  stripe.v2.core.accounts.retrieve = async () => ({
+    livemode: false,
+    configuration: {
+      recipient: {
+        capabilities: {
+          stripe_balance: {
+            stripe_transfers: { status: active ? "active" : "pending" },
+          },
+        },
+      },
+    },
+  });
+  stripe.v2.core.accountLinks.create = async ({ account }) => ({
+    url: "https://example.org/" + account,
+  });
+  stripe.checkout.sessions.create = async (data, opts) => {
+    assert.equal(
+      data.payment_intent_data.transfer_data.destination,
+      "acct_sage",
+    );
+    assert.equal(data.payment_intent_data.application_fee_amount, 20);
+    assert.equal(opts.idempotencyKey, data.client_reference_id);
+    if (!attempt) {
+      attempt = opts.idempotencyKey;
+      throw Error("transport error");
+    }
+    session = {
+      ...data,
+      id: randomUUID(),
+      currency: "usd",
+      amount_total: data.line_items[0].price_data.unit_amount,
+      livemode: false,
+      url: "https://example.org/checkout",
+      payment_status: "unpaid",
+    };
+    return session;
+  };
+  const { market, publish, manage, watch, input, open, advertiser } =
+    await setup(t, { payments, priceMicros: 1000000 });
+  assert.equal((await publish("checkout", {})).code, "forbidden");
+  assert.equal((await manage("checkout")).code, "publisher_not_ready");
+  assert.ok(
+    (
+      await publish("onboard", {
+        email: "publisher@example.org",
+        country: "US",
+      })
+    ).url,
+  );
+  assert.ok((await publish("onboard", {})).url);
+  assert.equal(creating, 1);
+  assert.equal((await publish("payouts", {})).ready, false);
+  active = true;
+  assert.equal((await manage("checkout")).code, "nothing_to_collect");
+  assert.ok(
+    (await publish("complete", watch(await publish("reserve", input)))).ok,
+  );
+  const { invoice } = await manage("invoice", { requestId: randomUUID() });
+  await assert.rejects(manage("checkout"), /transport/);
+  const first = await manage("checkout");
+  assert.equal(first.id, attempt);
+  assert.deepEqual(await manage("checkout"), first);
+  function send(type, object, account, id = randomUUID(), created = 123) {
+    const payload = JSON.stringify({
+      id,
+      type,
+      account,
+      created,
+      livemode: false,
+      data: { object },
+    });
+    const signature = stripe.webhooks.generateTestHeaderString({
+      payload,
+      secret: account ? connectSecret : webhookSecret,
+    });
+    return market.webhook(Buffer.from(payload), signature, !!account);
+  }
+  assert.equal(
+    market.webhook(Buffer.from("{}"), "bad", false).code,
+    "signature_invalid",
+  );
+  assert.equal(
+    send("checkout.session.completed", { ...session, amount_total: 5 }).code,
+    "session_mismatch",
+  );
+  assert.ok(send("checkout.session.expired", session).ok);
+  const second = await manage("checkout");
+  assert.notEqual(first.id, second.id);
+  assert.equal(second.amount, 100);
+  assert.ok(send("checkout.session.completed", session).ok);
+  assert.equal((await manage("checkout")).status, "processing");
+  assert.equal(
+    send("checkout.session.expired", session).code,
+    "session_mismatch",
+  );
+  assert.equal(
+    send("checkout.session.async_payment_succeeded", session).code,
+    "session_mismatch",
+  );
+  const paid = {
+    ...session,
+    payment_status: "paid",
+    payment_intent: "pi_test",
+  };
+  for (let i = 0; i < 2; i++)
+    assert.ok(
+      send(
+        "checkout.session.async_payment_succeeded",
+        paid,
+        undefined,
+        "evt_paid",
+      ).ok,
+    );
+  assert.ok(send("checkout.session.completed", session).ok);
+  assert.equal((await manage("checkout")).code, "nothing_to_collect");
+  const { rows } = await open().market.request(
+    advertiser.token,
+    "collections",
+    { campaignId: pilotCampaign.id },
+  );
+  assert.equal(rows[0].invoiceId, invoice.id);
+  assert.equal(rows[0].state, "paid");
+  assert.equal(rows[0].publisherAmount, 80);
+  const payout = { id: "po_test", amount: 80, currency: "usd", status: "paid" };
+  assert.equal(
+    send("payout.paid", payout, "acct_other").code,
+    "unknown_recipient",
+  );
+  assert.ok(send("payout.paid", payout, "acct_sage").ok);
+  assert.ok(
+    send(
+      "payout.failed",
+      { ...payout, status: "failed" },
+      "acct_sage",
+      randomUUID(),
+      124,
+    ).ok,
+  );
+  assert.ok(send("payout.paid", payout, "acct_sage", randomUUID(), 125).ok);
+  assert.equal((await publish("payouts", {})).payouts[0].status, "failed");
 });

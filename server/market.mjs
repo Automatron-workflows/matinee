@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createSettlement } from "./settlement.mjs";
 import { deliveryStatement, invoiceSummary } from "../src/pilot.mjs";
 
 const key = /^[a-zA-Z0-9_-]{8,128}$/;
@@ -11,12 +12,19 @@ const holdMs = 5 * 60 * 1000;
 // Administrative methods are deliberately separate from the account API.
 export function createMarket(
   db,
-  { register, report, setActive, complete, now, maxAds },
+  { register, report, setActive, complete, now, maxAds, independent, payments },
 ) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS accounts (
       id TEXT PRIMARY KEY, role TEXT NOT NULL, name TEXT NOT NULL,
       token_hash TEXT UNIQUE, enabled INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE TABLE IF NOT EXISTS invites (
+      id TEXT PRIMARY KEY, role TEXT NOT NULL, digest TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS measurements (
+      receipt_id TEXT PRIMARY KEY REFERENCES grants(receipt_id),
+      visible_ms INTEGER NOT NULL, played_ms INTEGER NOT NULL, evidence TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS orders (
       campaign TEXT PRIMARY KEY REFERENCES campaigns(id),
@@ -69,7 +77,43 @@ export function createMarket(
     db.prepare(
       "INSERT INTO accounts(id, role, name, token_hash) VALUES (?, ?, ?, ?)",
     ).run(id, role, name.trim(), digest(token));
+    db.prepare("DELETE FROM invites WHERE id = ?").run(id);
     return { id, role, token };
+  }
+
+  function invite({ id, role }) {
+    if (
+      typeof id !== "string" ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(id) ||
+      !["publisher", "advertiser"].includes(role)
+    )
+      throw new TypeError("Invalid invitation.");
+    return write(() => {
+      if (db.prepare("SELECT 1 FROM accounts WHERE id = ?").get(id))
+        return refuse("account_exists");
+      const token = randomBytes(32).toString("base64url");
+      const expiresAt = now() + 86400000;
+      db.prepare("INSERT OR REPLACE INTO invites VALUES (?, ?, ?, ?)").run(
+        id,
+        role,
+        digest(token),
+        expiresAt,
+      );
+      return { ok: true, id, role, token, expiresAt };
+    });
+  }
+
+  function join(token, name) {
+    if (typeof token !== "string" || token.length !== 43)
+      return refuse("unauthorized");
+    const invitation = db
+      .prepare("SELECT * FROM invites WHERE digest = ? AND expires > ?")
+      .get(digest(token), now());
+    if (!invitation) return refuse("unauthorized");
+    if (typeof name !== "string" || !name.trim() || name.length > 120)
+      return refuse("invalid_request");
+    const account = provision({ ...invitation, name });
+    return { ok: true, ...account };
   }
 
   function rotate(id) {
@@ -302,9 +346,10 @@ export function createMarket(
     const rows = db
       .prepare(
         `
-      SELECT e.event_id, g.granted_at FROM reservations r
+      SELECT e.event_id, g.granted_at, m.visible_ms AS visible, m.played_ms AS played FROM reservations r
       JOIN grants g ON g.receipt_id = r.receipt_id
       JOIN provider_events e ON e.receipt_id = r.receipt_id
+      LEFT JOIN measurements m ON m.receipt_id = r.receipt_id
       WHERE r.invoice_id = ? AND e.event_id > ? ORDER BY e.event_id LIMIT 101
     `,
       )
@@ -313,6 +358,9 @@ export function createMarket(
       eventId: row.event_id,
       grantedAt: row.granted_at,
       unitMicros: invoice.unitMicros,
+      ...(row.visible == null
+        ? {}
+        : { visibleMs: row.visible, playedMs: row.played }),
     }));
     return {
       ok: true,
@@ -383,7 +431,13 @@ export function createMarket(
     if (!order.get(receipt.adId))
       return access ? refuse("unknown_campaign") : { ok: true };
     if (!access) return refuse("reservation_required");
-    const account = authenticate(access.token);
+    const account = access.measurement
+      ? db
+          .prepare(
+            "SELECT id FROM accounts WHERE id = ? AND enabled = 1 AND role = 'publisher'",
+          )
+          .get(access.publisherId)
+      : authenticate(access.token);
     if (!account || account.id !== access.publisherId)
       return refuse("unauthorized");
     const hold = reservation(account.id, access);
@@ -396,6 +450,14 @@ export function createMarket(
       !advertiserActive(receipt.adId)
     )
       return refuse("reservation_closed");
+    if (access.measurement) {
+      db.prepare("INSERT INTO measurements VALUES (?, ?, ?, ?)").run(
+        receipt.receiptId,
+        access.measurement.visibleMs,
+        access.measurement.playedMs,
+        access.evidence,
+      );
+    }
     db.prepare("UPDATE reservations SET receipt_id = ? WHERE id = ?").run(
       receipt.receiptId,
       hold.id,
@@ -403,10 +465,104 @@ export function createMarket(
     return { ok: true };
   }
 
+  // The measurement service supplies observations signed with the claim.
+  // Publisher and session are always resolved from the original reservation.
+  async function measure(input) {
+    if (!independent || !validKey(input?.reservationId))
+      return refuse("invalid_request");
+    const hold = db
+      .prepare(
+        `SELECT r.*, json_extract(c.placement,'$.durationMs') AS duration
+      FROM reservations r JOIN campaigns c ON c.id = r.campaign WHERE r.id = ?`,
+      )
+      .get(input.reservationId);
+    if (!hold || input.claim?.adId !== hold.campaign)
+      return refuse("unknown_reservation");
+    const { visibleMs, playedMs } = input.measurement ?? {};
+    if (
+      ![input.claim.completedAt, input.claim.startedAt].every(
+        Number.isSafeInteger,
+      )
+    )
+      return refuse("measurement_invalid");
+    const wall = input.claim.completedAt - input.claim.startedAt;
+    if (
+      ![visibleMs, playedMs].every(
+        (value) =>
+          Number.isSafeInteger(value) &&
+          value >= hold.duration &&
+          value <= wall + 250,
+      )
+    )
+      return refuse("measurement_invalid");
+    const {
+      version,
+      adId,
+      sessionId,
+      nonce,
+      startedAt,
+      completedAt,
+      elapsedMs,
+      reward,
+    } = input.claim;
+    const { providerId, eventId, signature } = input.proof ?? {};
+    const evidence = digest(
+      JSON.stringify([
+        hold.id,
+        visibleMs,
+        playedMs,
+        providerId,
+        eventId,
+        signature,
+        version,
+        adId,
+        sessionId,
+        nonce,
+        startedAt,
+        completedAt,
+        elapsedMs,
+        reward,
+      ]),
+    );
+    // An exact retry can arrive after the signed claim has expired.
+    const accepted = () =>
+      db
+        .prepare(
+          "SELECT 1 FROM reservations r JOIN measurements m ON m.receipt_id=r.receipt_id WHERE r.id=? AND m.evidence=?",
+        )
+        .get(hold.id, evidence);
+    if (hold.receipt_id)
+      return accepted() ? { ok: true } : refuse("reservation_closed");
+    const context = {
+      evidence,
+      publisherId: hold.publisher,
+      hostSession: hold.session,
+      reservationId: hold.id,
+      measurement: Object.freeze({ visibleMs, playedMs }),
+    };
+    const result = await complete(
+      { ...context, claim: input.claim, proof: input.proof },
+      context,
+    );
+    if (result.ok) return { ok: true };
+    if (result.code === "receipt_used" && accepted()) return { ok: true };
+    return result;
+  }
+
+  const settlement = createSettlement(db, {
+    payments,
+    write,
+    authenticate,
+    now,
+  });
   async function request(token, action, input = {}) {
     if (!input || typeof input !== "object" || Array.isArray(input))
       return refuse("invalid_request");
+    if (["onboard", "payouts", "checkout", "collections"].includes(action))
+      return settlement.request(token, action, input);
+    if (action === "join") return write(() => join(token, input.name));
     if (action === "complete") {
+      if (independent) return refuse("measurement_required");
       const account = authenticate(token);
       if (!account) return refuse("unauthorized");
       if (account.role !== "publisher") return refuse("forbidden");
@@ -464,5 +620,17 @@ export function createMarket(
       return { ok: true };
     });
   }
-  return { api: { provision, rotate, suspend, approve, request }, capture };
+  return {
+    api: {
+      provision,
+      invite,
+      rotate,
+      suspend,
+      approve,
+      request,
+      measure,
+      webhook: settlement.webhook,
+    },
+    capture,
+  };
 }

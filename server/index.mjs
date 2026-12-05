@@ -36,9 +36,9 @@ function sendJson(res, status, body) {
 
 /**
  * @param {import("node:http").IncomingMessage} req
- * @returns {Promise<unknown>}
+ * @returns {Promise<Buffer>}
  */
-async function readJson(req) {
+async function readBody(req) {
   const type = String(req.headers["content-type"] ?? "");
   if (!type.startsWith("application/json")) throw new Error("bad_content_type");
   const chunks = [];
@@ -48,9 +48,11 @@ async function readJson(req) {
     if (size > MAX_BODY_BYTES) throw new Error("payload_too_large");
     chunks.push(chunk);
   }
-  const raw = Buffer.concat(chunks).toString("utf8");
-  if (!raw) throw new Error("empty_body");
-  return JSON.parse(raw);
+  if (!size) throw new Error("empty_body");
+  return Buffer.concat(chunks);
+}
+async function readJson(req) {
+  return JSON.parse((await readBody(req)).toString("utf8"));
 }
 
 /**
@@ -112,8 +114,20 @@ function httpServer({ verifier, market }) {
       }
 
       if (market) {
+        if (route === "POST /v1/stripe" || route === "POST /v1/connect") {
+          const result = market.webhook(
+            await readBody(req),
+            req.headers["stripe-signature"],
+            url.pathname === "/v1/connect",
+          );
+          return sendJson(res, result.ok ? 200 : 400, result);
+        }
+        if (route === "POST /v1/measurement") {
+          const result = await market.measure(await readJson(req));
+          return sendJson(res, result.ok ? 200 : 422, result);
+        }
         const match =
-          /^\/v1\/(account|reserve|release|complete|recover|delivery|report|invoice|lines)$/.exec(
+          /^\/v1\/(join|onboard|payouts|checkout|collections|account|reserve|release|complete|recover|delivery|report|invoice|lines)$/.exec(
             url.pathname,
           );
         if (!match) return sendJson(res, 404, { ok: false, code: "not_found" });

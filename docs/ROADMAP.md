@@ -66,6 +66,15 @@
 - Node tests, static checks and a real Chrome browser check.
 - Static site build and a GitHub Pages workflow.
 
+## Closed beta release gate
+
+The account API supports activation by invitation, provider callbacks and
+sandbox settlement. Next run one hosted onboarding and payment in an isolated
+Stripe sandbox with a consenting publisher. Reconcile the destination transfer
+and payout against Stripe, then rehearse an expired Checkout, a delayed failure,
+a refund and a dispute before considering real funds. Compare at least one
+signed watch with a separate measurement vendor export.
+
 ## Next, in order
 
 1. **Placement study.** Ask five first time visitors to decline a watch, send

@@ -192,7 +192,7 @@ main,
   min-height: 620px;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 22px;
+  border-radius: 16px;
   background: var(--surface);
   box-shadow:
     0 1px 0 #ffffffb3 inset,
@@ -573,7 +573,7 @@ main,
 matinee-card {
   display: block;
   width: 100%;
-  --mt-radius: 16px;
+  --mt-radius: 8px;
   --mt-line: #24251e14;
   --mt-stage-ratio: 16 / 9;
   --mt-accent: var(--red);
@@ -590,8 +590,8 @@ matinee-card[data-format="text"] {
 }
 /* Lower the surrounding paper contrast during the film without moving it. */
 .mt-ad {
-  border-radius: 16px;
-  box-shadow: 0 12px 25px -18px #271f18aa;
+  border-radius: 8px;
+  box-shadow: 0 6px 16px -12px #271f1880;
 }
 .mt-page:not(.host-page),
 .mt-main,
@@ -621,9 +621,9 @@ matinee-card[data-format="text"] {
   gap: 3px;
   margin: 0;
   padding: 3px;
-  border: 1px solid #ddd5c5;
-  border-radius: 999px;
-  background: #fffdf8a8;
+  border: 1px solid #dfd8cb;
+  border-radius: 8px;
+  background: transparent;
 }
 .mt-ad-tools button {
   display: inline-flex;
@@ -633,7 +633,7 @@ matinee-card[data-format="text"] {
   min-height: 32px;
   padding: 0 8px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 5px;
   background: transparent;
   color: var(--muted);
   font: 500 9px/1 var(--mono);
@@ -1223,9 +1223,6 @@ matinee-card[data-format="text"] {
   }
   .mt-msg-body {
     font-size: 13.5px;
-  }
-  .mt-ad {
-    border-radius: 15px;
   }
   .mt-composer-wrap {
     padding: 7px 14px 11px;

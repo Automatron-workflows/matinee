@@ -80,6 +80,11 @@ requires recovery by reservation ID. Refresh the wallet from the server.
 If the provider explicitly refuses evidence, release the unused reservation
 or let the hold expire.
 
+In [independent measurement mode](VERIFIER.md#require-provider-measurement),
+the measurement service submits its signed observations directly. The host
+callback waits for the grant and calls `recover` with the original session and
+reservation. A pending response must never trigger credit or a second watch.
+
 ## Install the source
 
 The component is one module. Import it from this repository, or copy

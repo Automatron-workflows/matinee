@@ -843,6 +843,34 @@ try {
   assert.equal(await text("#issued"), "0");
   assert.equal(await text("#reward"), "60 credits");
 
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto(server.url + "studio.html?beta");
+  await page.locator("#slot .play").click();
+  await page.waitForFunction(
+    () => document.getElementById("count").textContent === "1",
+    null,
+    { timeout: 16000 },
+  );
+  assert.equal(await text("#counter"), "00:08");
+  await page.locator("#report").click();
+  await page.locator("#billing-tab").click();
+  await page.locator("#issue").click();
+  assert.equal(await text("#collect"), "Simulate payment · $1.00");
+  await page.locator("#collect").click();
+  assert.equal(await text("#payout"), "Simulate payout · $0.80");
+  await page.screenshot({ path: output + "/studio-payment.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("#payout").click();
+  assert.equal(await text("#billing-stage"), "Publisher payout simulated");
+  assert.equal(await text("#unbilled"), "$0.80");
+  assert.ok(
+    await page
+      .locator("#pilot")
+      .evaluate((el) => el.scrollWidth === el.clientWidth),
+  );
+  assert.ok(await page.locator("#collect").isHidden());
+  assert.ok(await page.locator("#payout").isHidden());
+  await page.screenshot({ path: output + "/studio-payout-mobile.png" });
   assert.deepEqual(errors, []);
   assert.ok(network.length >= 1);
   assert.ok(network.every((url) => url.startsWith(server.url)));

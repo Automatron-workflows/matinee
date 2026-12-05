@@ -4,15 +4,22 @@ import { generateKeyPairSync, randomUUID, sign, verify } from "node:crypto";
 // host, so the same evidence cannot be reassigned to another visitor.
 export function providerPayload(
   claim,
-  { publisherId, hostSession, reservationId },
+  { publisherId, hostSession, reservationId, measurement },
   providerId,
   eventId,
 ) {
   return Buffer.from(
     JSON.stringify([
-      ...(reservationId
-        ? ["matinee.reservation.v1", reservationId]
-        : ["matinee.provider.v1"]),
+      ...(measurement
+        ? [
+            "matinee.measurement.v1",
+            reservationId,
+            measurement.visibleMs,
+            measurement.playedMs,
+          ]
+        : reservationId
+          ? ["matinee.reservation.v1", reservationId]
+          : ["matinee.provider.v1"]),
       providerId,
       eventId,
       publisherId,

@@ -168,6 +168,25 @@ takes the publisher identity from the authenticated account. Capturing a hold,
 crediting the grant and linking the event are one transaction. Invoice issuance
 groups each captured hold exactly once. The card retains the version one claim.
 
+## Provider measurement
+
+The independent callback signs the UTF8 bytes of a compact JSON array with
+Ed25519. Encode the signature as unpadded base64url. The exact field order is
+
+```js
+["matinee.measurement.v1", reservationId, visibleMs, playedMs,
+ providerId, eventId, publisherId, hostSession, version, adId, sessionId,
+ nonce, startedAt, completedAt, elapsedMs, reward]
+```
+
+Serialize with `JSON.stringify` without indentation. Both measured durations
+must be integer milliseconds covering the approved film and within 250 ms of
+the wall time upper bound. Pauses can make wall time longer. The reservation
+supplies the publisher and session. Commit the evidence digest, observations,
+event, receipt and captured hold together. Identical retries acknowledge the
+original event without another grant. A signature proves who attested to the
+observations. Their accuracy depends on the independent provider.
+
 ## Versioning
 
 `MATINEE_VERSION` is `1`. A breaking claim or receipt shape requires a new

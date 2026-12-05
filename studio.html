@@ -18,7 +18,10 @@
         <img src="assets/mark.svg" alt="" width="27" height="27" /> matinee
         <span>Campaign studio</span>
       </div>
-      <a href="index.html">Publisher demo ↗</a>
+      <nav>
+        <a href="index.html">Publisher<span> demo</span> ↗</a
+        ><button class="link" id="new">＋ New campaign</button>
+      </nav>
     </header>
     <main>
       <div class="heading">
@@ -26,7 +29,6 @@
           <h1 id="title"></h1>
           <select id="campaign" aria-label="Switch campaign"></select>
         </div>
-        <button class="primary" id="new">＋ New campaign</button>
       </div>
       <div class="layout">
         <section aria-label="Publisher preview">
@@ -34,8 +36,21 @@
             <div id="slot"></div>
             <div id="cover" hidden></div>
           </div>
+          <div class="sequence" aria-hidden="true">
+            <img
+              src="assets/still-sequence.jpg"
+              width="1692"
+              height="116"
+              alt=""
+            />
+            <i id="playhead"></i>
+          </div>
           <div class="caption">
-            <span>Still <span class="muted">/</span> 8 second film</span>
+            <span
+              >Still <span class="muted">/</span>
+              <span id="counter">00:00</span>
+              <span class="muted">/</span> 00:08</span
+            >
             <button class="link" id="transcript">Transcript</button>
           </div>
         </section>
@@ -66,6 +81,7 @@
               <dd id="issued"></dd>
             </div>
           </dl>
+          <button id="report" aria-haspopup="dialog">Pilot report</button>
           <button id="toggle"></button>
           <button id="session" hidden>Start another test session</button>
         </section>
@@ -76,9 +92,6 @@
           <button id="receipt" class="link" hidden>Inspect last receipt</button>
         </div>
         <div class="files">
-          <button class="link" id="report" aria-haspopup="dialog">
-            Pilot report
-          </button>
           <button class="link" id="import">Import</button>
           <input type="file" hidden accept=".json,application/json" id="file" />
           <button class="link" id="export">Export campaign ↓</button>
@@ -86,7 +99,7 @@
       </div>
       <p class="fine">
         Local demo · Fictional sponsor and credits. Reload clears test results.
-        Export saves campaign settings.
+        <a href="studio.html?beta">Try the billing demo ↗</a>
       </p>
     </main>
     <dialog id="editor" aria-labelledby="editor-title">
@@ -153,7 +166,7 @@
     </dialog>
     <dialog id="pilot" aria-labelledby="pilot-title">
       <div class="row">
-        <h2 id="pilot-title">Pilot report</h2>
+        <h2 id="pilot-title">Campaign report</h2>
         <button data-close>Close</button>
       </div>
       <p id="pilot-name"></p>
@@ -164,7 +177,7 @@
       </div>
       <section id="billing" hidden aria-label="Demo billing">
         <div class="summary">
-          <span>Unbilled delivery</span>
+          <span id="billing-stage">Unbilled delivery</span>
           <output id="unbilled"></output>
           <span id="unbilled-count"></span>
         </div>
@@ -188,6 +201,8 @@
         </dl>
         <p id="billing-note" role="status"></p>
         <button class="primary" id="issue">Issue test invoice</button>
+        <button class="primary" id="collect" hidden>Simulate payment</button>
+        <button class="primary" id="payout" hidden>Simulate payout</button>
         <div id="invoices"></div>
       </section>
       <section id="economics" aria-label="Publisher economics">
