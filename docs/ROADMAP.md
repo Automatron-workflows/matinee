@@ -68,12 +68,13 @@
 
 ## Closed beta release gate
 
-The account API supports activation by invitation, provider callbacks and
-sandbox settlement. Next run one hosted onboarding and payment in an isolated
+The local rehearsal covers the portal, signed measurement reports, refund
+review, dispute state and publisher payouts. Next obtain a separately observed
+provider export, exercise a mismatch and reconcile it with the publisher.
+When external testing is approved, run one hosted onboarding and payment in an isolated
 Stripe sandbox with a consenting publisher. Reconcile the destination transfer
 and payout against Stripe, then rehearse an expired Checkout, a delayed failure,
-a refund and a dispute before considering real funds. Compare at least one
-signed watch with a separate measurement vendor export.
+a refund and a dispute before considering real funds.
 
 ## Next, in order
 

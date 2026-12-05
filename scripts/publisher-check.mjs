@@ -13,23 +13,85 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import { film, pilotCampaign } from "../examples/campaign.mjs";
+import Stripe from "stripe";
+import { stripeSandbox } from "../server/stripe.mjs";
+import { film, pilotCampaign as original } from "../examples/campaign.mjs";
 import { openCampaignStore } from "../server/campaigns.mjs";
+import { createMarketServer } from "../server/index.mjs";
+import { createServer } from "node:net";
 import { createPilotFixture } from "../server/provider.mjs";
 import { startServer } from "./serve.mjs";
 
 const { version } = JSON.parse(await readFile("package.json", "utf8"));
 const root = await mkdtemp(join(tmpdir(), "matinee-publisher-"));
 const provider = createPilotFixture();
+const pilotCampaign = {
+  ...original,
+  pilot: { ...original.pilot, priceMicros: 1000000 },
+};
+const stripe = new Stripe(randomUUID());
+const webhookSecret = randomUUID(),
+  connectSecret = randomUUID();
+const payments = stripeSandbox({
+  stripe,
+  origin: "https://example.org",
+  webhookSecret,
+  connectSecret,
+});
+// No network transport is used. Real Stripe signatures protect the raw HTTP fixtures.
+let checkout, refund;
+const account = "acct_sage";
+stripe.v2.core.accounts.create = async () => ({ id: account, livemode: false });
+stripe.v2.core.accountLinks.create = async () => ({
+  url: "https://connect.stripe.com/test",
+});
+stripe.v2.core.accounts.retrieve = async () => ({
+  livemode: false,
+  configuration: {
+    recipient: {
+      capabilities: {
+        stripe_balance: { stripe_transfers: { status: "active" } },
+      },
+    },
+  },
+});
+stripe.checkout.sessions.create = async (data) => {
+  checkout = {
+    id: "cs_test_matinee",
+    url: "https://checkout.stripe.com/test",
+    livemode: false,
+    mode: data.mode,
+    metadata: data.metadata,
+    client_reference_id: data.client_reference_id,
+    amount_total: data.line_items[0].price_data.unit_amount,
+    currency: "usd",
+    payment_intent: "pi_test",
+    payment_status: "paid",
+  };
+  return checkout;
+};
+stripe.refunds.create = async (data) => {
+  refund = {
+    ...data,
+    id: "re_test",
+    livemode: false,
+    currency: "usd",
+    status: "succeeded",
+  };
+  return refund;
+};
 const store = openCampaignStore({
   path: ":memory:",
   secret: randomUUID(),
   independent: true,
+  payments,
+  verifyAudit: provider.verifyAudit,
   verifyCompletion: provider.verifyCompletion,
 });
 let server;
-let browser;
+let browser, portal;
 try {
+  await mkdir("output/browser", { recursive: true });
   await mkdir(join(root, "assets"));
   await writeFile(
     join(root, "index.html"),
@@ -152,19 +214,148 @@ try {
     campaignId,
     requestId: randomUUID(),
   });
-  assert.equal(invoice.grossMicros, 20000);
+  assert.equal(invoice.grossMicros, 1000000);
   assert.equal(invoice.completed, 1);
   assert.equal(store.report(pilotCampaign.id).credits, pilotCampaign.reward);
-  assert.equal(store.statement(pilotCampaign.id).publisherMicros, 16000);
+  assert.equal(store.statement(pilotCampaign.id).publisherMicros, 800000);
   assert.equal(
     store.reconcile(pilotCampaign.id, [submitted.proof.eventId]).matched,
     1,
   );
+  const audit = provider.signAudit({
+    invoiceId: invoice.id,
+    campaignId,
+    issuedAt: Date.now(),
+    events: [{ eventId: submitted.proof.eventId, ...submitted.measurement }],
+  });
+
+  const probe = createServer();
+  await new Promise((r) => probe.listen(0, "127.0.0.1", r));
+  const port = probe.address().port;
+  await new Promise((r) => probe.close(r));
+  const origin = "http://127.0.0.1:" + port;
+  portal = createMarketServer(market, { origin });
+  await new Promise((r) => portal.listen(port, "127.0.0.1", r));
+  const partner = await browser.newPage({
+    viewport: { width: 1280, height: 820 },
+  });
+  const login = async (token, partnerPage = partner) => {
+    const response = await partnerPage.request.post(origin + "/v1/portal", {
+      headers: { authorization: "Bearer " + token },
+    });
+    const { code } = await response.json();
+    await partnerPage.goto(origin + "/partner");
+    await partnerPage.getByLabel("Access code").fill(code);
+    await partnerPage.getByText("Sign in", { exact: true }).click();
+    await partnerPage.getByText("Sign out", { exact: true }).waitFor();
+    assert.ok(!(await partnerPage.content()).includes(token));
+  };
+  partner.setDefaultTimeout(7000);
+  const send = async (type, object, connected = false) => {
+    const payload = JSON.stringify({
+      id: randomUUID(),
+      type,
+      created: Math.floor(Date.now() / 1000),
+      livemode: false,
+      account: connected ? account : undefined,
+      data: { object },
+    });
+    const signature = stripe.webhooks.generateTestHeaderString({
+      payload,
+      secret: connected ? connectSecret : webhookSecret,
+    });
+    const response = await partner.request.post(
+      origin + (connected ? "/v1/connect" : "/v1/stripe"),
+      {
+        headers: {
+          "stripe-signature": signature,
+          "content-type": "application/json",
+        },
+        data: payload,
+      },
+    );
+    assert.deepEqual(await response.json(), { ok: true });
+  };
+  assert.ok(
+    (await partner.request.post(origin + "/v1/audit", { data: audit })).ok(),
+  );
+  await market.request(publisher.token, "onboard", {
+    country: "US",
+    email: "sage@example.org",
+  });
+  const batch = await market.request(advertiser.token, "checkout", {
+    campaignId,
+  });
+  assert.equal(batch.amount, 100);
+  await send("checkout.session.completed", checkout);
+  await send(
+    "payout.paid",
+    { id: "po_sage", status: "paid", amount: 80, currency: "usd" },
+    true,
+  );
+  await login(advertiser.token);
+  await partner.getByText("1 matched", { exact: true }).waitFor();
+  await partner.getByText("Pause delivery").click();
+  await partner.getByText("Activate delivery").waitFor();
+  await partner.getByText("Request full refund · $1.00").click();
+  await partner
+    .getByText("Refund request · requested", { exact: true })
+    .waitFor();
+  assert.equal((await market.reviewRefund(batch.id, true)).refund, "submitted");
+  await send("refund.updated", refund);
+  await partner.reload();
+  await partner
+    .getByText("Refund · $1.00 · succeeded", { exact: true })
+    .waitFor();
+  await partner.screenshot({
+    path: "output/browser/partner.png",
+    fullPage: true,
+  });
+  await partner.getByText("Sign out").click();
+  await partner.setViewportSize({ width: 390, height: 844 });
+  await login(publisher.token);
+  await partner.getByText("Bank payouts").waitFor();
+  await partner.getByText("$0.80 · paid", { exact: true }).waitFor();
+  assert.equal(
+    await partner.evaluate(() => document.documentElement.scrollWidth),
+    390,
+  );
+  await partner.screenshot({ path: "output/browser/partner-mobile.png" });
+  if (process.argv.includes("--preview")) {
+    // Only the isolated in memory rehearsal can open these two fictional roles.
+    const smoke = process.argv.includes("--smoke");
+    const preview = await chromium.launch({
+      headless: smoke,
+      ...(process.env.CHROME_PATH
+        ? { executablePath: process.env.CHROME_PATH }
+        : { channel: "chrome" }),
+    });
+    try {
+      const pages = [];
+      for (const actor of [publisher, advertiser]) {
+        const view = await preview.newPage({ viewport: null });
+        pages.push(view);
+        await login(actor.token, view);
+      }
+      console.log(
+        "Opened Sage and Still in separate Chrome windows. Close both windows to finish.",
+      );
+      if (!smoke)
+        await Promise.all(
+          pages.map((p) =>
+            p.isClosed() ? undefined : p.waitForEvent("close", { timeout: 0 }),
+          ),
+        );
+    } finally {
+      await preview.close();
+    }
+  }
   console.log(
-    "Publisher SDK passed authenticated reservation, Chrome playback, synthetic proof, redemption and invoicing.",
+    "Publisher SDK passed authenticated reservation, Chrome playback, synthetic proof, invoicing, provider reconciliation, portal access, signed refunds and payouts.",
   );
 } finally {
   await browser?.close();
+  portal?.close();
   await server?.close();
   store.close();
   await rm(root, { recursive: true, force: true });

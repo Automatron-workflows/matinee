@@ -845,6 +845,8 @@ try {
 
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto(server.url + "studio.html?beta");
+  await page.locator("#slot .play").waitFor();
+  await page.screenshot({ path: output + "/cinema.png" });
   await page.locator("#slot .play").click();
   await page.waitForFunction(
     () => document.getElementById("count").textContent === "1",
@@ -852,6 +854,8 @@ try {
     { timeout: 16000 },
   );
   assert.equal(await text("#counter"), "00:08");
+  assert.equal(await text("#cinema"), "Review delivery");
+  await page.locator("#cinema").click();
   await page.locator("#report").click();
   await page.locator("#billing-tab").click();
   await page.locator("#issue").click();
@@ -871,6 +875,27 @@ try {
   assert.ok(await page.locator("#collect").isHidden());
   assert.ok(await page.locator("#payout").isHidden());
   await page.screenshot({ path: output + "/studio-payout-mobile.png" });
+  await page.locator("#review summary").click();
+  await page.locator("#refund-example").click();
+  assert.match(await text("#case-note"), /reverses .0.80/);
+  await page.locator("#dispute-example").click();
+  assert.match(await text("#case-note"), /evidence deadline/);
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await page.locator("#slot .play").waitFor();
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+    390,
+  );
+  assert.equal(
+    await page.evaluate(
+      () => getComputedStyle(document.documentElement).backgroundColor,
+    ),
+    "rgb(17, 18, 15)",
+  );
+  await page.screenshot({ path: output + "/cinema-mobile.png" });
+  await page.keyboard.press("Escape");
+  assert.ok(await page.locator("#report").isVisible());
   assert.deepEqual(errors, []);
   assert.ok(network.length >= 1);
   assert.ok(network.every((url) => url.startsWith(server.url)));

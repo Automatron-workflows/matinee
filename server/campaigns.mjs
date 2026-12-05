@@ -20,6 +20,7 @@ export function openCampaignStore({
   path,
   secret = process.env.MATINEE_SERVER_SECRET,
   verifyCompletion,
+  verifyAudit,
   payments,
   independent = false,
   maxAds = DEFAULT_MAX_ADS,
@@ -335,6 +336,7 @@ export function openCampaignStore({
   const market = createMarket(db, {
     register,
     report,
+    verifyAudit,
     setActive,
     complete,
     independent,

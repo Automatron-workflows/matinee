@@ -69,12 +69,59 @@ export function createProviderVerifier({ providerId, publicKey }) {
   };
 }
 
+// The export is signed separately from individual watch callbacks.
+export function auditPayload({
+  providerId,
+  campaignId,
+  invoiceId,
+  issuedAt,
+  events,
+}) {
+  return Buffer.from(
+    JSON.stringify([
+      "matinee.invoice.v1",
+      providerId,
+      campaignId,
+      invoiceId,
+      issuedAt,
+      events.map(({ eventId, visibleMs, playedMs }) => [
+        eventId,
+        visibleMs,
+        playedMs,
+      ]),
+    ]),
+  );
+}
+export function createAuditVerifier({ providerId, publicKey }) {
+  createProviderVerifier({ providerId, publicKey });
+  return (report) =>
+    report.providerId === providerId &&
+    typeof report.signature === "string" &&
+    /^[A-Za-z0-9_-]{86}$/.test(report.signature) &&
+    verify(
+      null,
+      auditPayload(report),
+      publicKey,
+      Buffer.from(report.signature, "base64url"),
+    );
+}
+
 // Local fixture. The actual measurement provider retains its own signing key.
 export function createPilotFixture() {
   const providerId = "synthetic";
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
   return {
     verifyCompletion: createProviderVerifier({ providerId, publicKey }),
+    verifyAudit: createAuditVerifier({ providerId, publicKey }),
+    signAudit(data) {
+      const report = { ...data, providerId };
+      return {
+        ...report,
+        signature: sign(null, auditPayload(report), privateKey).toString(
+          "base64url",
+        ),
+      };
+    },
     signCompletion(claim, context, eventId = randomUUID()) {
       const payload = providerPayload(claim, context, providerId, eventId);
       return {

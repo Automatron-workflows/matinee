@@ -102,6 +102,20 @@ export function stripeSandbox({
         throw new Error("Expected sandbox Checkout.");
       return { id: session.id, url: session.url };
     },
+    refund(batch, key) {
+      return stripe.refunds.create(
+        {
+          payment_intent: batch.intent,
+          amount: batch.amount,
+          reverse_transfer: true,
+          ...(batch.amount > batch.publisher_amount
+            ? { refund_application_fee: true }
+            : {}),
+          metadata: { request: key, collection: batch.id },
+        },
+        { idempotencyKey: key },
+      );
+    },
     verify(body, signature, connected) {
       return stripe.webhooks.constructEvent(
         body,

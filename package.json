@@ -60,6 +60,7 @@
   ],
   "scripts": {
     "test": "node --experimental-sqlite --test test/*.test.mjs",
+    "demo:partners": "npm run test:publisher -- --preview",
     "demo:campaign": "node --experimental-sqlite server/rehearse.mjs",
     "build:sdk": "node scripts/build-sdk.mjs",
     "test:browser": "node scripts/build-site.mjs && node scripts/browser-check.mjs && node scripts/visibility-check.mjs && npm run test:publisher",

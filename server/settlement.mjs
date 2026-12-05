@@ -1,4 +1,5 @@
 import { createHash, randomUUID, randomInt } from "node:crypto";
+import { adjustments } from "./adjustments.mjs";
 import { collectionPlan } from "../src/collection.mjs";
 
 const refuse = (code) => ({ ok: false, code });
@@ -27,6 +28,7 @@ export function createSettlement(db, { payments, write, authenticate, now }) {
       amount INTEGER NOT NULL, currency TEXT NOT NULL, updated INTEGER NOT NULL
     );
   `);
+  const changes = adjustments(db, { payments, write, now });
   const recipient = db.prepare("SELECT * FROM recipients WHERE publisher = ?");
   const batchById = db.prepare("SELECT * FROM collections WHERE id = ?");
   const owner = db.prepare(
@@ -156,6 +158,7 @@ export function createSettlement(db, { payments, write, authenticate, now }) {
       return {
         ok: true,
         ready,
+        connected: true,
         payouts: db
           .prepare(
             "SELECT id,status,amount,currency,updated FROM payouts WHERE destination=? ORDER BY updated DESC",
@@ -163,13 +166,14 @@ export function createSettlement(db, { payments, write, authenticate, now }) {
           .all(destination),
       };
     }
-    if (!["checkout", "collections"].includes(action))
+    if (!["checkout", "collections", "refund"].includes(action))
       return refuse("forbidden");
     const order =
       typeof input.campaignId === "string" &&
       owner.get(input.campaignId, account.id);
     if (!order) return refuse("unknown_campaign");
     if (action === "checkout") return checkout(order, token);
+    if (action === "refund") return changes.request(order, input.collectionId);
     const rows = db
       .prepare(
         `SELECT c.id,c.state,c.amount,c.publisher_amount AS publisherAmount,
@@ -177,7 +181,12 @@ export function createSettlement(db, { payments, write, authenticate, now }) {
       LEFT JOIN collections c ON c.id=ci.batch WHERE i.campaign=? ORDER BY i.issued,i.rowid`,
       )
       .all(order.campaign);
-    return { ok: true, rows };
+    return {
+      ok: true,
+      rows: rows.map((row) =>
+        row.id ? { ...row, ...changes.details(row.id) } : row,
+      ),
+    };
   }
 
   function applyCheckout(type, session) {
@@ -278,11 +287,20 @@ export function createSettlement(db, { payments, write, authenticate, now }) {
         if (!object.metadata?.collection) return { ok: true };
         const result = applyCheckout(event.type, object);
         if (!result.ok) return result;
-      } else return { ok: true };
+      } else {
+        const adjustment = !connected && changes.apply(event);
+        if (!adjustment) return { ok: true };
+        if (!adjustment.ok) return adjustment;
+      }
       db.prepare("INSERT INTO payment_events VALUES(?,?)").run(event.id, now());
       return { ok: true };
     });
   }
 
-  return { request, webhook };
+  return {
+    request,
+    webhook,
+    reviewRefund: changes.review,
+    reviewQueue: changes.reviewQueue,
+  };
 }

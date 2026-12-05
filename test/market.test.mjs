@@ -37,6 +37,7 @@ async function setup(
       independent,
       secret,
       now: () => time,
+      verifyAudit: provider.verifyAudit,
       async verifyCompletion(...args) {
         if (gate) await gate.promise;
         return provider.verifyCompletion(...args);
@@ -118,6 +119,7 @@ async function setup(
   }
   return {
     market,
+    provider,
     store,
     publisher,
     advertiser,
@@ -632,6 +634,91 @@ test("sandbox settlement verifies signed callbacks, retries and connected payout
   assert.equal(rows[0].invoiceId, invoice.id);
   assert.equal(rows[0].state, "paid");
   assert.equal(rows[0].publisherAmount, 80);
+  const collectionId = rows[0].id;
+  assert.equal((await publish("refund", { collectionId })).code, "forbidden");
+  assert.equal(
+    (await manage("refund", { collectionId: randomUUID() })).code,
+    "unknown_collection",
+  );
+  assert.equal((await manage("refund", { collectionId })).refund, "requested");
+  assert.equal((await manage("refund", { collectionId })).refund, "requested");
+  assert.equal(market.reviewQueue()[0].collectionId, collectionId);
+  let attempts = 0,
+    request;
+  const refund = {
+    id: "re_test",
+    amount: 100,
+    currency: "usd",
+    payment_intent: "pi_test",
+    livemode: false,
+    status: "pending",
+  };
+  stripe.refunds.create = async (data, opts) => {
+    assert.equal(data.amount, 100);
+    assert.equal(data.reverse_transfer, true);
+    assert.equal(data.refund_application_fee, true);
+    assert.equal(data.payment_intent, paid.payment_intent);
+    if (!attempts++) {
+      request = opts.idempotencyKey;
+      throw Error("timeout");
+    }
+    assert.equal(opts.idempotencyKey, request);
+    return refund;
+  };
+  await assert.rejects(market.reviewRefund(collectionId, true), /timeout/);
+  assert.equal(
+    (await open().market.reviewRefund(collectionId, true)).refund,
+    "submitted",
+  );
+  assert.equal(
+    (await market.reviewRefund(collectionId, true)).refund,
+    "submitted",
+  );
+  assert.equal(attempts, 2);
+  assert.equal(
+    send("refund.created", { ...refund, amount: 120 }).code,
+    "adjustment_mismatch",
+  );
+  assert.ok(send("refund.created", refund).ok);
+  assert.ok(
+    send(
+      "refund.updated",
+      { ...refund, status: "succeeded" },
+      undefined,
+      "ref_done",
+      126,
+    ).ok,
+  );
+  assert.ok(send("refund.created", refund).ok);
+  const dispute = {
+    id: "dp_test",
+    amount: 60,
+    currency: "usd",
+    payment_intent: "pi_test",
+    status: "needs_response",
+    evidence_details: { due_by: 100000 },
+    reason: "fraudulent",
+  };
+  assert.ok(send("charge.dispute.created", dispute).ok);
+  assert.equal(market.reviewQueue()[0].due, 100000);
+  assert.ok(
+    send(
+      "charge.dispute.closed",
+      { ...dispute, status: "won" },
+      undefined,
+      "dp_close",
+      130,
+    ).ok,
+  );
+  assert.ok(send("charge.dispute.updated", dispute).ok);
+  const [adjusted] = (await manage("collections")).rows;
+  assert.equal(adjusted.refund, "succeeded");
+  assert.deepEqual(market.reviewQueue(), []);
+  assert.deepEqual(
+    adjusted.adjustments.map((a) => a.status),
+    ["won", "succeeded"],
+  );
+  assert.equal((await manage("checkout")).code, "nothing_to_collect");
   const payout = { id: "po_test", amount: 80, currency: "usd", status: "paid" };
   assert.equal(
     send("payout.paid", payout, "acct_other").code,
@@ -649,4 +736,121 @@ test("sandbox settlement verifies signed callbacks, retries and connected payout
   );
   assert.ok(send("payout.paid", payout, "acct_sage", randomUUID(), 125).ok);
   assert.equal((await publish("payouts", {})).payouts[0].status, "failed");
+});
+
+test("independently signed exports reconcile event identity and both measured durations", async (t) => {
+  const {
+    provider,
+    market,
+    input,
+    watch,
+    publish,
+    manage,
+    advance,
+    open,
+    advertiser,
+  } = await setup(t, { independent: true });
+  const body = watch(await publish("reserve", input));
+  assert.ok((await market.measure(body)).ok);
+  const { invoice } = await manage("invoice", { requestId: randomUUID() });
+  const event = { eventId: body.proof.eventId, ...body.measurement };
+  const sign = (events, delta = 0) =>
+    provider.signAudit({
+      campaignId: invoice.campaignId,
+      invoiceId: invoice.id,
+      issuedAt: invoice.issuedAt + delta,
+      events,
+    });
+  const first = sign([
+    { ...event, playedMs: 1 },
+    { ...event, eventId: "other" },
+  ]);
+  assert.equal(
+    market.audit({ ...first, events: [event] }).code,
+    "proof_invalid",
+  );
+  assert.equal(market.audit(sign([event, event])).code, "invalid_request");
+  assert.ok(market.audit(first).ok);
+  assert.ok(market.audit(first).ok);
+  const [result] = (await manage("report")).audits;
+  assert.deepEqual(result.different, [event.eventId]);
+  assert.deepEqual(result.extra, ["other"]);
+  advance(5);
+  assert.ok(market.audit(sign([], 1)).ok);
+  assert.deepEqual((await manage("report")).audits[0].missing, [event.eventId]);
+  assert.ok(market.audit(sign([event], 2)).ok);
+  assert.equal(market.audit(first).code, "audit_stale");
+  assert.equal(
+    (
+      await open().market.request(advertiser.token, "report", {
+        campaignId: invoice.campaignId,
+      })
+    ).audits[0].matched,
+    1,
+  );
+});
+
+test("partner codes are single use and sessions enforce origin, CSRF, expiry and credential rotation", async (t) => {
+  const { market, advertiser, publisher, terms } = await setup(t);
+  let now = 0;
+  const origin = "https://portal.example.org";
+  const server = createMarketServer(market, { origin, now: () => now });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const base = "http://127.0.0.1:" + server.address().port;
+  const code = async (token) =>
+    (
+      await (
+        await fetch(base + "/v1/portal", {
+          method: "POST",
+          headers: { authorization: "Bearer " + token },
+        })
+      ).json()
+    ).code;
+  const post = (data, cookie = "", site = origin) =>
+    fetch(base + "/partner", {
+      method: "POST",
+      body: new URLSearchParams(data),
+      headers: { origin: site, cookie },
+      redirect: "manual",
+    });
+  const read = async (cookie) =>
+    (await fetch(base + "/partner", { headers: { cookie } })).text();
+  const login = async (token) => {
+    const data = { action: "login", code: await code(token) };
+    const res = await post(data);
+    assert.equal(res.status, 303);
+    assert.equal((await post(data)).status, 401);
+    const cookie = res.headers.get("set-cookie");
+    assert.match(cookie, /HttpOnly.*SameSite=Lax.*Secure/);
+    return cookie.split(";")[0];
+  };
+  const stale = await code(publisher.token);
+  now = 61000;
+  assert.equal((await post({ action: "login", code: stale })).status, 401);
+  const session = await login(advertiser.token);
+  const page = await read(session);
+  assert.ok(!page.includes(advertiser.token));
+  assert.match(page, /Pause delivery/);
+  const csrf = page.match(/name="csrf" value="([^"]+)"/)[1];
+  const fields = {
+    action: "delivery",
+    campaignId: terms.campaign.id,
+    active: "false",
+    csrf,
+  };
+  assert.equal(
+    (await post(fields, session, "https://example.org")).status,
+    403,
+  );
+  assert.equal((await post({ ...fields, csrf: "" }, session)).status, 403);
+  assert.equal((await post(fields, session)).status, 303);
+  assert.match(await read(session), /Activate delivery/);
+  const pub = await login(publisher.token);
+  assert.match(await read(pub), /Bank payouts/);
+  assert.doesNotMatch(await read(pub), /Activate delivery/);
+  market.rotate(publisher.id);
+  assert.match(await read(pub), /Partner access/);
+  now += 1800000;
+  assert.match(await read(session), /Partner access/);
 });

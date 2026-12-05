@@ -12,7 +12,17 @@ const holdMs = 5 * 60 * 1000;
 // Administrative methods are deliberately separate from the account API.
 export function createMarket(
   db,
-  { register, report, setActive, complete, now, maxAds, independent, payments },
+  {
+    register,
+    report,
+    verifyAudit,
+    setActive,
+    complete,
+    now,
+    maxAds,
+    independent,
+    payments,
+  },
 ) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS accounts (
@@ -37,6 +47,10 @@ export function createMarket(
       id TEXT PRIMARY KEY, advertiser TEXT NOT NULL REFERENCES accounts(id),
       request_id TEXT NOT NULL, campaign TEXT NOT NULL REFERENCES orders(campaign),
       issued INTEGER NOT NULL, summary TEXT NOT NULL, UNIQUE(advertiser, request_id)
+    );
+    CREATE TABLE IF NOT EXISTS audits (
+      invoice TEXT PRIMARY KEY REFERENCES invoices(id), issued INTEGER NOT NULL,
+      summary TEXT NOT NULL, signature TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS reservations (
       id TEXT PRIMARY KEY, campaign TEXT NOT NULL REFERENCES orders(campaign),
@@ -370,6 +384,78 @@ export function createMarket(
     };
   }
 
+  function audit(input) {
+    if (!independent || !verifyAudit) return refuse("audit_disabled");
+    const { invoiceId, campaignId, issuedAt, events, signature } = input ?? {};
+    if (
+      !validKey(invoiceId) ||
+      typeof campaignId !== "string" ||
+      !Number.isSafeInteger(issuedAt) ||
+      issuedAt > now() + 30000 ||
+      !Array.isArray(events) ||
+      events.length > 500 ||
+      !events.every(
+        (e) =>
+          e &&
+          typeof e.eventId === "string" &&
+          /^[A-Za-z0-9_-]{1,128}$/.test(e.eventId) &&
+          [e.visibleMs, e.playedMs].every(
+            (n) => Number.isSafeInteger(n) && n >= 0,
+          ),
+      ) ||
+      new Set(events.map((e) => e.eventId)).size !== events.length
+    )
+      return refuse("invalid_request");
+    if (verifyAudit(input) !== true) return refuse("proof_invalid");
+    return write(() => {
+      const invoice = db
+        .prepare("SELECT issued FROM invoices WHERE id=? AND campaign=?")
+        .get(invoiceId, campaignId);
+      if (
+        !invoice ||
+        report(campaignId).campaign.pilot.providerId !== input.providerId
+      )
+        return refuse("unknown_invoice");
+      const prior = db
+        .prepare("SELECT * FROM audits WHERE invoice=?")
+        .get(invoiceId);
+      if (prior?.signature === signature) return { ok: true };
+      if (issuedAt < invoice.issued || prior?.issued >= issuedAt)
+        return refuse("audit_stale");
+      const local = db
+        .prepare(
+          `SELECT e.event_id,m.visible_ms,m.played_ms FROM reservations r
+        JOIN provider_events e ON e.receipt_id=r.receipt_id LEFT JOIN measurements m ON m.receipt_id=r.receipt_id
+        WHERE r.invoice_id=?`,
+        )
+        .all(invoiceId);
+      const external = new Map(events.map((e) => [e.eventId, e]));
+      const result = {
+        issuedAt,
+        matched: 0,
+        missing: [],
+        different: [],
+        extra: [],
+      };
+      for (const row of local) {
+        const e = external.get(row.event_id);
+        if (!e) result.missing.push(row.event_id);
+        else if (row.visible_ms !== e.visibleMs || row.played_ms !== e.playedMs)
+          result.different.push(row.event_id);
+        else result.matched++;
+        external.delete(row.event_id);
+      }
+      result.extra = [...external.keys()];
+      db.prepare("INSERT OR REPLACE INTO audits VALUES(?,?,?,?)").run(
+        invoiceId,
+        issuedAt,
+        JSON.stringify(result),
+        signature,
+      );
+      return { ok: true };
+    });
+  }
+
   function manage(account, action, { campaignId, active, requestId }) {
     const booking = typeof campaignId === "string" && order.get(campaignId);
     if (!booking || booking.advertiser !== account.id)
@@ -414,6 +500,12 @@ export function createMarket(
         unbilled.get(campaignId).n,
       ),
       invoices,
+      audits: db
+        .prepare(
+          "SELECT a.invoice AS invoiceId,a.summary FROM audits a JOIN invoices i ON i.id=a.invoice WHERE i.campaign=?",
+        )
+        .all(campaignId)
+        .map((r) => ({ invoiceId: r.invoiceId, ...JSON.parse(r.summary) })),
     };
   }
 
@@ -558,7 +650,11 @@ export function createMarket(
   async function request(token, action, input = {}) {
     if (!input || typeof input !== "object" || Array.isArray(input))
       return refuse("invalid_request");
-    if (["onboard", "payouts", "checkout", "collections"].includes(action))
+    if (
+      ["onboard", "payouts", "checkout", "collections", "refund"].includes(
+        action,
+      )
+    )
       return settlement.request(token, action, input);
     if (action === "join") return write(() => join(token, input.name));
     if (action === "complete") {
@@ -589,6 +685,20 @@ export function createMarket(
       const account = authenticate(token);
       if (!account) return refuse("unauthorized");
       if (action === "account") return { ok: true, account };
+      if (action === "campaigns") {
+        const rows = db
+          .prepare(
+            "SELECT campaign FROM orders WHERE " +
+              (account.role === "publisher" ? "publisher" : "advertiser") +
+              "=? ORDER BY ends DESC",
+          )
+          .all(account.id);
+        return {
+          ok: true,
+          independent,
+          campaigns: rows.map((r) => report(r.campaign)),
+        };
+      }
       if (action === "lines" && account.role === "advertiser")
         return invoiceLines(account.id, input);
       if (
@@ -629,7 +739,10 @@ export function createMarket(
       approve,
       request,
       measure,
+      audit,
       webhook: settlement.webhook,
+      reviewRefund: settlement.reviewRefund,
+      reviewQueue: settlement.reviewQueue,
     },
     capture,
   };

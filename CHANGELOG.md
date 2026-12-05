@@ -2,6 +2,12 @@
 
 ## Closed beta preview
 
+* Added a partner portal with one time access codes, campaign controls,
+  onboarding, invoice comparisons, refund requests and dispute deadlines.
+* Added operator review and signed local payment fixtures. Independent
+  invoice reports compare event identity, visibility and playback time.
+* Added a cinema view with a timed filmstrip and simulated payment cases.
+
 * Added invitation redemption, independent provider callbacks and signed
   observation reconciliation on invoice lines.
 * Added optional sandbox onboarding, batched advertiser Checkout, destination

@@ -22,6 +22,27 @@ function notice(message) {
   $("notice").textContent = message;
 }
 
+function cinema(enabled) {
+  document.body.classList.toggle("cinema", enabled);
+  $("cinema").setAttribute("aria-pressed", String(enabled));
+  $("cinema").textContent = enabled ? "Back to studio" : "Cinema view";
+  if (!enabled) window.scrollTo(0, 0);
+}
+$("cinema").onclick = () => {
+  const enabled = !document.body.classList.contains("cinema");
+  cinema(enabled);
+  if (!enabled && selected.completed) $("report").focus();
+};
+document.addEventListener("keydown", (event) => {
+  if (
+    event.key === "Escape" &&
+    document.body.classList.contains("cinema") &&
+    !document.querySelector("dialog[open]")
+  ) {
+    cinema(false);
+    $("cinema").focus();
+  }
+});
 function frame(elapsed) {
   const fraction = Math.min(1, elapsed / film.durationMs);
   $("playhead").style.left = 100 * fraction + "%";
@@ -38,6 +59,7 @@ function render() {
   const capped = wallet.adsWatched >= maxAds;
   const status = done ? "Complete" : active ? "Active" : "Paused";
   $("title").textContent = terms.name;
+  $("film-name").textContent = terms.name;
   const lastSpace = terms.name.lastIndexOf(" ");
   if (lastSpace > 0) {
     const accent = document.createElement("em");
@@ -97,6 +119,10 @@ function select(id) {
     },
     onResult({ receipt }) {
       render();
+      if (document.body.classList.contains("cinema")) {
+        $("cinema").textContent = "Review delivery";
+        $("cinema").focus({ preventScroll: true });
+      }
       notice(`Demo receipt verified. +${receipt.reward} ${model} credits.`);
     },
     onError(error) {
@@ -290,6 +316,10 @@ function renderBilling() {
   const plan = collectionPlan(invoices.slice(settled));
   const paid = payment && !payment.sent;
   const finished = payment?.sent && !plan && settled === invoices.length;
+  $("review").hidden = !finished || pending > 0;
+  $("review").open = false;
+  $("case-note").textContent =
+    "Choose a simulated case. The original invoice stays on file.";
   $("issue").disabled = pending === 0;
   $("issue").hidden = !pending && invoices.length > 0;
   $("collect").hidden = !plan || paid || pending > 0;
@@ -335,6 +365,23 @@ function renderBilling() {
   }
 }
 
+$("refund-example").onclick = () => {
+  const { amount, publisherAmount } = selected.payment;
+  $("case-note").textContent =
+    "If approved, Still receives " +
+    money(amount * 10000) +
+    ". The refund reverses " +
+    money(publisherAmount * 10000) +
+    " from Sage and " +
+    money((amount - publisherAmount) * 10000) +
+    " from Matinee. Watch credits stay unchanged.";
+};
+$("dispute-example").onclick = () => {
+  $("case-note").textContent =
+    "Still questions " +
+    money(selected.payment.amount * 10000) +
+    ". Compare the invoice with the provider report and respond before the evidence deadline. The outcome is pending.";
+};
 function advanceBilling() {
   renderBilling();
   const next = ["collect", "payout"].find((id) => !$(id).hidden);
@@ -444,3 +491,5 @@ add(
     : pilotCampaign,
   true,
 );
+
+if (beta) cinema(true);

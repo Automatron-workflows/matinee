@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { openCampaignStore } from "./campaigns.mjs";
 import { configuredSandbox } from "./stripe.mjs";
 import { createMarketServer } from "./index.mjs";
-import { createProviderVerifier } from "./provider.mjs";
+import { createProviderVerifier, createAuditVerifier } from "./provider.mjs";
 
 const {
   MATINEE_MARKET_DB: path,
@@ -19,9 +19,12 @@ const store = openCampaignStore({
   path,
   payments: await configuredSandbox(process.env),
   independent: process.env.MATINEE_INDEPENDENT === "1",
+  verifyAudit: createAuditVerifier({ providerId, publicKey }),
   verifyCompletion: createProviderVerifier({ providerId, publicKey }),
 });
-const server = createMarketServer(store.market);
+const server = createMarketServer(store.market, {
+  origin: process.env.MATINEE_RETURN_ORIGIN,
+});
 server.listen(Number(process.env.PORT || 8788), "127.0.0.1", () => {
   console.log(
     "Matinee account API listening on 127.0.0.1:" + server.address().port,

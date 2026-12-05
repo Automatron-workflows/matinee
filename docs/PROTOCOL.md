@@ -187,6 +187,25 @@ event, receipt and captured hold together. Identical retries acknowledge the
 original event without another grant. A signature proves who attested to the
 observations. Their accuracy depends on the independent provider.
 
+## Invoice reconciliation
+
+A provider report contains `providerId`, `campaignId`, `invoiceId`, `issuedAt`
+in Unix milliseconds, `events` and `signature`. Sign the compact JSON bytes of
+this array using the configured provider Ed25519 key and unpadded base64url.
+
+```js
+["matinee.invoice.v1", providerId, campaignId, invoiceId, issuedAt,
+ events.map(({eventId, visibleMs, playedMs}) => [eventId, visibleMs, playedMs])]
+```
+
+Keep event order stable when signing. A report must be issued at or after the
+invoice and at most 30 seconds ahead of the server clock. An identical retry is
+safe. Older reports cannot overwrite corrections. Missing means an invoiced
+event absent from the export. Extra means an exported event absent from the
+invoice. Different means the two records disagree about visible or played time.
+The comparison authenticates the provider's report. Independent observation
+still requires a separate measurement system.
+
 ## Versioning
 
 `MATINEE_VERSION` is `1`. A breaking claim or receipt shape requires a new

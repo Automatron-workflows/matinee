@@ -107,6 +107,22 @@ poster are local files; no remote media is loaded. A production integration must
 publish its data policy, keep targeting optional and avoid placing sensitive
 conversation content in an ad request.
 
+## Partner access and financial controls
+
+The separate partner server uses an HttpOnly session cookie. Serve it on its
+own HTTPS origin. Deliver short lived portal codes only after authenticating
+the human recipient. The current service account identifies a partner and role.
+It cannot attribute individual actions to named employees. Keep a single process,
+limit requests at the proxy and revoke the service token on suspected compromise.
+Never log the access code, cookie, form body, hosted link or authorization header.
+
+The payment adapter accepts sandbox credentials only. Verify platform and
+publisher events with distinct secrets. Operator approval is required before
+issuing a refund. Review pending requests, open disputes and reconciliation
+differences daily. Keep the signed source exports in protected storage for
+investigation. A signed export from the synthetic fixture establishes no
+independent measurement of actual user attention.
+
 ## Production checklist
 
 1. Move issuance and verification to a server.

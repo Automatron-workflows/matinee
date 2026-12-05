@@ -248,7 +248,32 @@ The partner backend sends `POST /v1/join` with the invitation as a bearer
 token and a JSON body containing `name`. Save the returned service token
 immediately. The operator controls identity and role. Activation consumes
 the invitation in the account transaction. Use operator rotation if the
-response is lost. There is no public account directory or browser login.
+response is lost. There is no public account directory.
+
+### Partner portal
+
+Set `MATINEE_RETURN_ORIGIN` to the exact HTTPS origin, without a trailing
+slash or path, to enable the server rendered portal. Serve the account server
+behind a trusted TLS proxy. Use a dedicated host separate from the static site.
+Local tests can use `http://127.0.0.1:8788` with payments disabled.
+
+1. From the trusted partner backend, send `POST /v1/portal` with the service
+   bearer token. Deliver the returned `code` privately to the authorized user.
+   The code expires in 60 seconds. Never include it in a URL or access log.
+2. Visit `/partner`, paste the code and sign in. The portal exchanges the code
+   once and sets an opaque HttpOnly cookie. Sessions expire after 30 minutes.
+   Each request rechecks account access. Rotation and suspension revoke access.
+3. Advertisers can manage their campaigns, invoices, payment and refund requests.
+   Publishers can open hosted onboarding and inspect payout history.
+   `POST /v1/campaigns` returns only the caller's approved campaigns.
+4. The return routes display current server records. If onboarding expires,
+   reopen **Continue with Stripe**. Returning from Checkout alone grants nothing.
+
+The portal has no client scripts. It checks the exact origin and a session
+form token on changes. The portal keeps codes, sessions and their underlying
+service credentials in process memory. Restarting clears them. Run one
+instance until shared session storage and per person access controls exist.
+Limit traffic at the proxy and keep request bodies and credentials out of logs.
 
 ### Require provider measurement
 
@@ -267,6 +292,16 @@ An accepted callback returns only `{ok:true}`. Repeat identical submissions
 safely. Use authenticated `recover` to get the original grant. Only show credit
 after recovery succeeds. Invoice lines include both measured times when
 available. Reconcile the event IDs with a separate provider export.
+
+Send the measurement provider the invoice and campaign identifiers through a
+trusted channel. Have the provider sign an export of its own observations and
+post it to `/v1/audit`. See the [signed report format](PROTOCOL.md#invoice-reconciliation).
+Embedded deployments also pass `verifyAudit` from `createAuditVerifier`. Reports
+are limited to 500 unique events and 64 KiB. Keep beta invoice batches within
+both limits. The advertiser report exposes `audits` with counts and event IDs
+for missing, extra or differing observations. A newer signed report replaces
+the current comparison. Archive original reports separately for evidence.
+Differences are for human review. They do not alter grants or block collection.
 
 ### Connect a Stripe sandbox
 
@@ -310,8 +345,39 @@ Use snapshot events. Keep the database and secrets outside any served folder.
    Stripe schedules bank payouts separately and may pool several transfers.
    Read `payouts` for account history. A later failure can reverse paid status.
 
-The operator must provide the authenticated portal, return pages and secure
-event forwarding. Before accepting money, validate partner eligibility,
+### Refunds and disputes
+
+Subscribe the platform endpoint to `refund.created`, `refund.updated`,
+`refund.failed` and `charge.dispute.created`, `charge.dispute.updated`,
+`charge.dispute.closed`, `charge.dispute.funds_withdrawn` and
+`charge.dispute.funds_reinstated`. Use a dedicated sandbox. An event for an
+unknown payment returns an error so an early notification can be retried.
+
+An advertiser posts `campaignId` and `collectionId` to `/v1/refund`. This
+requests review of the entire paid collection, including all attached invoices.
+The server derives the amount. Publisher accounts cannot request refunds.
+Use the trusted administrative store with the same payment adapter and database.
+
+```js
+const queue = store.market.reviewQueue();
+const result = await store.market.reviewRefund(collectionId, approved);
+```
+
+The operator supplies a reviewed collection ID and boolean decision. Approval
+requests a full refund with transfer reversal and application fee refund when
+present. The same request key protects retries. After 23 hours, investigate
+uncertain requests in Stripe. A signed refund event confirms the result.
+A dispute or earlier adjustment blocks automatic refund submission. Record
+partial external refunds as separate events. Handle failed refunds manually.
+
+The portal shows dispute state, amount and response date in UTC. Review the
+original evidence and submit any response in Stripe. Dispute fees, automatic
+recovery from publishers, evidence submission and bank reconciliation remain
+operator work. Neither a refund nor a dispute releases the invoice for another
+charge or removes model credits.
+
+The operator must provide TLS and secure event forwarding.
+Before accepting money, validate partner eligibility,
 fees, refunds, disputes, tax, bank reconciliation and provider evidence.
 No real transaction or external measurement is part of the local rehearsal.
 

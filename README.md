@@ -20,11 +20,14 @@ reply. The sponsor and credits are fictional.
 
 [Watch the studio walkthrough](assets/matinee-studio.mp4) · [Try the billing demo](http://127.0.0.1:4173/studio.html?beta)
 
-Start the local demo and play the film. Open **Delivery & billing**, then
+Start the local demo and play the film. Choose **Review delivery** to return
+to the studio. Open **Delivery & billing**, then
 **Billing**. Issue the test invoice, simulate payment and simulate the payout.
 This example uses a fictional $1 watch so you can see the full exchange in
 eight seconds of playback. Sage receives $0.80 in the simulation. The remaining
-$0.20 is the platform share before processing costs. Reload to reset.
+$0.20 is the platform share before processing costs. Open **Explore a refund
+or dispute** to compare the two outcomes. The scenarios leave the invoice
+and credits unchanged. Press Escape to exit cinema view. Reload to reset.
 
 Open [Campaign studio](http://127.0.0.1:4173/studio.html) after starting the
 [local demo](#run-it-locally). Choose **New campaign**, enter a completion goal
@@ -63,6 +66,23 @@ an isolated database. The publisher test plays the actual film in Chrome and
 submits its claim through a local test bridge to the Node service.
 
 [Publisher SDK](docs/INTEGRATION.md#publisher-sdk) · [Campaign verification](docs/VERIFIER.md#campaign-store)
+
+## Partner portal
+
+The [partner portal](docs/VERIFIER.md#partner-portal) runs on the separate
+account server at `/partner`. A publisher can complete onboarding and see
+bank payouts. An advertiser can pause delivery, invoice watches, access
+Checkout, review signed measurement differences and request a full refund.
+The operator reviews requests and tracks open disputes.
+
+Run `npm run demo:partners` to open fictional publisher and advertiser
+accounts in two separate Chrome windows after the rehearsal. Close both
+windows to discard the temporary database.
+
+Run `npm run test:publisher` for a local rehearsal with Chrome, a synthetic
+measurement provider and signed Stripe test events. The rehearsal creates no
+external accounts and makes no calls to Stripe. The static demo never receives
+a service credential, session cookie or provider key.
 
 ## Publisher and advertiser accounts
 
@@ -344,6 +364,8 @@ src/pilot.mjs          delivery estimates and cohort contribution
 server/provider.mjs    provider event verification and isolated test signer
 server/market.mjs      invitations, accounts, reservations and invoices
 server/settlement.mjs  collection batches, payment events and payouts
+server/adjustments.mjs refund review and dispute tracking
+server/portal.mjs      partner pages, login codes and private sessions
 server/stripe.mjs      optional sandbox Checkout and Connect transport
 server/serve-market.mjs authenticated account API on loopback
 studio.html            campaign manager and delivery preview

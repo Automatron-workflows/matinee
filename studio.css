@@ -637,3 +637,184 @@ summary {
     grid-template-columns: 1fr 1fr 1fr;
   }
 }
+
+.slate {
+  display: none;
+}
+.view-tools,
+.scenarios {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.view-tools .link,
+.caption > span {
+  white-space: nowrap;
+}
+#cinema {
+  color: var(--ink);
+}
+#review {
+  padding-top: 6px;
+}
+.scenarios {
+  gap: 8px;
+}
+.scenarios button {
+  padding: 6px 16px;
+  font-size: 13px;
+}
+#case-note {
+  line-height: 1.55;
+}
+:root:has(body.cinema) {
+  transition: none;
+  background: #11120f;
+  color: #f5f0e5;
+}
+.cinema :is(header, .heading, .panel, .activity, main > .fine) {
+  display: none;
+}
+.cinema .layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  min-height: 100svh;
+  align-items: center;
+  gap: 0;
+}
+.cinema .preview {
+  width: min(100%, max(260px, calc((100svh - 150px) * 1.55)));
+  margin: auto;
+  padding: 18px 0;
+}
+.cinema .screen,
+.cinema matinee-card {
+  border-radius: 0;
+  --mt-radius: 0;
+  --mt-line: transparent;
+}
+.cinema .slate {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+  margin-bottom: 18px;
+  font:
+    italic clamp(21px, 2.2vw, 32px)/1.12 "Times New Roman",
+    serif;
+  letter-spacing: -0.035em;
+  text-align: center;
+}
+.slate span:first-child,
+.slate span:last-child {
+  font:
+    500 14px/1.4 "Helvetica Neue",
+    Arial,
+    sans-serif;
+  letter-spacing: -0.015em;
+  min-width: 15%;
+  text-align: right;
+  color: #bdb9ad;
+}
+.slate span:first-child {
+  font-weight: 650;
+  letter-spacing: -0.06em;
+  font-size: 20px;
+  text-align: left;
+  color: #f6f1e6;
+}
+#film-name {
+  overflow-wrap: anywhere;
+}
+.cinema .sequence {
+  margin: 12px 0 5px;
+}
+.cinema .sequence img {
+  opacity: 0.65;
+}
+.cinema .caption,
+.cinema .link {
+  color: #c3c0b5;
+}
+.cinema #cinema {
+  color: #faf4e7;
+}
+.cinema .link:hover {
+  text-decoration: underline;
+}
+.cinema:has([data-status="completed"]) #cinema {
+  color: #f5d29d;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cinema .slate,
+  .cinema .sequence,
+  .cinema .caption {
+    transition: opacity 0.6s ease;
+  }
+  .cinema:has([data-status="playing"]) :is(.slate, .sequence) {
+    opacity: 0.32;
+  }
+  .cinema:has([data-status="playing"]) .caption:not(:focus-within):not(:hover) {
+    opacity: 0.72;
+  }
+}
+@media (max-width: 580px) {
+  .view-tools {
+    gap: 12px;
+  }
+  .caption .muted {
+    margin: 0 2px;
+  }
+  .caption > span,
+  .caption .link {
+    font-size: 11px;
+  }
+  .cinema .slate {
+    align-items: center;
+  }
+  .slate span:first-child {
+    font-size: 16px;
+  }
+}
+@media (max-width: 370px) {
+  .caption {
+    flex-wrap: wrap;
+    gap: 0 10px;
+  }
+  .view-tools {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 580px) {
+  body.cinema {
+    width: 100%;
+  }
+  .cinema .preview {
+    width: 100%;
+    min-width: 0;
+  }
+  .cinema .slate {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    row-gap: 32px;
+    margin: 0 5% 25px;
+  }
+  .cinema .slate span:last-child {
+    grid-row: 1;
+    grid-column: 2;
+    font-size: 12px;
+  }
+  #film-name {
+    grid-column: 1/-1;
+    text-align: left;
+    font-size: clamp(30px, 9vw, 46px);
+  }
+  .cinema .caption,
+  .cinema .sequence {
+    margin-inline: 5%;
+  }
+  .cinema .caption {
+    margin-top: 12px;
+  }
+}

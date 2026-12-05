@@ -1,3 +1,4 @@
+import { createPortal } from "./portal.mjs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -96,13 +97,16 @@ export async function createMatineeServer({
 }
 
 // The account API listens separately from the original demonstration verifier.
-export function createMarketServer(market) {
+export function createMarketServer(market, { origin, now } = {}) {
   if (typeof market?.request !== "function")
     throw new TypeError("Supply a campaign market.");
-  return httpServer({ market });
+  return httpServer({
+    market,
+    portal: origin ? createPortal(market, origin, now) : null,
+  });
 }
 
-function httpServer({ verifier, market }) {
+function httpServer({ verifier, market, portal }) {
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
@@ -113,6 +117,18 @@ function httpServer({ verifier, market }) {
         return;
       }
 
+      if (
+        portal &&
+        [
+          "/partner",
+          "/partner/style.css",
+          "/onboarding/refresh",
+          "/onboarding/return",
+          "/billing/return",
+          "/billing/cancel",
+        ].includes(url.pathname)
+      )
+        return await portal.handle(req, res, url);
       if (market) {
         if (route === "POST /v1/stripe" || route === "POST /v1/connect") {
           const result = market.webhook(
@@ -122,12 +138,16 @@ function httpServer({ verifier, market }) {
           );
           return sendJson(res, result.ok ? 200 : 400, result);
         }
+        if (route === "POST /v1/audit") {
+          const result = market.audit(await readJson(req));
+          return sendJson(res, result.ok ? 200 : 422, result);
+        }
         if (route === "POST /v1/measurement") {
           const result = await market.measure(await readJson(req));
           return sendJson(res, result.ok ? 200 : 422, result);
         }
         const match =
-          /^\/v1\/(join|onboard|payouts|checkout|collections|account|reserve|release|complete|recover|delivery|report|invoice|lines)$/.exec(
+          /^\/v1\/(portal|join|onboard|payouts|checkout|collections|refund|campaigns|account|reserve|release|complete|recover|delivery|report|invoice|lines)$/.exec(
             url.pathname,
           );
         if (!match) return sendJson(res, 404, { ok: false, code: "not_found" });
@@ -138,6 +158,12 @@ function httpServer({ verifier, market }) {
         )?.[1];
         if (!token)
           return sendJson(res, 401, { ok: false, code: "unauthorized" });
+        if (match[1] === "portal") {
+          if (!portal)
+            return sendJson(res, 404, { ok: false, code: "portal_disabled" });
+          const issued = await portal.issue(token);
+          return sendJson(res, issued.ok ? 200 : 401, issued);
+        }
         const result = await market.request(
           token,
           match[1],

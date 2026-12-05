@@ -31,7 +31,11 @@
         </div>
       </div>
       <div class="layout">
-        <section aria-label="Publisher preview">
+        <section class="preview" aria-label="Publisher preview">
+          <div class="slate">
+            <span>matinee</span><span id="film-name"></span
+            ><span>Test screening</span>
+          </div>
           <div class="screen">
             <div id="slot"></div>
             <div id="cover" hidden></div>
@@ -51,7 +55,12 @@
               <span id="counter">00:00</span>
               <span class="muted">/</span> 00:08</span
             >
-            <button class="link" id="transcript">Transcript</button>
+            <div class="view-tools">
+              <button class="link" id="transcript">Transcript</button>
+              <button class="link" id="cinema" aria-pressed="false">
+                Cinema view
+              </button>
+            </div>
           </div>
         </section>
         <section class="panel" aria-label="Delivery">
@@ -204,6 +213,14 @@
         <button class="primary" id="collect" hidden>Simulate payment</button>
         <button class="primary" id="payout" hidden>Simulate payout</button>
         <div id="invoices"></div>
+        <details id="review" hidden>
+          <summary>Explore a refund or dispute</summary>
+          <div class="scenarios">
+            <button id="refund-example">Refund</button>
+            <button id="dispute-example">Dispute</button>
+          </div>
+          <p id="case-note" role="status"></p>
+        </details>
       </section>
       <section id="economics" aria-label="Publisher economics">
         <div class="summary">
