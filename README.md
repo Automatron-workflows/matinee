@@ -22,7 +22,9 @@ reply. The sponsor and credits are fictional.
 
 Start the local demo and play the film. Choose **Review delivery** to return
 to the studio. Open **Delivery & billing**, then
-**Billing**. Issue the test invoice, simulate payment and simulate the payout.
+**Billing**. Issue the test invoice. Compare eight seconds of playback with
+6.2 seconds of reported visibility. Choose **Load corrected test report** to
+release the simulated hold, then simulate payment and payout.
 This example uses a fictional $1 watch so you can see the full exchange in
 eight seconds of playback. Sage receives $0.80 in the simulation. The remaining
 $0.20 is the platform share before processing costs. Open **Explore a refund
@@ -83,6 +85,15 @@ Run `npm run test:publisher` for a local rehearsal with Chrome, a synthetic
 measurement provider and signed Stripe test events. The rehearsal creates no
 external accounts and makes no calls to Stripe. The static demo never receives
 a service credential, session cookie or provider key.
+
+## Measurement and settlement
+
+Independent mode checks watch timing across reservations in the same publisher
+session. It holds Checkout until the provider report matches each invoice in
+the collection. The [operator guide](docs/VERIFIER.md#offline-financial-reconciliation)
+explains how to compare a normalized local statement with payment, refund,
+dispute and payout records. The comparison runs with read only database access
+and requires no Stripe connection.
 
 ## Publisher and advertiser accounts
 
@@ -364,6 +375,8 @@ src/pilot.mjs          delivery estimates and cohort contribution
 server/provider.mjs    provider event verification and isolated test signer
 server/market.mjs      invitations, accounts, reservations and invoices
 server/settlement.mjs  collection batches, payment events and payouts
+server/finance.mjs     campaign totals and processor statement comparison
+server/reconcile.mjs   local statement check with read only database access
 server/adjustments.mjs refund review and dispute tracking
 server/portal.mjs      partner pages, login codes and private sessions
 server/stripe.mjs      optional sandbox Checkout and Connect transport

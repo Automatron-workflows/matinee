@@ -134,6 +134,33 @@ async function dashboard(market, session, account) {
     if (account.role === "advertiser") {
       const report = await run("report", { campaignId });
       const collections = await run("collections", { campaignId });
+      const holds = report.measurement.filter((r) => r.status !== "matched");
+      const finance = report.finance;
+      if (finance.collected)
+        html +=
+          "<details><summary>Net collected · " +
+          usd(finance.netCollected) +
+          "</summary><p>Collected " +
+          usd(finance.collected) +
+          " · Refunded " +
+          usd(finance.refunded) +
+          " · Lost disputes " +
+          usd(finance.lost) +
+          "</p><p>Open disputes " +
+          usd(finance.disputed) +
+          ". Before processing fees.</p></details>";
+      if (finance.exceptions.length)
+        html += "<aside>Check collection totals before settlement.</aside>";
+      if (
+        holds.some(
+          (r) =>
+            r.state === "paid" ||
+            r.state === "processing" ||
+            r.state === "open",
+        )
+      )
+        html +=
+          "<aside>Provider evidence changed after Checkout opened. Review this collection with the operator.</aside>";
       html +=
         '<div class="row"><strong>' +
         usd(report.uninvoiced.grossMicros / 10000) +
@@ -151,6 +178,9 @@ async function dashboard(market, session, account) {
         });
       if (
         collections.ok &&
+        !holds.some(
+          (r) => !r.batch || ["creating", "open"].includes(r.state),
+        ) &&
         collections.rows.some(
           (r) => !r.id || ["creating", "open"].includes(r.state),
         )
@@ -176,7 +206,11 @@ async function dashboard(market, session, account) {
               : (row?.state ?? "invoiced"),
           ) +
           "</span></div><p>" +
-          escape(auditLabel(audit)) +
+          escape(
+            (holds.some((h) => h.invoiceId === invoice.id)
+              ? "Review required · "
+              : "") + auditLabel(audit),
+          ) +
           "</p>";
         if (audit)
           for (const [key, label] of [

@@ -15,11 +15,15 @@ if (!path || path === ":memory:" || !keyFile || !providerId)
     "Configure the market database, provider ID and provider public key file.",
   );
 const publicKey = createPublicKey(await readFile(keyFile));
+const auditFile = process.env.MATINEE_AUDIT_PUBLIC_KEY_FILE;
+const auditKey = auditFile
+  ? createPublicKey(await readFile(auditFile))
+  : publicKey;
 const store = openCampaignStore({
   path,
   payments: await configuredSandbox(process.env),
   independent: process.env.MATINEE_INDEPENDENT === "1",
-  verifyAudit: createAuditVerifier({ providerId, publicKey }),
+  verifyAudit: createAuditVerifier({ providerId, publicKey: auditKey }),
   verifyCompletion: createProviderVerifier({ providerId, publicKey }),
 });
 const server = createMarketServer(store.market, {

@@ -859,6 +859,22 @@ try {
   await page.locator("#report").click();
   await page.locator("#billing-tab").click();
   await page.locator("#issue").click();
+  assert.ok(await page.locator("#collect").isHidden());
+  assert.equal(await text("#observed"), "6.2 s");
+  assert.equal(await text("#billing-stage"), "Payment on hold");
+  await page.screenshot({ path: output + "/measurement-hold.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(
+    await page
+      .locator("#pilot")
+      .evaluate((el) => el.scrollWidth === el.clientWidth),
+  );
+  await page.screenshot({ path: output + "/measurement-mobile.png" });
+  await page.locator("#correct").click();
+  assert.equal(await text("#observed"), "8.0 s");
+  assert.equal(await text("#billing-stage"), "Watch times match");
+  assert.equal(await text("#issued"), "40");
+  await page.setViewportSize({ width: 1440, height: 960 });
   assert.equal(await text("#collect"), "Simulate payment · $1.00");
   await page.locator("#collect").click();
   assert.equal(await text("#payout"), "Simulate payout · $0.80");

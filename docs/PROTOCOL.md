@@ -187,6 +187,18 @@ event, receipt and captured hold together. Identical retries acknowledge the
 original event without another grant. A signature proves who attested to the
 observations. Their accuracy depends on the independent provider.
 
+### Reservation and concurrent watch checks
+
+Independent callbacks must fit the reservation and the server clock with
+250 ms tolerance. Within the grant transaction, compare the candidate with
+accepted playback in the same publisher session across campaigns. For every
+span bounded by watch starts and completions, the total playback of all
+watches contained in that span must fit its duration plus a single 250 ms
+allowance. Paused windows may overlap. Impossible concurrent playback rolls
+back the grant, receipt link and provider event. No fingerprint or conversation
+content is needed. This test cannot detect coordinated activity across
+different sessions or prove human attention.
+
 ## Invoice reconciliation
 
 A provider report contains `providerId`, `campaignId`, `invoiceId`, `issuedAt`

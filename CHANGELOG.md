@@ -2,6 +2,13 @@
 
 ## Closed beta preview
 
+* Added transactional watch timing checks, signed report history, separate
+  report verification keys and a measurement hold before collection.
+* Added local financial statement comparison and campaign totals that count
+  a payment once across invoiced watches.
+* Added a filmstrip comparison to the screening demo and a Chrome observer
+  that measures playback separately from the SDK clock.
+
 * Added a partner portal with one time access codes, campaign controls,
   onboarding, invoice comparisons, refund requests and dispute deadlines.
 * Added operator review and signed local payment fixtures. Independent

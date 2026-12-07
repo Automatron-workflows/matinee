@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { campaignFinance, reconcileFinance } from "./finance.mjs";
 import { createSettlement } from "./settlement.mjs";
 import { deliveryStatement, invoiceSummary } from "../src/pilot.mjs";
 
@@ -36,6 +37,8 @@ export function createMarket(
       receipt_id TEXT PRIMARY KEY REFERENCES grants(receipt_id),
       visible_ms INTEGER NOT NULL, played_ms INTEGER NOT NULL, evidence TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS measurement_policy(required INTEGER PRIMARY KEY CHECK(required=1));
+    INSERT OR IGNORE INTO measurement_policy SELECT 1 FROM measurements LIMIT 1;
     CREATE TABLE IF NOT EXISTS orders (
       campaign TEXT PRIMARY KEY REFERENCES campaigns(id),
       advertiser TEXT NOT NULL REFERENCES accounts(id),
@@ -52,6 +55,13 @@ export function createMarket(
       invoice TEXT PRIMARY KEY REFERENCES invoices(id), issued INTEGER NOT NULL,
       summary TEXT NOT NULL, signature TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS audit_history(
+      invoice TEXT NOT NULL REFERENCES invoices(id), issued INTEGER NOT NULL,
+      summary TEXT NOT NULL, signature TEXT NOT NULL, payload TEXT,
+      PRIMARY KEY(invoice,issued)
+    );
+    INSERT OR IGNORE INTO audit_history(invoice,issued,summary,signature)
+      SELECT invoice,issued,summary,signature FROM audits;
     CREATE TABLE IF NOT EXISTS reservations (
       id TEXT PRIMARY KEY, campaign TEXT NOT NULL REFERENCES orders(campaign),
       publisher TEXT NOT NULL, session TEXT NOT NULL, request_id TEXT NOT NULL,
@@ -64,6 +74,11 @@ export function createMarket(
     CREATE INDEX IF NOT EXISTS unbilled ON reservations(campaign, invoice_id, receipt_id);
     CREATE INDEX IF NOT EXISTS invoice_lines ON reservations(invoice_id, receipt_id);
   `);
+
+  if (independent)
+    db.exec("INSERT OR IGNORE INTO measurement_policy VALUES(1)");
+  const policy = db.prepare("SELECT required FROM measurement_policy");
+  const requiresMeasurement = () => !!policy.get();
 
   function write(operation) {
     db.exec("BEGIN IMMEDIATE");
@@ -319,7 +334,11 @@ export function createMarket(
       return prior.campaign === campaignId
         ? { ok: true, invoice: JSON.parse(prior.summary) }
         : refuse("request_conflict");
-    const count = unbilled.get(campaignId).n;
+    // Bound independent invoices so the complete signed export fits the HTTP limit.
+    const count = Math.min(
+      unbilled.get(campaignId).n,
+      requiresMeasurement() ? 250 : Infinity,
+    );
     if (!count) return refuse("nothing_to_invoice");
     const campaign = report(campaignId).campaign;
     const invoice = invoiceSummary(campaign, count, {
@@ -337,9 +356,11 @@ export function createMarket(
     );
     const lines = db
       .prepare(
-        "UPDATE reservations SET invoice_id = ? WHERE campaign = ? AND invoice_id IS NULL AND receipt_id IS NOT NULL",
+        `UPDATE reservations SET invoice_id = ? WHERE id IN
+        (SELECT id FROM reservations WHERE campaign = ? AND invoice_id IS NULL AND receipt_id IS NOT NULL
+        ORDER BY starts,id LIMIT ?)`,
       )
-      .run(invoice.id, campaignId);
+      .run(invoice.id, campaignId, count);
     if (lines.changes !== count)
       throw new Error("Invoice total changed during issuance.");
     return { ok: true, invoice };
@@ -446,6 +467,24 @@ export function createMarket(
         external.delete(row.event_id);
       }
       result.extra = [...external.keys()];
+      // Retain only signed fields. Corrections append and never rewrite earlier evidence.
+      db.prepare("INSERT INTO audit_history VALUES(?,?,?,?,?)").run(
+        invoiceId,
+        issuedAt,
+        JSON.stringify(result),
+        signature,
+        JSON.stringify({
+          providerId: input.providerId,
+          campaignId,
+          invoiceId,
+          issuedAt,
+          events: events.map(({ eventId, visibleMs, playedMs }) => ({
+            eventId,
+            visibleMs,
+            playedMs,
+          })),
+        }),
+      );
       db.prepare("INSERT OR REPLACE INTO audits VALUES(?,?,?,?)").run(
         invoiceId,
         issuedAt,
@@ -500,6 +539,8 @@ export function createMarket(
         unbilled.get(campaignId).n,
       ),
       invoices,
+      measurement: settlement.measurement(campaignId),
+      finance: campaignFinance(db, campaignId),
       audits: db
         .prepare(
           "SELECT a.invoice AS invoiceId,a.summary FROM audits a JOIN invoices i ON i.id=a.invoice WHERE i.campaign=?",
@@ -523,6 +564,8 @@ export function createMarket(
     if (!order.get(receipt.adId))
       return access ? refuse("unknown_campaign") : { ok: true };
     if (!access) return refuse("reservation_required");
+    if (!access.measurement && requiresMeasurement())
+      return refuse("measurement_required");
     const account = access.measurement
       ? db
           .prepare(
@@ -543,6 +586,38 @@ export function createMarket(
     )
       return refuse("reservation_closed");
     if (access.measurement) {
+      const tolerance = 250;
+      if (
+        receipt.startedAt < hold.starts - tolerance ||
+        receipt.completedAt > Math.min(now(), hold.expires) + tolerance ||
+        now() - hold.starts + tolerance < access.measurement.playedMs
+      )
+        return refuse("watch_outside_reservation");
+      // Test the time available inside every candidate span. A paused watch
+      // can overlap another window as long as both playback totals fit.
+      const windows = db
+        .prepare(
+          `SELECT json_extract(g.receipt,'$.startedAt') AS start,
+        json_extract(g.receipt,'$.completedAt') AS end,m.played_ms AS played
+        FROM grants g JOIN measurements m USING(receipt_id)
+        WHERE publisher=? AND host_session=? ORDER BY end`,
+        )
+        .all(account.id, hold.session);
+      windows.push({
+        start: receipt.startedAt,
+        end: receipt.completedAt,
+        played: access.measurement.playedMs,
+      });
+      windows.sort((a, b) => a.end - b.end);
+      for (const { start } of windows) {
+        let required = 0;
+        for (const entry of windows) {
+          if (entry.start < start) continue;
+          required += entry.played;
+          if (required > entry.end - start + tolerance)
+            return refuse("watch_overlap");
+        }
+      }
       db.prepare("INSERT INTO measurements VALUES (?, ?, ?, ?)").run(
         receipt.receiptId,
         access.measurement.visibleMs,
@@ -642,6 +717,7 @@ export function createMarket(
   }
 
   const settlement = createSettlement(db, {
+    requiresMeasurement,
     payments,
     write,
     authenticate,
@@ -658,7 +734,7 @@ export function createMarket(
       return settlement.request(token, action, input);
     if (action === "join") return write(() => join(token, input.name));
     if (action === "complete") {
-      if (independent) return refuse("measurement_required");
+      if (requiresMeasurement()) return refuse("measurement_required");
       const account = authenticate(token);
       if (!account) return refuse("unauthorized");
       if (account.role !== "publisher") return refuse("forbidden");
@@ -695,9 +771,29 @@ export function createMarket(
           .all(account.id);
         return {
           ok: true,
-          independent,
+          independent: requiresMeasurement(),
           campaigns: rows.map((r) => report(r.campaign)),
         };
+      }
+      if (action === "auditHistory" && account.role === "advertiser") {
+        if (
+          !validKey(input.invoiceId) ||
+          !db
+            .prepare("SELECT 1 FROM invoices WHERE id=? AND advertiser=?")
+            .get(input.invoiceId, account.id)
+        )
+          return refuse("unknown_invoice");
+        const reports = db
+          .prepare(
+            "SELECT summary,signature,payload FROM audit_history WHERE invoice=? ORDER BY issued DESC",
+          )
+          .all(input.invoiceId)
+          .map((r) => ({
+            ...JSON.parse(r.summary),
+            signature: r.signature,
+            report: JSON.parse(r.payload),
+          }));
+        return { ok: true, reports };
       }
       if (action === "lines" && account.role === "advertiser")
         return invoiceLines(account.id, input);
@@ -743,6 +839,14 @@ export function createMarket(
       webhook: settlement.webhook,
       reviewRefund: settlement.reviewRefund,
       reviewQueue: settlement.reviewQueue,
+      reconcileFinance(statement) {
+        db.exec("BEGIN");
+        try {
+          return reconcileFinance(db, statement);
+        } finally {
+          db.exec("ROLLBACK");
+        }
+      },
     },
     capture,
   };

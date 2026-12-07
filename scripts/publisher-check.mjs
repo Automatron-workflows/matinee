@@ -143,21 +143,30 @@ try {
   });
   assert.equal(reservation.ok, true);
   let submitted;
+  let providerEvent;
   await page.exposeFunction("releaseWatch", (reservationId) =>
     market.request(publisher.token, "release", { hostSession, reservationId }),
   );
   await page.exposeFunction("submitWatch", async (claim, reservationId) => {
+    // Sample the native media element separately from the component claim.
+    const observed = await page.evaluate(() => window.finishObservation());
+    assert.ok(
+      observed.playedMs >= film.durationMs &&
+        observed.visibleMs >= film.durationMs,
+      JSON.stringify(observed),
+    );
     const context = {
       publisherId: publisher.id,
       hostSession,
       reservationId,
-      measurement: { visibleMs: film.durationMs, playedMs: film.durationMs },
+      measurement: observed,
     };
     submitted = {
       ...context,
       claim,
       proof: provider.signCompletion(claim, context),
     };
+    providerEvent = { eventId: submitted.proof.eventId, ...observed };
     const measured = await market.measure(submitted);
     if (!measured.ok) return measured;
     return market.request(publisher.token, "recover", {
@@ -189,6 +198,48 @@ try {
     },
     { reservation, creative: film },
   );
+  // The test observer has no access to credits, the SDK clock or the signing key.
+  await page.evaluate(async () => {
+    const card = document.querySelector("matinee-card");
+    const video = card.shadowRoot.querySelector("video");
+    let inFrame = false,
+      hiddenFrom = 0,
+      outside = 0;
+    function update(visible) {
+      if (inFrame === visible) return;
+      if (visible) outside += Math.max(0, video.currentTime - hiddenFrom);
+      else hiddenFrom = video.currentTime;
+      inFrame = visible;
+    }
+    let ratio = 0;
+    const visibility = () => update(!document.hidden && ratio >= 0.5);
+    await new Promise((resolve) => {
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          ratio = entry.intersectionRatio;
+          visibility();
+          if (inFrame) resolve();
+        },
+        { threshold: [0.5] },
+      );
+      observer.observe(card);
+      document.addEventListener("visibilitychange", visibility);
+      window.finishObservation = () => {
+        visibility();
+        const ranges = video.played;
+        let seconds = 0;
+        for (let i = 0; i < ranges.length; i++)
+          seconds += ranges.end(i) - ranges.start(i);
+        const lost = outside + (inFrame ? 0 : video.currentTime - hiddenFrom);
+        observer.disconnect();
+        document.removeEventListener("visibilitychange", visibility);
+        return {
+          playedMs: Math.round(seconds * 1000),
+          visibleMs: Math.round(Math.max(0, seconds - lost) * 1000),
+        };
+      };
+    });
+  });
   await page.locator("matinee-card .play").click();
   await page.waitForFunction(
     () => document.querySelector("output").value,
@@ -225,8 +276,8 @@ try {
   const audit = provider.signAudit({
     invoiceId: invoice.id,
     campaignId,
-    issuedAt: Date.now(),
-    events: [{ eventId: submitted.proof.eventId, ...submitted.measurement }],
+    issuedAt: invoice.issuedAt + 1,
+    events: [providerEvent],
   });
 
   const probe = createServer();
@@ -276,13 +327,33 @@ try {
     );
     assert.deepEqual(await response.json(), { ok: true });
   };
-  assert.ok(
-    (await partner.request.post(origin + "/v1/audit", { data: audit })).ok(),
-  );
   await market.request(publisher.token, "onboard", {
     country: "US",
     email: "sage@example.org",
   });
+  const discrepancy = provider.signAudit({
+    ...audit,
+    issuedAt: invoice.issuedAt,
+    events: [{ ...providerEvent, visibleMs: 6200 }],
+  });
+  assert.ok(
+    (
+      await partner.request.post(origin + "/v1/audit", { data: discrepancy })
+    ).ok(),
+  );
+  await login(advertiser.token);
+  await partner.getByText(/Review required/).waitFor();
+  assert.equal(await partner.getByText("Open Checkout").count(), 0);
+  assert.equal(
+    (await market.request(advertiser.token, "checkout", { campaignId })).code,
+    "measurement_mismatch",
+  );
+  await partner.screenshot({ path: "output/browser/partner-hold.png" });
+  assert.ok(
+    (await partner.request.post(origin + "/v1/audit", { data: audit })).ok(),
+  );
+  await partner.reload();
+  await partner.getByText("Open Checkout").waitFor();
   const batch = await market.request(advertiser.token, "checkout", {
     campaignId,
   });
@@ -293,7 +364,7 @@ try {
     { id: "po_sage", status: "paid", amount: 80, currency: "usd" },
     true,
   );
-  await login(advertiser.token);
+  await partner.reload();
   await partner.getByText("1 matched", { exact: true }).waitFor();
   await partner.getByText("Pause delivery").click();
   await partner.getByText("Activate delivery").waitFor();
@@ -303,6 +374,34 @@ try {
     .waitFor();
   assert.equal((await market.reviewRefund(batch.id, true)).refund, "submitted");
   await send("refund.updated", refund);
+  const settlement = market.reconcileFinance([
+    {
+      kind: "payment",
+      id: checkout.payment_intent,
+      amount: 100,
+      currency: "usd",
+      status: "paid",
+      destination: account,
+      publisherAmount: 80,
+    },
+    {
+      kind: "refund",
+      id: refund.id,
+      amount: 100,
+      currency: "usd",
+      status: "succeeded",
+      paymentIntent: checkout.payment_intent,
+    },
+    {
+      kind: "payout",
+      id: "po_sage",
+      amount: 80,
+      currency: "usd",
+      status: "paid",
+      destination: account,
+    },
+  ]);
+  assert.ok(settlement.ok, JSON.stringify(settlement));
   await partner.reload();
   await partner
     .getByText("Refund · $1.00 · succeeded", { exact: true })

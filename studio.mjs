@@ -159,6 +159,7 @@ function add(input, active = false) {
     invoices: [],
     settled: 0,
     payment: null,
+    corrected: false,
   });
   $("campaign").add(new Option(terms.name, terms.id));
   select(terms.id);
@@ -354,6 +355,25 @@ function renderBilling() {
         "Waiting for at least $0.50 with whole cents for both parties. Small invoices carry forward.";
     }
   }
+  const compare = selected === betaRecord && !!plan && !pending && !paid;
+  const mismatch = compare && !selected.corrected;
+  $("comparison-film").hidden = !compare;
+  $("billing").querySelector("dl").hidden = compare;
+  $("correct").hidden = !mismatch;
+  if (compare) {
+    $("comparison-film").classList.toggle("mismatch", mismatch);
+    $("observed").textContent = mismatch ? "6.2 s" : "8.0 s";
+    $("billing-stage").textContent = mismatch
+      ? "Payment on hold"
+      : "Watch times match";
+    $("unbilled-count").textContent = mismatch
+      ? "1 watch · 1.8 seconds unconfirmed"
+      : "1 watch · Sage $0.80 · Matinee $0.20";
+    $("billing-note").textContent = mismatch
+      ? "The test report is short. Payment waits for a match. Your credits stay available."
+      : "The corrected test report confirms the full watch.";
+    $("collect").hidden = mismatch;
+  }
   $("invoices").replaceChildren();
   for (const invoice of invoices) {
     const button = document.createElement("button");
@@ -384,10 +404,16 @@ $("dispute-example").onclick = () => {
 };
 function advanceBilling() {
   renderBilling();
-  const next = ["collect", "payout"].find((id) => !$(id).hidden);
+  const next = ["correct", "collect", "payout"].find((id) => !$(id).hidden);
   (next ? $(next) : $("invoices").firstElementChild).focus();
 }
+$("correct").onclick = () => {
+  if ($("correct").hidden) return;
+  selected.corrected = true;
+  advanceBilling();
+};
 $("collect").onclick = () => {
+  if ($("collect").hidden) return;
   const batch = collectionPlan(selected.invoices.slice(selected.settled));
   if (!batch || selected.payment?.sent === false) return;
   selected.payment = { ...batch, sent: false };
@@ -492,4 +518,5 @@ add(
   true,
 );
 
+const betaRecord = beta ? selected : null;
 if (beta) cinema(true);

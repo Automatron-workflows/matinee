@@ -1,11 +1,15 @@
 import { createHash, randomUUID, randomInt } from "node:crypto";
+import { measurementStatus } from "./finance.mjs";
 import { adjustments } from "./adjustments.mjs";
 import { collectionPlan } from "../src/collection.mjs";
 
 const refuse = (code) => ({ ok: false, code });
 const retryWindow = 23 * 60 * 60 * 1000;
 
-export function createSettlement(db, { payments, write, authenticate, now }) {
+export function createSettlement(
+  db,
+  { payments, write, authenticate, now, requiresMeasurement },
+) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS recipients(
       publisher TEXT PRIMARY KEY REFERENCES accounts(id), destination TEXT UNIQUE,
@@ -70,13 +74,41 @@ export function createSettlement(db, { payments, write, authenticate, now }) {
     return authenticate(token) ? { ok: true, url } : refuse("unauthorized");
   }
 
+  function measurement(campaignId) {
+    if (!requiresMeasurement()) return [];
+    return db
+      .prepare(
+        `SELECT i.id AS invoiceId,i.summary,a.summary AS audit,ci.batch,c.state
+      FROM invoices i LEFT JOIN audits a ON i.id=a.invoice
+      LEFT JOIN collected_invoices ci ON ci.invoice=i.id LEFT JOIN collections c ON ci.batch=c.id
+      WHERE i.campaign=? ORDER BY i.issued,i.rowid`,
+      )
+      .all(campaignId)
+      .map(({ invoiceId, summary, audit, batch, state }) => {
+        const status = measurementStatus(
+          JSON.parse(summary),
+          JSON.parse(audit),
+        );
+        return { invoiceId, status, batch, state };
+      });
+  }
+  function hold(campaignId, batch, ids) {
+    if (!requiresMeasurement()) return;
+    const blocked = measurement(campaignId).find(
+      (row) =>
+        (ids ? ids.has(row.invoiceId) : row.batch === batch) &&
+        row.status !== "matched",
+    );
+    if (blocked) return refuse("measurement_" + blocked.status);
+  }
   function prepare(order, destination) {
     const pending = db
       .prepare(
         "SELECT * FROM collections WHERE campaign = ? AND state IN ('creating','open','processing')",
       )
       .get(order.campaign);
-    if (pending) return { ok: true, batch: pending };
+    if (pending)
+      return hold(order.campaign, pending.id) ?? { ok: true, batch: pending };
     const invoices = db
       .prepare(
         `SELECT id,summary FROM invoices WHERE campaign = ?
@@ -87,6 +119,12 @@ export function createSettlement(db, { payments, write, authenticate, now }) {
     if (!invoices.length) return refuse("nothing_to_collect");
     const plan = collectionPlan(invoices.map((row) => JSON.parse(row.summary)));
     if (!plan) return refuse("collection_threshold");
+    const blocked = hold(
+      order.campaign,
+      null,
+      new Set(invoices.slice(0, plan.count).map((i) => i.id)),
+    );
+    if (blocked) return blocked;
     const id = randomUUID();
     const suffix = Array.from({ length: 8 }, () =>
       String.fromCharCode(97 + randomInt(26)),
@@ -135,6 +173,8 @@ export function createSettlement(db, { payments, write, authenticate, now }) {
       batch = batchById.get(batch.id);
     }
     if (!authenticate(token)) return refuse("unauthorized");
+    const blocked = hold(order.campaign, batch.id);
+    if (blocked) return blocked;
     return {
       ok: true,
       id: batch.id,
@@ -241,6 +281,8 @@ export function createSettlement(db, { payments, write, authenticate, now }) {
     }
     if (event.livemode !== false || !!event.account !== connected)
       return refuse("event_scope");
+    if (typeof event.id !== "string" || !event.id || !event.data?.object)
+      return refuse("invalid_event");
     const object = event.data.object;
     return write(() => {
       if (db.prepare("SELECT 1 FROM payment_events WHERE id=?").get(event.id))
@@ -261,6 +303,28 @@ export function createSettlement(db, { payments, write, authenticate, now }) {
             .get(event.account)
         )
           return refuse("unknown_recipient");
+        if (
+          typeof object.id !== "string" ||
+          !Number.isSafeInteger(object.amount) ||
+          object.amount <= 0 ||
+          typeof object.currency !== "string" ||
+          !/^[a-z]{3}$/.test(object.currency) ||
+          !Number.isSafeInteger(event.created) ||
+          !["pending", "in_transit", "paid", "failed", "canceled"].includes(
+            object.status,
+          )
+        )
+          return refuse("payout_mismatch");
+        const prior = db
+          .prepare("SELECT destination,amount,currency FROM payouts WHERE id=?")
+          .get(object.id);
+        if (
+          prior &&
+          (prior.destination !== event.account ||
+            prior.amount !== object.amount ||
+            prior.currency !== object.currency)
+        )
+          return refuse("payout_mismatch");
         db.prepare(
           `INSERT INTO payouts VALUES(?,?,?,?,?,?)
           ON CONFLICT(id) DO UPDATE SET status=excluded.status,updated=excluded.updated
@@ -300,6 +364,7 @@ export function createSettlement(db, { payments, write, authenticate, now }) {
   return {
     request,
     webhook,
+    measurement,
     reviewRefund: changes.review,
     reviewQueue: changes.reviewQueue,
   };

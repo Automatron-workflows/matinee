@@ -98,6 +98,8 @@ export function createAuditVerifier({ providerId, publicKey }) {
     report.providerId === providerId &&
     typeof report.signature === "string" &&
     /^[A-Za-z0-9_-]{86}$/.test(report.signature) &&
+    Buffer.from(report.signature, "base64url").toString("base64url") ===
+      report.signature &&
     verify(
       null,
       auditPayload(report),
@@ -110,16 +112,22 @@ export function createAuditVerifier({ providerId, publicKey }) {
 export function createPilotFixture() {
   const providerId = "synthetic";
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const auditKeys = generateKeyPairSync("ed25519");
   return {
     verifyCompletion: createProviderVerifier({ providerId, publicKey }),
-    verifyAudit: createAuditVerifier({ providerId, publicKey }),
+    verifyAudit: createAuditVerifier({
+      providerId,
+      publicKey: auditKeys.publicKey,
+    }),
     signAudit(data) {
       const report = { ...data, providerId };
       return {
         ...report,
-        signature: sign(null, auditPayload(report), privateKey).toString(
-          "base64url",
-        ),
+        signature: sign(
+          null,
+          auditPayload(report),
+          auditKeys.privateKey,
+        ).toString("base64url"),
       };
     },
     signCompletion(claim, context, eventId = randomUUID()) {

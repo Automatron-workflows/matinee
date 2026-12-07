@@ -147,7 +147,7 @@ function httpServer({ verifier, market, portal }) {
           return sendJson(res, result.ok ? 200 : 422, result);
         }
         const match =
-          /^\/v1\/(portal|join|onboard|payouts|checkout|collections|refund|campaigns|account|reserve|release|complete|recover|delivery|report|invoice|lines)$/.exec(
+          /^\/v1\/(portal|join|onboard|payouts|checkout|collections|refund|auditHistory|campaigns|account|reserve|release|complete|recover|delivery|report|invoice|lines)$/.exec(
             url.pathname,
           );
         if (!match) return sendJson(res, 404, { ok: false, code: "not_found" });

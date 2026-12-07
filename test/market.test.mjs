@@ -1,3 +1,5 @@
+import { spawnSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 import Stripe from "stripe";
 import { stripeSandbox, configuredSandbox } from "../server/stripe.mjs";
 import { collectionPlan } from "../src/collection.mjs";
@@ -118,6 +120,7 @@ async function setup(
     };
   }
   return {
+    path,
     market,
     provider,
     store,
@@ -725,6 +728,53 @@ test("sandbox settlement verifies signed callbacks, retries and connected payout
     "unknown_recipient",
   );
   assert.ok(send("payout.paid", payout, "acct_sage").ok);
+  assert.equal(
+    send("payout.updated", { ...payout, amount: 79 }, "acct_sage").code,
+    "payout_mismatch",
+  );
+  const snapshot = [
+    {
+      kind: "payment",
+      id: "pi_test",
+      status: "paid",
+      amount: 100,
+      publisherAmount: 80,
+      currency: "usd",
+      destination: "acct_sage",
+    },
+    {
+      kind: "refund",
+      id: refund.id,
+      status: "succeeded",
+      amount: 100,
+      currency: "usd",
+      paymentIntent: "pi_test",
+    },
+    {
+      kind: "dispute",
+      id: dispute.id,
+      status: "won",
+      amount: 60,
+      currency: "usd",
+      paymentIntent: "pi_test",
+    },
+    { kind: "payout", ...payout, destination: "acct_sage" },
+  ];
+  assert.equal(market.reconcileFinance(snapshot).matched, 4);
+  assert.ok(open().market.reconcileFinance(snapshot).ok);
+  assert.throws(
+    () => market.reconcileFinance([...snapshot, snapshot[0]]),
+    /Duplicate/,
+  );
+  const broken = market.reconcileFinance([
+    { ...snapshot[0], publisherAmount: 75 },
+    snapshot[1],
+    { ...snapshot[2], id: "other" },
+  ]);
+  assert.deepEqual(broken.different[0].fields, ["publisherAmount"]);
+  assert.equal(broken.missing.length, 2);
+  assert.equal(broken.extra[0].id, "other");
+  assert.equal((await manage("report")).finance.netCollected, 0);
   assert.ok(
     send(
       "payout.failed",
@@ -736,6 +786,9 @@ test("sandbox settlement verifies signed callbacks, retries and connected payout
   );
   assert.ok(send("payout.paid", payout, "acct_sage", randomUUID(), 125).ok);
   assert.equal((await publish("payouts", {})).payouts[0].status, "failed");
+  assert.deepEqual(market.reconcileFinance(snapshot).different[0].fields, [
+    "status",
+  ]);
 });
 
 test("independently signed exports reconcile event identity and both measured durations", async (t) => {
@@ -853,4 +906,184 @@ test("partner codes are single use and sessions enforce origin, CSRF, expiry and
   assert.match(await read(pub), /Partner access/);
   now += 1800000;
   assert.match(await read(session), /Partner access/);
+});
+
+test("signed watches must fit the reservation and cannot double count the same time", async (t) => {
+  const { input, watch, publish, market, open, provider, advance, manage } =
+    await setup(t, { independent: true });
+  const reserve = () =>
+    publish("reserve", { ...input, requestId: randomUUID() });
+  const one = await reserve(),
+    two = await reserve();
+  const original = watch(one);
+  function change(body, claim) {
+    return { ...body, claim, proof: provider.signCompletion(claim, body) };
+  }
+  const early = change(original, {
+    ...original.claim,
+    startedAt: original.claim.startedAt - 1000,
+  });
+  assert.equal((await market.measure(early)).code, "watch_outside_reservation");
+  advance(-film.durationMs);
+  const overlap = watch(two);
+  const results = await Promise.all([
+    market.measure(original),
+    open().market.measure(overlap),
+  ]);
+  assert.equal(results.filter((x) => x.ok).length, 1);
+  assert.ok(results.some((x) => x.code === "watch_overlap"));
+  assert.equal((await manage("report")).completed, 1);
+  const retry = watch(results[0].ok ? two : one);
+  assert.ok((await market.measure(retry)).ok);
+  assert.equal((await manage("report")).completed, 2);
+});
+
+test("independent collections require matching evidence and retain every signed correction", async (t) => {
+  let created = 0;
+  const payments = {
+    createRecipient: async () => "acct_test",
+    onboarding: async () => "https://example.org",
+    ready: async () => true,
+    checkout: async () => ({
+      id: "cs_" + ++created,
+      url: "https://example.org/pay",
+    }),
+  };
+  const { input, watch, publish, market, open, provider, manage, advertiser } =
+    await setup(t, { independent: true, payments, priceMicros: 1000000 });
+  await publish("onboard", { email: "sage@example.org", country: "US" });
+  const body = watch(await publish("reserve", input));
+  assert.ok((await market.measure(body)).ok);
+  const { invoice } = await manage("invoice", { requestId: randomUUID() });
+  const entry = { eventId: body.proof.eventId, ...body.measurement };
+  const report = (n, events) =>
+    provider.signAudit({
+      invoiceId: invoice.id,
+      campaignId: invoice.campaignId,
+      issuedAt: invoice.issuedAt + n,
+      events,
+    });
+  assert.equal((await manage("checkout")).code, "measurement_pending");
+  const bad = report(1, [{ ...entry, visibleMs: 4200 }]);
+  assert.ok(market.audit(bad).ok);
+  assert.equal((await manage("checkout")).code, "measurement_mismatch");
+  assert.equal(created, 0);
+  assert.ok(market.audit(report(2, [entry])).ok);
+  const session = await manage("checkout");
+  assert.equal(session.url, "https://example.org/pay");
+  assert.ok(market.audit(report(3, [])).ok);
+  assert.equal((await manage("checkout")).code, "measurement_mismatch");
+  assert.equal(
+    market.reconcileFinance([]).exceptions[0].reason,
+    "measurement_mismatch",
+  );
+  const history = await open().market.request(
+    advertiser.token,
+    "auditHistory",
+    { invoiceId: invoice.id },
+  );
+  assert.deepEqual(
+    history.reports.map((r) => r.matched),
+    [0, 1, 0],
+  );
+  assert.equal(history.reports[2].different[0], entry.eventId);
+  assert.ok(market.audit(report(4, [entry])).ok);
+  assert.equal((await manage("checkout")).id, session.id);
+  assert.equal(created, 1);
+});
+
+test("a combined payment is counted once and the offline comparison is read only", async (t) => {
+  const payments = {
+    createRecipient: async () => "acct_test",
+    onboarding: async () => "https://example.org",
+    ready: async () => true,
+    checkout: async () => ({ id: "cs_test", url: "https://example.org/pay" }),
+    verify: (event) => event,
+  };
+  const { market, path, watch, publish, manage, input } = await setup(t, {
+    priceMicros: 250000,
+    payments,
+  });
+  await publish("onboard", { email: "sage@example.org", country: "US" });
+  for (let n = 0; n < 2; n++) {
+    assert.ok(
+      (
+        await publish(
+          "complete",
+          watch(
+            await publish("reserve", { ...input, requestId: randomUUID() }),
+          ),
+        )
+      ).ok,
+    );
+    await manage("invoice", { requestId: randomUUID() });
+  }
+  const batch = await manage("checkout");
+  assert.equal(batch.amount, 50);
+  const session = {
+    id: "cs_test",
+    mode: "payment",
+    client_reference_id: batch.id,
+    metadata: { collection: batch.id },
+    amount_total: 50,
+    currency: "usd",
+    payment_status: "paid",
+    payment_intent: "pi_two",
+  };
+  assert.ok(
+    market.webhook(
+      {
+        id: "evt_test",
+        livemode: false,
+        type: "checkout.session.completed",
+        data: { object: session },
+      },
+      null,
+      false,
+    ).ok,
+  );
+  const { finance, invoices } = await manage("report");
+  assert.equal(invoices.length, 2);
+  assert.equal(finance.invoicedMicros, 500000);
+  assert.equal(finance.netCollected, 50);
+  const file = path + ".json";
+  const run = (data) => {
+    writeFileSync(file, JSON.stringify(data));
+    return spawnSync(
+      process.execPath,
+      ["--experimental-sqlite", "server/reconcile.mjs", file],
+      { encoding: "utf8", env: { ...process.env, MATINEE_MARKET_DB: path } },
+    );
+  };
+  const payment = {
+    kind: "payment",
+    id: "pi_two",
+    amount: 50,
+    status: "paid",
+    currency: "usd",
+    publisherAmount: 40,
+    destination: "acct_test",
+  };
+  assert.equal(run([payment]).status, 0);
+  const mismatch = run([{ ...payment, amount: 51 }]);
+  assert.equal(mismatch.status, 2);
+  assert.deepEqual(JSON.parse(mismatch.stdout).different[0].fields, ["amount"]);
+  assert.equal((await manage("report")).finance.netCollected, 50);
+});
+
+test("reopening with a missing independent flag cannot downgrade provider requirements", async (t) => {
+  const { path, provider, publisher } = await setup(t, { independent: true });
+  const other = openCampaignStore({
+    path,
+    secret: randomUUID(),
+    verifyCompletion: provider.verifyCompletion,
+  });
+  try {
+    assert.equal(
+      (await other.market.request(publisher.token, "complete", {})).code,
+      "measurement_required",
+    );
+  } finally {
+    other.close();
+  }
 });

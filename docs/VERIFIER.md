@@ -212,7 +212,7 @@ host session IDs of 8 to 128 letters, digits, underscores or hyphens.
 | --- | --- | --- | --- |
 | Advertiser | `delivery` | `campaignId, active` | Activate or pause owned inventory |
 | Advertiser | `report` | `campaignId` | Schedule, available and reserved units, grants, unbilled totals and invoice history |
-| Advertiser | `invoice` | `campaignId, requestId` | Capture all verified, uninvoiced watches for this campaign |
+| Advertiser | `invoice` | `campaignId, requestId` | Invoice eligible watches, up to 250 per independent batch |
 | Advertiser | `lines` | `invoiceId, after?` | Up to 100 provider event IDs, grant times and unit prices. Pass `next` as `after` until null |
 | Publisher | `reserve` | `model, hostSession, requestId` | An approved campaign, reservation ID and expiry |
 | Publisher | `release` | `hostSession, reservationId` | Return unused inventory |
@@ -229,8 +229,9 @@ host session using the `matinee.reservation.v1` payload defined in
 `server/provider.mjs`. Plain pilot signatures remain valid for unbooked pilots.
 
 A successful grant creates one billable delivery. Its receipt, provider link
-and reservation commit together. Invoice issuance attaches all open deliveries
-to a single invoice transactionally. Retry with the same request ID to recover
+and reservation commit together. Invoice issuance attaches open deliveries
+transactionally. In independent mode the oldest 250 eligible deliveries form
+one invoice. Use fresh request IDs for subsequent batches. Retry with the same request ID to recover
 the original invoice, even after new delivery. A fresh request with no open
 deliveries returns `nothing_to_invoice`. The ledger uses integer USD millionths.
 Invoices document usage and amounts due. The optional sandbox handles collection
@@ -278,6 +279,12 @@ Limit traffic at the proxy and keep request bodies and credentials out of logs.
 ### Require provider measurement
 
 Set `MATINEE_INDEPENDENT=1` on every account server for the same database.
+Use a dedicated database for this mode. After activation the database remembers
+the requirement even when a server restarts without the flag. Restore the flag
+to accept callbacks. Historical invoices without measurements require manual
+review and cannot pass this check. For a separate report signing authority,
+set `MATINEE_AUDIT_PUBLIC_KEY_FILE` to its Ed25519 public PEM file. Otherwise
+the server uses the watch provider key. The local fixture uses two key pairs.
 Embedded users pass `independent: true` with a provider signature verifier.
 This blocks publisher completion submissions. Have the measurement service
 send `POST /v1/measurement` with JSON fields `reservationId`, `claim`,
@@ -299,9 +306,24 @@ post it to `/v1/audit`. See the [signed report format](PROTOCOL.md#invoice-recon
 Embedded deployments also pass `verifyAudit` from `createAuditVerifier`. Reports
 are limited to 500 unique events and 64 KiB. Keep beta invoice batches within
 both limits. The advertiser report exposes `audits` with counts and event IDs
-for missing, extra or differing observations. A newer signed report replaces
-the current comparison. Archive original reports separately for evidence.
-Differences are for human review. They do not alter grants or block collection.
+for missing, extra or differing observations. Only a full match permits
+creation or retrieval of Checkout for the batch. The server checks again
+after creating the session. A late correction cannot revoke a link already
+delivered. Review open or paid exceptions, expire outstanding links with
+the processor where appropriate and reconcile any resulting payments.
+The server still records actual payment events. Credit grants remain intact.
+
+Use advertiser action `auditHistory` with `invoiceId` to read signed revisions
+in descending order. Original payloads are available for new reports. Migrated
+summaries retain their signatures but may have a null report. Preserve the
+provider originals separately. This history is stored in SQLite and depends
+on operator access controls.
+
+The Chrome rehearsal observes native video played ranges and subtracts
+playback while the tab is hidden or less than half the card is in view.
+It exercises a deliberately shortened export followed by a corrected export.
+The test observer and signer are local and do not constitute third party
+certification.
 
 ### Connect a Stripe sandbox
 
@@ -344,6 +366,43 @@ Use snapshot events. Keep the database and secrets outside any served folder.
 5. A destination charge routes the publisher share to its connected balance.
    Stripe schedules bank payouts separately and may pool several transfers.
    Read `payouts` for account history. A later failure can reverse paid status.
+
+### Offline financial reconciliation
+
+Initialize the market database with this version first. Work on a consistent
+snapshot and keep the database, statement and output outside any served folder.
+Supply a complete JSON array normalized to the following record shapes. The IDs
+and amounts below are fictional. Omit records that do not exist.
+
+```json
+[
+  {"kind":"payment","id":"pi_example","currency":"usd","amount":100,"status":"paid","destination":"acct_example","publisherAmount":80},
+  {"kind":"refund","id":"re_example","currency":"usd","amount":10,"status":"succeeded","paymentIntent":"pi_example"},
+  {"kind":"dispute","id":"dp_example","currency":"usd","amount":20,"status":"won","paymentIntent":"pi_example"},
+  {"kind":"payout","id":"po_example","currency":"usd","amount":80,"status":"paid","destination":"acct_example"}
+]
+```
+
+Run `MATINEE_MARKET_DB=/private/market.sqlite npm run reconcile -- /private/statement.json`.
+The command reads a local file and opens SQLite in read only mode. Exit 0
+means records match. Exit 2 means review the missing, extra or differing rows
+and collection exceptions. Malformed input and duplicate identifiers fail the
+run. Missing means Matinee has the record and the supplied statement does not.
+No provider account or connection is used. An operator can also call
+`market.reconcileFinance(rows)` with the same array.
+
+Include each paid PaymentIntent once with its original publisher share. Use
+minor units and lowercase currency codes. Include current refund and dispute
+states and each connected payout separately. Do not allocate a pooled bank
+payout to individual invoices. This compares supplied records and identifies
+internal inconsistencies. It cannot attest to the statement source, verify
+bank deposits, or calculate processing fees, taxes or reserves.
+
+The authenticated campaign report includes `finance`. Invoice amounts use
+USD millionths in `invoicedMicros`. Other monetary totals use cents. Net
+collected deducts succeeded refunds and lost disputes from paid collections.
+Open disputes appear separately. Investigate excess adjustments or mismatched
+invoice and collection totals before relying on the net amount.
 
 ### Refunds and disputes
 
