@@ -42,6 +42,7 @@ const campaignFiles = [
   "server/portal.css",
   "server/adjustments.mjs",
   "server/settlement.mjs",
+  "server/checkout-holds.mjs",
   "server/finance.mjs",
   "server/reconcile.mjs",
   "src/collection.mjs",

@@ -165,6 +165,12 @@ export function adjustments(db, { payments, write, now }) {
       db.prepare(
         "UPDATE refund_requests SET state=?,refund=? WHERE batch=?",
       ).run(obj.status, obj.id, batch.id);
+    if (
+      kind === "refund" &&
+      prior?.status === "succeeded" &&
+      obj.status === "failed"
+    )
+      return { ok: true, reversedRefund: batch.id };
     return { ok: true };
   }
   function reviewQueue() {

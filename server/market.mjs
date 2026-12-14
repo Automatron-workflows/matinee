@@ -1,5 +1,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { campaignFinance, reconcileFinance } from "./finance.mjs";
+import {
+  campaignFinance,
+  measurementStatus,
+  reconcileFinance,
+} from "./finance.mjs";
 import { createSettlement } from "./settlement.mjs";
 import { deliveryStatement, invoiceSummary } from "../src/pilot.mjs";
 
@@ -430,7 +434,9 @@ export function createMarket(
     if (verifyAudit(input) !== true) return refuse("proof_invalid");
     return write(() => {
       const invoice = db
-        .prepare("SELECT issued FROM invoices WHERE id=? AND campaign=?")
+        .prepare(
+          "SELECT issued,summary FROM invoices WHERE id=? AND campaign=?",
+        )
         .get(invoiceId, campaignId);
       if (
         !invoice ||
@@ -490,6 +496,11 @@ export function createMarket(
         issuedAt,
         JSON.stringify(result),
         signature,
+      );
+      settlement.recordMeasurement(
+        invoiceId,
+        issuedAt,
+        measurementStatus(JSON.parse(invoice.summary), result),
       );
       return { ok: true };
     });
@@ -839,6 +850,8 @@ export function createMarket(
       webhook: settlement.webhook,
       reviewRefund: settlement.reviewRefund,
       reviewQueue: settlement.reviewQueue,
+      retireCheckouts: settlement.retireCheckouts,
+      reviewMeasurement: settlement.reviewMeasurement,
       reconcileFinance(statement) {
         db.exec("BEGIN");
         try {

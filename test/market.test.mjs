@@ -946,7 +946,11 @@ test("independent collections require matching evidence and retain every signed 
     ready: async () => true,
     checkout: async () => ({
       id: "cs_" + ++created,
-      url: "https://example.org/pay",
+      url: "https://example.org/pay/" + created,
+    }),
+    retireCheckout: async (batch) => ({
+      ...checkoutObject(batch),
+      status: "expired",
     }),
   };
   const { input, watch, publish, market, open, provider, manage, advertiser } =
@@ -970,7 +974,7 @@ test("independent collections require matching evidence and retain every signed 
   assert.equal(created, 0);
   assert.ok(market.audit(report(2, [entry])).ok);
   const session = await manage("checkout");
-  assert.equal(session.url, "https://example.org/pay");
+  assert.equal(session.url, "https://example.org/pay/1");
   assert.ok(market.audit(report(3, [])).ok);
   assert.equal((await manage("checkout")).code, "measurement_mismatch");
   assert.equal(
@@ -988,8 +992,21 @@ test("independent collections require matching evidence and retain every signed 
   );
   assert.equal(history.reports[2].different[0], entry.eventId);
   assert.ok(market.audit(report(4, [entry])).ok);
-  assert.equal((await manage("checkout")).id, session.id);
+  assert.equal((await manage("checkout")).code, "checkout_retiring");
   assert.equal(created, 1);
+  assert.ok((await open().market.retireCheckouts()).ok);
+  const replacement = await manage("checkout");
+  assert.notEqual(replacement.id, session.id);
+  assert.equal(replacement.url, "https://example.org/pay/2");
+  assert.deepEqual(
+    await open().market.request(advertiser.token, "checkout", {
+      campaignId: invoice.campaignId,
+    }),
+    replacement,
+  );
+  assert.equal(created, 2);
+  assert.deepEqual(market.reviewQueue(), []);
+  assert.equal((await manage("report")).credits, 40);
 });
 
 test("a combined payment is counted once and the offline comparison is read only", async (t) => {
@@ -1086,4 +1103,292 @@ test("reopening with a missing independent flag cannot downgrade provider requir
   } finally {
     other.close();
   }
+});
+
+function checkoutObject(batch) {
+  return {
+    id: batch.session,
+    livemode: false,
+    mode: "payment",
+    client_reference_id: batch.id,
+    metadata: { collection: batch.id },
+    amount_total: batch.amount,
+    currency: "usd",
+    payment_status: "unpaid",
+    status: "open",
+  };
+}
+
+// Stripe signs the raw callback bytes locally. Only the transport is stubbed.
+async function correctionFixture(t) {
+  const stripe = new Stripe(randomUUID());
+  const secret = randomUUID();
+  const payments = stripeSandbox({
+    stripe,
+    origin: "https://example.org",
+    webhookSecret: secret,
+    connectSecret: randomUUID(),
+  });
+  payments.createRecipient = async () => "acct_test";
+  payments.onboarding = async () => "https://example.org";
+  payments.ready = async () => true;
+  let session;
+  const creates = [];
+  stripe.checkout.sessions.create = async (data, options) => {
+    creates.push(options.idempotencyKey);
+    const id = data.client_reference_id;
+    session = {
+      ...checkoutObject({ id, amount: 100, session: "cs_" + id }),
+      url: "https://example.org/pay/" + id,
+    };
+    return session;
+  };
+  stripe.checkout.sessions.retrieve = async () => session;
+  stripe.checkout.sessions.expire = async (id, body, { idempotencyKey }) => {
+    if (
+      id !== session.id ||
+      idempotencyKey !== "expire_" + session.metadata.collection
+    )
+      throw Error("wrong session");
+    return { ...session, status: "expired", url: null };
+  };
+  function send(type, object = session, id = randomUUID()) {
+    const payload = JSON.stringify({
+      id,
+      type,
+      created: 123,
+      livemode: false,
+      data: { object },
+    });
+    const signature = stripe.webhooks.generateTestHeaderString({
+      payload,
+      secret,
+    });
+    return market.webhook(Buffer.from(payload), signature, false);
+  }
+  const fixture = await setup(t, {
+    payments,
+    independent: true,
+    priceMicros: 1000000,
+  });
+  const { publish, manage, input, provider, market, watch } = fixture;
+  await publish("onboard", { email: "sage@example.org", country: "US" });
+  const body = watch(await publish("reserve", input));
+  assert.ok((await market.measure(body)).ok);
+  const { invoice } = await manage("invoice", { requestId: randomUUID() });
+  const report = (revision, visibleMs = 8000) =>
+    provider.signAudit({
+      invoiceId: invoice.id,
+      campaignId: invoice.campaignId,
+      issuedAt: invoice.issuedAt + revision,
+      events: [{ eventId: body.proof.eventId, playedMs: 8000, visibleMs }],
+    });
+  assert.ok(market.audit(report(1)).ok);
+  return { ...fixture, report, creates, send, stripe, session: () => session };
+}
+
+test("a late report during creation hides the link and retries retirement across stores", async (t) => {
+  const { stripe, manage, market, report, session, open, advance, creates } =
+    await correctionFixture(t);
+  const api = stripe.checkout.sessions;
+  const create = api.create;
+  api.create = async (...args) => {
+    const row = await create(...args);
+    assert.ok(market.audit(report(2, 6200)).ok);
+    return row;
+  };
+  assert.deepEqual(await manage("checkout"), {
+    ok: false,
+    code: "measurement_mismatch",
+  });
+  assert.ok(market.audit(report(2, 6200)).ok);
+  assert.equal(market.reviewQueue()[0].revision, 1);
+  assert.ok(market.audit(report(3)).ok);
+  const retrieve = api.retrieve;
+  api.retrieve = async () => {
+    throw Error("transport");
+  };
+  const retry = await market.retireCheckouts();
+  assert.equal(retry.results[0].code, "retirement_retry");
+  const other = open().market;
+  assert.deepEqual((await other.retireCheckouts()).results, []);
+  advance(30000);
+  const expire = api.expire;
+  let calls = 0;
+  api.expire = async (...args) => {
+    calls++;
+    return expire(...args);
+  };
+  api.retrieve = async () => ({ ...session(), amount_total: 9 });
+  assert.equal(
+    (await other.retireCheckouts()).results[0].code,
+    "session_mismatch",
+  );
+  assert.equal(calls, 0);
+  assert.equal((await manage("checkout")).code, "checkout_retiring");
+  advance(60000);
+  api.retrieve = retrieve;
+  const jobs = await Promise.all([
+    market.retireCheckouts(),
+    other.retireCheckouts(),
+  ]);
+  assert.ok(jobs.every((r) => r.ok));
+  assert.equal(calls, 1);
+  assert.equal(creates.length, 1);
+  assert.deepEqual(other.reviewQueue(), []);
+  assert.ok(market.reconcileFinance([]).ok);
+});
+
+test("signed payment during retirement stays attached and review is specific to the finding", async (t) => {
+  const { market, manage, report, session, send, stripe, open, creates } =
+    await correctionFixture(t);
+  const batch = await manage("checkout");
+  assert.ok(market.audit(report(2, 6200)).ok);
+  const processing = {
+    ...session(),
+    status: "complete",
+    payment_intent: "pi_race",
+  };
+  stripe.checkout.sessions.retrieve = async () => processing;
+  assert.equal(
+    (await market.retireCheckouts()).results[0].status,
+    "awaiting_webhook",
+  );
+  assert.ok(send("checkout.session.completed", processing).ok);
+  assert.equal(market.reviewQueue()[0].reason, "payment_processing");
+  const paid = { ...processing, payment_status: "paid" };
+  for (let n = 0; n < 2; n++)
+    assert.ok(
+      send("checkout.session.async_payment_succeeded", paid, "evt_paid").ok,
+    );
+  const rows = [
+    {
+      kind: "payment",
+      id: "pi_race",
+      currency: "usd",
+      status: "paid",
+      amount: 100,
+      destination: "acct_test",
+      publisherAmount: 80,
+    },
+  ];
+  assert.equal(market.reconcileFinance(rows).ok, false);
+  assert.equal(market.reviewQueue()[0].reason, "measurement_review");
+  assert.equal(
+    market.reviewMeasurement(batch.id, 1, " ").code,
+    "review_note_required",
+  );
+  assert.equal(
+    market.reviewMeasurement(batch.id, 1, "Check").code,
+    "measurement_unresolved",
+  );
+  assert.equal(
+    (await manage("reviewMeasurement", { id: batch.id })).code,
+    "forbidden",
+  );
+  assert.ok(market.audit(report(3)).ok);
+  assert.equal(market.reconcileFinance(rows).ok, false);
+  const again = open().market;
+  for (let n = 0; n < 2; n++)
+    assert.equal(
+      again.reviewMeasurement(batch.id, 1, "Matched signed history").outcome,
+      "evidence_confirmed",
+    );
+  assert.ok(market.reconcileFinance(rows).ok);
+  assert.deepEqual(again.reviewQueue(), []);
+  assert.ok(market.audit(report(4, 6200)).ok);
+  assert.equal(
+    market.reviewMeasurement(batch.id, 1, "Prior result").code,
+    "review_stale",
+  );
+  assert.equal(again.reviewQueue()[0].revision, 2);
+  const refund = {
+    id: "re_race",
+    payment_intent: "pi_race",
+    amount: 100,
+    currency: "usd",
+    status: "succeeded",
+  };
+  assert.ok(send("refund.updated", refund).ok);
+  assert.equal(
+    market.reviewMeasurement(batch.id, 2, "Refund confirmed").outcome,
+    "refunded",
+  );
+  assert.deepEqual(again.reviewQueue(), []);
+  assert.ok(send("refund.failed", { ...refund, status: "failed" }).ok);
+  assert.equal(again.reviewQueue()[0].revision, 3);
+  assert.equal((await manage("checkout")).code, "nothing_to_collect");
+  assert.equal(creates.length, 1);
+  const { finance, credits } = await manage("report");
+  assert.equal(finance.netCollected, 100);
+  assert.equal(credits, 40);
+});
+
+test("creation timeouts reuse the same key and respect the retry window", async (t) => {
+  const { market, manage, report, stripe, advance, creates } =
+    await correctionFixture(t);
+  const create = stripe.checkout.sessions.create;
+  stripe.checkout.sessions.create = async (...args) => {
+    await create(...args);
+    throw Error("lost response");
+  };
+  await assert.rejects(manage("checkout"), /lost response/);
+  assert.ok(market.audit(report(2, 6200)).ok);
+  assert.equal(
+    (await market.retireCheckouts()).results[0].code,
+    "retirement_retry",
+  );
+  assert.equal(creates.length, 2);
+  assert.equal(creates[0], creates[1]);
+  advance(23 * 3600000);
+  assert.deepEqual((await market.retireCheckouts()).results, []);
+  assert.equal(market.reviewQueue()[0].reason, "collection_review");
+  assert.equal(creates.length, 2);
+});
+
+test("a signed webhook can bind the original session before Checkout creation returns", async (t) => {
+  const { market, manage, report, stripe, send, session } =
+    await correctionFixture(t);
+  const create = stripe.checkout.sessions.create;
+  stripe.checkout.sessions.create = async (...args) => {
+    const row = await create(...args);
+    market.audit(report(2, 6200));
+    assert.ok(
+      send("checkout.session.completed", {
+        ...row,
+        payment_status: "paid",
+        payment_intent: "pi_first",
+      }).ok,
+    );
+    return row;
+  };
+  assert.equal((await manage("checkout")).code, "measurement_mismatch");
+  assert.deepEqual((await market.retireCheckouts()).results, []);
+  assert.equal(market.reviewQueue()[0].state, "paid");
+  assert.equal(
+    send("checkout.session.expired", { ...session(), id: "wrong" }).code,
+    "session_mismatch",
+  );
+  assert.equal((await manage("report")).finance.netCollected, 100);
+});
+
+test("a signed expiry cannot free a mismatched invoice for a second charge", async (t) => {
+  const { market, manage, report, send, session } = await correctionFixture(t);
+  const first = await manage("checkout");
+  market.audit(report(2, 6200));
+  const old = session();
+  assert.ok(send("checkout.session.expired", { ...old, status: "expired" }).ok);
+  assert.equal((await manage("checkout")).code, "measurement_mismatch");
+  market.audit(report(3));
+  const fresh = await manage("checkout");
+  assert.notEqual(fresh.id, first.id);
+  assert.equal(
+    send("checkout.session.completed", {
+      ...old,
+      payment_status: "paid",
+      payment_intent: "pi_conflict",
+    }).code,
+    "settlement_conflict",
+  );
+  assert.deepEqual(await manage("checkout"), fresh);
 });

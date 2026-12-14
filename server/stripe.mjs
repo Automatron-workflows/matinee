@@ -102,6 +102,26 @@ export function stripeSandbox({
         throw new Error("Expected sandbox Checkout.");
       return { id: session.id, url: session.url };
     },
+    async retireCheckout(batch) {
+      const session = await stripe.checkout.sessions.retrieve(batch.session);
+      if (
+        session.livemode !== false ||
+        session.id !== batch.session ||
+        session.metadata?.collection !== batch.id ||
+        session.client_reference_id !== batch.id ||
+        session.mode !== "payment" ||
+        session.currency !== "usd" ||
+        session.amount_total !== batch.amount ||
+        session.payment_status !== "unpaid" ||
+        session.status !== "open"
+      )
+        return session;
+      return stripe.checkout.sessions.expire(
+        batch.session,
+        {},
+        { idempotencyKey: "expire_" + batch.id },
+      );
+    },
     refund(batch, key) {
       return stripe.refunds.create(
         {

@@ -308,10 +308,47 @@ are limited to 500 unique events and 64 KiB. Keep beta invoice batches within
 both limits. The advertiser report exposes `audits` with counts and event IDs
 for missing, extra or differing observations. Only a full match permits
 creation or retrieval of Checkout for the batch. The server checks again
-after creating the session. A late correction cannot revoke a link already
-delivered. Review open or paid exceptions, expire outstanding links with
-the processor where appropriate and reconcile any resulting payments.
-The server still records actual payment events. Credit grants remain intact.
+after creating the session. A late mismatch flags the entire collection in
+the same transaction as the report. The server immediately stops returning
+the URL. A previously shared link may still work until the processor confirms
+expiry. Correcting the report never restores that link. Watch grants remain
+intact throughout.
+
+### Closing an issued Checkout link
+
+Upgrade with all old writers stopped. Open a backup copy of the database with
+this version first. Startup creates the case tables and flags attached invoices
+with missing or inconsistent evidence. On the first upgrade it also checks
+retained discrepancies dated from the start of each collection. Review older
+records separately if provider clocks differ or historical reports are missing.
+
+The account server checks at startup and every five seconds. Embedded operators
+call `await store.market.retireCheckouts()` on the same schedule. Each pass
+claims up to eight jobs, retrieves the matching test session, and requests
+expiry only for an open, unpaid session. Retry delays start at 30 seconds and
+double to five minutes. Creation retries reuse the original key for at most
+23 hours. A `collection_review` in the operator queue means investigate the
+original attempt with the processor and recover its signed event before
+retrying. Never create a second charge to resolve an uncertain outcome.
+
+The advertiser sees `measurement_mismatch` while the report differs and
+`checkout_retiring` if corrected evidence arrives before closure. Confirmed
+unpaid expiry or failed payment releases the invoices. Request Checkout again
+once all included reports match. A completed session waits for its signed
+webhook. Processing and paid invoices stay attached.
+
+Use the authenticated operator environment with private database access.
+These methods are local to the trusted Node process. Partner credentials
+cannot call them through HTTP. Inspect `store.market.reviewQueue()` for
+`kind === "measurement"`, read the signed revisions and compare the payment
+statement. For a paid collection only, record the decision with
+`store.market.reviewMeasurement(collectionId, revision, note)`. Supply the
+current revision and a nonempty note of at most 500 characters. The result is
+`evidence_confirmed` after a full match or `refunded` after a confirmed full
+refund. Unresolved evidence keeps the case open. A new mismatch or reversed
+refund reopens review under a new revision. Reload before retrying a stale
+review. The advertiser report exposes outcomes in `finance.checkoutCases`.
+Notes stay private. Unresolved cases keep offline reconciliation open.
 
 Use advertiser action `auditHistory` with `invoiceId` to read signed revisions
 in descending order. Original payloads are available for new reports. Migrated

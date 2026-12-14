@@ -10,6 +10,15 @@ export function measurementStatus(invoice, report) {
 
 // Collection totals are counted once per batch, never once per attached invoice.
 export function campaignFinance(db, campaignId) {
+  const checkoutCases = db
+    .prepare(
+      `SELECT collectionId,state,revision,outcome FROM checkout_cases
+    WHERE campaign=? ORDER BY collectionId`,
+    )
+    .all(campaignId);
+  const reviewed = new Set(
+    checkoutCases.filter((row) => row.outcome).map((row) => row.collectionId),
+  );
   const totals = {
     currency: "USD",
     invoicedMicros: 0,
@@ -19,6 +28,7 @@ export function campaignFinance(db, campaignId) {
     lost: 0,
     netCollected: 0,
     exceptions: [],
+    checkoutCases,
   };
   const independent = db
     .prepare("SELECT required FROM measurement_policy")
@@ -33,7 +43,7 @@ export function campaignFinance(db, campaignId) {
     const invoice = JSON.parse(row.summary);
     totals.invoicedMicros += invoice.grossMicros;
     if (!row.batch) continue;
-    if (independent) {
+    if (independent && !reviewed.has(row.batch)) {
       const status = measurementStatus(invoice, JSON.parse(row.audit));
       if (status !== "matched")
         totals.exceptions.push({
@@ -84,6 +94,17 @@ export function campaignFinance(db, campaignId) {
     totals.lost += lost;
   }
   totals.netCollected = totals.collected - totals.refunded - totals.lost;
+  for (const row of checkoutCases) {
+    if (row.outcome || row.state === "expired" || row.state === "failed")
+      continue;
+    const reason =
+      row.state === "paid"
+        ? "measurement_review"
+        : row.state === "processing"
+          ? "payment_processing"
+          : "checkout_retiring";
+    totals.exceptions.push({ collectionId: row.collectionId, reason });
+  }
   if (
     Object.values(totals).some(
       (n) => typeof n === "number" && !Number.isSafeInteger(n),

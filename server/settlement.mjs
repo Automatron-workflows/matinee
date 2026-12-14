@@ -1,6 +1,7 @@
 import { createHash, randomUUID, randomInt } from "node:crypto";
 import { measurementStatus } from "./finance.mjs";
 import { adjustments } from "./adjustments.mjs";
+import { checkoutHolds } from "./checkout-holds.mjs";
 import { collectionPlan } from "../src/collection.mjs";
 
 const refuse = (code) => ({ ok: false, code });
@@ -38,6 +39,72 @@ export function createSettlement(
   const owner = db.prepare(
     "SELECT * FROM orders WHERE campaign = ? AND advertiser = ?",
   );
+  const holds = write(() => {
+    const firstUpgrade = !db
+      .prepare("SELECT 1 FROM sqlite_schema WHERE name='checkout_holds'")
+      .get();
+    const holds = checkoutHolds(db, {
+      write,
+      now,
+      paymentAdapter: payments,
+      retryWindow,
+      bindSession,
+      expire(batch, remote) {
+        if (remote?.livemode !== false || !matchesSession(batch, remote))
+          return refuse("session_mismatch");
+        if (remote.status === "complete")
+          return { ok: true, status: "awaiting_webhook" };
+        if (remote.status !== "expired" || remote.payment_status !== "unpaid")
+          return refuse("session_mismatch");
+        return write(() => applyCheckout("checkout.session.expired", remote));
+      },
+    });
+
+    // Existing shared links also need to be retired when upgrading this store.
+    if (requiresMeasurement()) {
+      // Older stores may already have a matching correction over a bad report.
+      // Only scan that history on upgrade. Replacement sessions start clean.
+      if (firstUpgrade) {
+        const historical = db
+          .prepare(
+            `SELECT ci.batch,i.id,i.summary,a.issued,a.summary AS audit
+        FROM collected_invoices ci JOIN invoices i ON i.id=ci.invoice
+        JOIN collections c ON c.id=ci.batch JOIN audit_history a ON a.invoice=i.id
+        WHERE a.issued>=c.started ORDER BY a.issued`,
+          )
+          .all();
+        for (const row of historical)
+          if (
+            measurementStatus(
+              JSON.parse(row.summary),
+              JSON.parse(row.audit),
+            ) !== "matched"
+          )
+            holds.record(row.batch, row.id, row.issued);
+      }
+      const rows = db
+        .prepare(
+          `SELECT ci.batch,i.id,i.summary,a.issued,a.summary AS audit
+      FROM collected_invoices ci JOIN invoices i ON i.id=ci.invoice LEFT JOIN audits a ON a.invoice=i.id`,
+        )
+        .all();
+      for (const row of rows)
+        if (
+          measurementStatus(JSON.parse(row.summary), JSON.parse(row.audit)) !==
+          "matched"
+        )
+          holds.record(row.batch, row.id, row.issued ?? 0);
+    }
+    return { ok: true, holds };
+  }).holds;
+
+  function recordMeasurement(invoiceId, issued, status) {
+    if (status === "matched") return;
+    const row = db
+      .prepare("SELECT batch FROM collected_invoices WHERE invoice=?")
+      .get(invoiceId);
+    if (row) holds.record(row.batch, invoiceId, issued);
+  }
 
   async function onboard(account, input, token) {
     let row = recipient.get(account.id);
@@ -108,7 +175,12 @@ export function createSettlement(
       )
       .get(order.campaign);
     if (pending)
-      return hold(order.campaign, pending.id) ?? { ok: true, batch: pending };
+      return (
+        hold(order.campaign, pending.id) ??
+        (holds.has(pending.id)
+          ? refuse("checkout_retiring")
+          : { ok: true, batch: pending })
+      );
     const invoices = db
       .prepare(
         `SELECT id,summary FROM invoices WHERE campaign = ?
@@ -147,6 +219,16 @@ export function createSettlement(
     return { ok: true, batch: batchById.get(id) };
   }
 
+  async function bindSession(batch) {
+    const session = await payments.checkout(batch);
+    db.prepare(
+      `UPDATE collections SET state='open', session=?, url=CASE
+        WHEN EXISTS(SELECT 1 FROM checkout_holds WHERE batch=collections.id) THEN NULL ELSE ? END
+        WHERE id=? AND state='creating'`,
+    ).run(session.id, session.url, batch.id);
+    return batchById.get(batch.id);
+  }
+
   async function checkout(order, token) {
     const destination = recipient.get(order.publisher)?.destination;
     if (!destination || !(await payments.ready(destination)))
@@ -166,22 +248,22 @@ export function createSettlement(
     if (batch.state === "creating") {
       if (now() - batch.started >= retryWindow)
         return refuse("collection_review");
-      const session = await payments.checkout(batch);
-      db.prepare(
-        "UPDATE collections SET state='open', session=?, url=? WHERE id=? AND state='creating'",
-      ).run(session.id, session.url, batch.id);
-      batch = batchById.get(batch.id);
+      batch = await bindSession(batch);
     }
     if (!authenticate(token)) return refuse("unauthorized");
-    const blocked = hold(order.campaign, batch.id);
-    if (blocked) return blocked;
-    return {
-      ok: true,
-      id: batch.id,
-      status: batch.state,
-      amount: batch.amount,
-      url: batch.url,
-    };
+    return write(() => {
+      batch = batchById.get(batch.id);
+      const blocked = hold(order.campaign, batch.id);
+      if (blocked) return blocked;
+      if (holds.has(batch.id)) return refuse("checkout_retiring");
+      return {
+        ok: true,
+        id: batch.id,
+        status: batch.state,
+        amount: batch.amount,
+        url: batch.state === "open" ? batch.url : null,
+      };
+    });
   }
 
   async function request(token, action, input) {
@@ -229,18 +311,44 @@ export function createSettlement(
     };
   }
 
+  function matchesSession(batch, session) {
+    return (
+      batch &&
+      batch.session &&
+      batch.session === session.id &&
+      session.metadata?.collection === batch.id &&
+      session.client_reference_id === batch.id &&
+      session.currency === "usd" &&
+      session.amount_total === batch.amount &&
+      session.mode === "payment"
+    );
+  }
   function applyCheckout(type, session) {
-    const batch = batchById.get(session.metadata?.collection ?? "");
+    let batch = batchById.get(session.metadata?.collection ?? "");
     if (
-      !batch ||
-      !batch.session ||
-      batch.session !== session.id ||
-      session.client_reference_id !== batch.id ||
-      session.currency !== "usd" ||
-      session.amount_total !== batch.amount ||
-      session.mode !== "payment"
+      batch?.state === "creating" &&
+      typeof session.id === "string" &&
+      session.id &&
+      matchesSession({ ...batch, session: session.id }, session)
+    ) {
+      // The signed callback can beat the create response, including after a crash.
+      db.prepare(
+        "UPDATE collections SET session=?,state='open' WHERE id=? AND state='creating'",
+      ).run(session.id, batch.id);
+      batch = batchById.get(batch.id);
+    }
+    if (!matchesSession(batch, session)) return refuse("session_mismatch");
+    if (
+      (type === "checkout.session.expired" ||
+        type === "checkout.session.async_payment_failed") &&
+      session.payment_status !== "unpaid"
     )
       return refuse("session_mismatch");
+    if (
+      ["expired", "failed"].includes(batch.state) &&
+      session.payment_status === "paid"
+    )
+      return refuse("settlement_conflict");
     if (["paid", "expired", "failed"].includes(batch.state))
       return { ok: true };
     if (batch.intent && batch.intent !== session.payment_intent)
@@ -355,6 +463,8 @@ export function createSettlement(
         const adjustment = !connected && changes.apply(event);
         if (!adjustment) return { ok: true };
         if (!adjustment.ok) return adjustment;
+        if (adjustment.reversedRefund)
+          holds.reopenRefund(adjustment.reversedRefund);
       }
       db.prepare("INSERT INTO payment_events VALUES(?,?)").run(event.id, now());
       return { ok: true };
@@ -365,7 +475,29 @@ export function createSettlement(
     request,
     webhook,
     measurement,
+    recordMeasurement,
+    retireCheckouts: holds.process,
+    reviewMeasurement: (id, revision, note) =>
+      holds.review(
+        id,
+        revision,
+        note,
+        (campaign, batch) => !hold(campaign, batch),
+      ),
     reviewRefund: changes.review,
-    reviewQueue: changes.reviewQueue,
+    reviewQueue: () => [
+      ...changes.reviewQueue(),
+      ...db
+        .prepare(
+          `SELECT k.*, 'measurement' AS kind,
+        CASE WHEN k.state='creating' AND c.started<=? THEN 'collection_review'
+          WHEN k.state='paid' THEN 'measurement_review'
+          WHEN k.state='processing' THEN 'payment_processing'
+          ELSE 'checkout_retiring' END AS reason
+        FROM checkout_cases k JOIN collections c ON c.id=k.collectionId
+        WHERE k.state IN ('creating','open','processing','paid') AND k.outcome IS NULL ORDER BY k.campaign,k.collectionId`,
+        )
+        .all(now() - retryWindow),
+    ],
   };
 }

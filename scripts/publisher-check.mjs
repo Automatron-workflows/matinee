@@ -57,7 +57,7 @@ stripe.v2.core.accounts.retrieve = async () => ({
 });
 stripe.checkout.sessions.create = async (data) => {
   checkout = {
-    id: "cs_test_matinee",
+    id: "cs_" + data.client_reference_id,
     url: "https://checkout.stripe.com/test",
     livemode: false,
     mode: data.mode,
@@ -65,10 +65,19 @@ stripe.checkout.sessions.create = async (data) => {
     client_reference_id: data.client_reference_id,
     amount_total: data.line_items[0].price_data.unit_amount,
     currency: "usd",
-    payment_intent: "pi_test",
-    payment_status: "paid",
+    status: "open",
+    payment_intent: null,
+    payment_status: "unpaid",
   };
   return checkout;
+};
+stripe.checkout.sessions.retrieve = async (id) => {
+  assert.equal(id, checkout.id);
+  return checkout;
+};
+stripe.checkout.sessions.expire = async (id) => {
+  assert.equal(id, checkout.id);
+  return { ...checkout, status: "expired", url: null };
 };
 stripe.refunds.create = async (data) => {
   refund = {
@@ -354,18 +363,68 @@ try {
   );
   await partner.reload();
   await partner.getByText("Open Checkout").waitFor();
+  const first = await market.request(advertiser.token, "checkout", {
+    campaignId,
+  });
+  const revise = async (n, events) => {
+    const report = provider.signAudit({
+      ...audit,
+      issuedAt: invoice.issuedAt + n,
+      events,
+    });
+    const result = await partner.request.post(origin + "/v1/audit", {
+      data: report,
+    });
+    assert.ok(result.ok());
+    await partner.reload();
+    assert.equal(await partner.getByText("Open Checkout").count(), 0);
+  };
+  await revise(2, discrepancy.events);
+  await partner.getByText(/Closing the previous/).waitFor();
+  await partner.screenshot({
+    path: "output/browser/partner-retiring.png",
+    fullPage: true,
+  });
+  await revise(3, audit.events);
+  assert.ok((await market.retireCheckouts()).ok);
+  await partner.reload();
+  await partner.getByText("Open Checkout").waitFor();
   const batch = await market.request(advertiser.token, "checkout", {
     campaignId,
   });
+  assert.notEqual(batch.id, first.id);
   assert.equal(batch.amount, 100);
+  await revise(4, discrepancy.events);
+  checkout = { ...checkout, status: "complete", payment_intent: "pi_test" };
   await send("checkout.session.completed", checkout);
+  await partner.reload();
+  await partner.getByText(/already processing/).waitFor();
+  await send("checkout.session.async_payment_succeeded", {
+    ...checkout,
+    payment_status: "paid",
+  });
+  await revise(5, audit.events);
+  await partner.getByText(/Operator review required/).waitFor();
+  const finding = market
+    .reviewQueue()
+    .find((row) => row.kind === "measurement");
+  assert.equal(
+    market.reviewMeasurement(
+      batch.id,
+      finding.revision,
+      "Local test report matched",
+    ).outcome,
+    "evidence_confirmed",
+  );
+  await partner.reload();
+  await partner.getByText(/Review closed · Evidence confirmed/).waitFor();
   await send(
     "payout.paid",
     { id: "po_sage", status: "paid", amount: 80, currency: "usd" },
     true,
   );
   await partner.reload();
-  await partner.getByText("1 matched", { exact: true }).waitFor();
+  await partner.getByText(/1 matched/).waitFor();
   await partner.getByText("Pause delivery").click();
   await partner.getByText("Activate delivery").waitFor();
   await partner.getByText("Request full refund · $1.00").click();

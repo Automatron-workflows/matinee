@@ -149,18 +149,28 @@ async function dashboard(market, session, account) {
           "</p><p>Open disputes " +
           usd(finance.disputed) +
           ". Before processing fees.</p></details>";
-      if (finance.exceptions.length)
-        html += "<aside>Check collection totals before settlement.</aside>";
       if (
-        holds.some(
-          (r) =>
-            r.state === "paid" ||
-            r.state === "processing" ||
-            r.state === "open",
+        finance.exceptions.some((e) =>
+          ["invoice_mismatch", "excess_adjustments"].includes(e.reason),
+        )
+      )
+        html += "<aside>Check collection totals before settlement.</aside>";
+      const retiring = finance.checkoutCases.some((row) =>
+        ["creating", "open"].includes(row.state),
+      );
+      if (retiring)
+        html +=
+          "<aside>Closing the previous Checkout link. Do not use it. A new link requires confirmed expiry and matching evidence. Refresh for updates or contact the operator if this persists.</aside>";
+      if (finance.checkoutCases.some((row) => row.state === "processing"))
+        html +=
+          "<aside>A payment was already processing when the evidence changed. Waiting for the payment result.</aside>";
+      if (
+        finance.checkoutCases.some(
+          (row) => row.state === "paid" && !row.outcome,
         )
       )
         html +=
-          "<aside>Provider evidence changed after Checkout opened. Review this collection with the operator.</aside>";
+          "<aside>Payment received. The provider report changed. Operator review required. Do not pay again.</aside>";
       html +=
         '<div class="row"><strong>' +
         usd(report.uninvoiced.grossMicros / 10000) +
@@ -178,6 +188,8 @@ async function dashboard(market, session, account) {
         });
       if (
         collections.ok &&
+        !retiring &&
+        !collections.rows.some((row) => row.state === "processing") &&
         !holds.some(
           (r) => !r.batch || ["creating", "open"].includes(r.state),
         ) &&
@@ -191,6 +203,9 @@ async function dashboard(market, session, account) {
       for (const invoice of report.invoices) {
         const row = collections.rows?.find((r) => r.invoiceId === invoice.id);
         const audit = report.audits.find((r) => r.invoiceId === invoice.id);
+        const outcome = finance.checkoutCases.find(
+          (c) => c.collectionId === row?.id,
+        )?.outcome;
         html +=
           '<article><div class="row"><b>Invoice ' +
           escape(invoice.id.slice(0, 8)) +
@@ -207,9 +222,13 @@ async function dashboard(market, session, account) {
           ) +
           "</span></div><p>" +
           escape(
-            (holds.some((h) => h.invoiceId === invoice.id)
-              ? "Review required · "
-              : "") + auditLabel(audit),
+            (outcome
+              ? outcome === "refunded"
+                ? "Review closed · Refunded · "
+                : "Review closed · Evidence confirmed · "
+              : holds.some((h) => h.invoiceId === invoice.id)
+                ? "Review required · "
+                : "") + auditLabel(audit),
           ) +
           "</p>";
         if (audit)

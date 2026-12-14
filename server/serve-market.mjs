@@ -29,13 +29,38 @@ const store = openCampaignStore({
 const server = createMarketServer(store.market, {
   origin: process.env.MATINEE_RETURN_ORIGIN,
 });
+let draining;
+function retire() {
+  if (!draining)
+    draining = store.market
+      .retireCheckouts()
+      .then((result) => {
+        if (result.results?.some((row) => !row.ok))
+          console.error(
+            "Checkout retirement pending. Inspect the measurement review queue.",
+          );
+      })
+      .catch(() =>
+        console.error("Could not read the Checkout retirement queue."),
+      )
+      .finally(() => {
+        draining = null;
+      });
+}
+const timer = setInterval(retire, 5000);
+timer.unref();
+retire();
 server.listen(Number(process.env.PORT || 8788), "127.0.0.1", () => {
   console.log(
     "Matinee account API listening on 127.0.0.1:" + server.address().port,
   );
 });
 function close() {
-  server.close(() => store.close());
+  clearInterval(timer);
+  server.close(async () => {
+    await draining;
+    store.close();
+  });
 }
 process.once("SIGINT", close);
 process.once("SIGTERM", close);
