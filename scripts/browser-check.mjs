@@ -2,7 +2,7 @@
 // locally, runs the complete watch and credit flow, and inspects the host
 // previews and the 390 pixel layouts. No external site is visited.
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { startServer } from "./serve.mjs";
 
@@ -856,46 +856,57 @@ try {
   assert.equal(await text("#counter"), "00:08");
   assert.equal(await text("#cinema"), "Review delivery");
   await page.locator("#cinema").click();
-  await page.locator("#report").click();
-  await page.locator("#billing-tab").click();
-  await page.locator("#issue").click();
-  assert.ok(await page.locator("#collect").isHidden());
-  assert.equal(await text("#observed"), "6.2 s");
-  assert.equal(await text("#billing-stage"), "Payment on hold");
+  const sponsor = page.locator(".sponsor-report[open]");
+  const next = page.locator(".sr-next");
+  const checkSponsor = async (state) => {
+    await page
+      .locator('.sponsor-report[open][data-state="' + state + '"]')
+      .waitFor();
+    assert.ok(
+      await sponsor.evaluate((el) => el.scrollWidth === el.clientWidth),
+    );
+    assert.equal(await next.isVisible(), true);
+    assert.match(await text(".sr-foot"), /No money moves/);
+  };
+  await checkSponsor("hold");
+  assert.equal(await text(".sr-observed"), "6.2 s");
+  assert.equal(await text("#sponsor-title"), "Payment on hold");
+  assert.ok(await page.locator(".sr-receipt").isHidden());
+  await page.waitForTimeout(320);
   await page.screenshot({ path: output + "/measurement-hold.png" });
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.ok(
-    await page
-      .locator("#pilot")
-      .evaluate((el) => el.scrollWidth === el.clientWidth),
-  );
+  await checkSponsor("hold");
   await page.screenshot({ path: output + "/measurement-mobile.png" });
-  await page.locator("#correct").click();
-  assert.equal(await text("#observed"), "8.0 s");
-  assert.equal(await text("#billing-stage"), "Watch times match");
+  await next.click();
+  await checkSponsor("closing");
+  assert.equal(await text(".sr-observed"), "8.0 s");
+  assert.equal(await text("#sponsor-title"), "Watch times match");
   assert.equal(await text("#issued"), "40");
+  assert.ok(await page.locator(".sr-receipt").isHidden());
+  await page.keyboard.press("Escape");
+  await page.locator("#report").click();
+  await page.locator("#billing-tab").click();
+  await checkSponsor("closing");
+  await next.click();
+  await checkSponsor("ready");
   await page.setViewportSize({ width: 1440, height: 960 });
-  assert.equal(await text("#collect"), "Simulate payment · $1.00");
-  await page.locator("#collect").click();
-  assert.equal(await text("#payout"), "Simulate payout · $0.80");
+  assert.equal(await text(".sr-next"), "Simulate payment · $1.00");
+  await next.click();
+  await checkSponsor("paid");
+  assert.equal(await text(".sr-next"), "Simulate payout · $0.80");
+  assert.equal(await text(".sr-fee"), "$0.20");
   await page.screenshot({ path: output + "/studio-payment.png" });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator("#payout").click();
-  assert.equal(await text("#billing-stage"), "Publisher payout simulated");
-  assert.equal(await text("#unbilled"), "$0.80");
-  assert.ok(
-    await page
-      .locator("#pilot")
-      .evaluate((el) => el.scrollWidth === el.clientWidth),
-  );
-  assert.ok(await page.locator("#collect").isHidden());
-  assert.ok(await page.locator("#payout").isHidden());
+  await next.click();
+  await checkSponsor("sent");
+  assert.equal(await text("#sponsor-title"), "Sage received $0.80");
+  assert.equal(await text(".sr-next"), "Done");
   await page.screenshot({ path: output + "/studio-payout-mobile.png" });
-  await page.locator("#review summary").click();
-  await page.locator("#refund-example").click();
-  assert.match(await text("#case-note"), /reverses .0.80/);
-  await page.locator("#dispute-example").click();
-  assert.match(await text("#case-note"), /evidence deadline/);
+  await page.locator(".sr-cases summary").click();
+  await page.locator(".sr-refund").click();
+  assert.match(await text(".sr-cases p"), /reverse .0.80/);
+  await page.locator(".sr-dispute").click();
+  assert.match(await text(".sr-cases p"), /evidence deadline/);
   await page.keyboard.press("Escape");
   await page.reload();
   await page.locator("#slot .play").waitFor();
@@ -912,6 +923,77 @@ try {
   await page.screenshot({ path: output + "/cinema-mobile.png" });
   await page.keyboard.press("Escape");
   assert.ok(await page.locator("#report").isVisible());
+  // The partner walkthrough follows the same receipt without a second watch.
+  await page.goto(server.url + "index.html?partner");
+  await page.locator("#player .play").waitFor();
+  assert.equal(await text("#balance"), "0");
+  assert.ok(await page.locator("#message").isDisabled());
+  assert.equal(await page.locator(".mt-grant").count(), 0);
+  assert.equal(await text("#player .reward"), "+40 credits · 4 replies");
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+    390,
+  );
+  await page.screenshot({ path: output + "/walkthrough-mobile.png" });
+  await page.setViewportSize({ width: 1360, height: 890 });
+  await page.screenshot({ path: output + "/walkthrough.png" });
+  const play = page.locator("#player .play");
+  await play.focus();
+  await page.keyboard.press("Enter");
+  const openReport = page.locator(".mt-grant button");
+  await openReport.waitFor({ timeout: 18000 });
+  assert.equal(await text("#balance"), "40");
+  assert.ok(await page.locator("#message").isEnabled());
+  assert.equal(await openReport.count(), 1);
+  const proof = JSON.parse(await text("#receipt"));
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: output + "/walkthrough-earned.png" });
+  await openReport.focus();
+  await page.keyboard.press("Enter");
+  await checkSponsor("hold");
+  assert.equal(await text(".sr-watch"), "8.0 s");
+  assert.ok(!(await sponsor.innerText()).includes("$"));
+  await page.keyboard.press("Enter");
+  await checkSponsor("closing");
+  await page.keyboard.press("Escape");
+  assert.ok(await openReport.evaluate((el) => el === document.activeElement));
+  await openReport.click();
+  await checkSponsor("closing");
+  await next.click();
+  await checkSponsor("ready");
+  await next.click();
+  await checkSponsor("paid");
+  await next.click();
+  await checkSponsor("sent");
+  const invoiceReady = page.waitForEvent("download");
+  await page.locator(".sr-invoice").click();
+  const invoice = JSON.parse(
+    await readFile(await (await invoiceReady).path(), "utf8"),
+  );
+  assert.equal(invoice.id, "demo-" + proof.receiptId.slice(-8));
+  assert.equal(invoice.completed, 1);
+  assert.equal(invoice.credits, 40);
+  assert.equal(invoice.grossMicros, 1000000);
+  assert.equal(invoice.publisherMicros, 800000);
+  assert.equal(invoice.feeMicros, 200000);
+  assert.ok(!JSON.stringify(invoice).includes(proof.sessionId));
+  await next.click();
+  assert.equal(await text("#balance"), "40");
+  await page.locator("#message").fill("What did that cost?");
+  await page.locator("#send").click();
+  assert.equal(await text("#balance"), "30");
+  await openReport.click();
+  await checkSponsor("sent");
+  await page.keyboard.press("Escape");
+  await page.locator("#developer").click();
+  await page.locator("#replay").click();
+  assert.match(await text("#replay-note"), /receipt_used/);
+  assert.equal(await text("#balance"), "30");
+  assert.equal(await openReport.count(), 1);
+  await page.locator("#reset").click();
+  assert.equal(await text("#balance"), "0");
+  assert.equal(await openReport.count(), 0);
+  assert.equal(await adStatus(), "idle");
   assert.deepEqual(errors, []);
   assert.ok(network.length >= 1);
   assert.ok(network.every((url) => url.startsWith(server.url)));
@@ -952,6 +1034,8 @@ try {
       "publisher SDK teardown, campaign export and mobile import",
       "pilot delivery, cohort contribution and mobile goal projection",
       "test invoice issuance and empty mobile billing state",
+      "cinema and chat share the corrected report, link expiry, payment and payout simulation",
+      "one partner film funds four replies and one invoice with a stable receipt",
     ],
     requests: network,
     errors,

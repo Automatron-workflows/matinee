@@ -108,7 +108,7 @@ network served the message. See [SECURITY.md](SECURITY.md).
 The demo host uses:
 
 ```text
-starting balance  10
+starting balance  10 in the ordinary chat, 0 with ?partner
 reply cost        10
 watch reward      40
 session cap       3 watches

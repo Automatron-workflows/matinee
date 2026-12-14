@@ -43,6 +43,15 @@ number of affordable replies give the balance context. The film pauses
 while this view is open. Once both allowances are exhausted, the composer
 offers Start over and restores keyboard focus to the fresh input.
 
+## Partner walkthrough
+
+The partner chat starts at zero so the first credited film buys exactly four
+replies. The grant opens a sponsor report for that same watch. A short
+filmstrip shows the 1.8 seconds missing from the provider account. A corrected
+report fills the gap. The payment action waits until the first link expires.
+The split appears after payment. Returning to chat preserves the balance.
+The studio opens the same report from cinema view after its own watch.
+
 ## The film
 
 The working film is an 8 second fictional spot for **Still**, a focus app. It

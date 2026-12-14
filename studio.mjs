@@ -8,7 +8,12 @@ import {
   compareCohorts,
   invoiceSummary,
 } from "./src/pilot.mjs";
-import { film, pilotCampaign } from "./examples/campaign.mjs";
+import { showSponsorReport, downloadJSON as download } from "./sponsor.mjs";
+import {
+  film,
+  pilotCampaign,
+  screeningCampaign,
+} from "./examples/campaign.mjs";
 
 const $ = (id) => document.getElementById(id);
 const campaigns = new Map();
@@ -31,7 +36,10 @@ function cinema(enabled) {
 $("cinema").onclick = () => {
   const enabled = !document.body.classList.contains("cinema");
   cinema(enabled);
-  if (!enabled && selected.completed) $("report").focus();
+  if (!enabled && selected.completed) {
+    $("report").focus();
+    if (selected === betaRecord) showSponsorReport(selected.receipt);
+  }
 };
 document.addEventListener("keydown", (event) => {
   if (
@@ -105,6 +113,7 @@ function select(id) {
     creative: film,
     publisherId: pilotCampaign.publisherId,
     model,
+    rewardDetail: beta && terms.id === screeningCampaign.id ? "4 replies" : "",
     // Public demo issuer only. Production hosts supply their backend callback.
     async submit(claim, { signal }) {
       const receipt = await issueReceipt(claim);
@@ -159,7 +168,6 @@ function add(input, active = false) {
     invoices: [],
     settled: 0,
     payment: null,
-    corrected: false,
   });
   $("campaign").add(new Option(terms.name, terms.id));
   select(terms.id);
@@ -235,18 +243,6 @@ $("export").onclick = () => {
   pauseFilm();
   download(selected.terms.id, selected.terms);
 };
-
-function download(filename, data) {
-  const link = document.createElement("a");
-  link.download = filename + ".json";
-  link.href = URL.createObjectURL(
-    new Blob([JSON.stringify(data, null, 2)], {
-      type: "application/json",
-    }),
-  );
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
 
 $("import").onclick = () => {
   pauseFilm();
@@ -355,25 +351,6 @@ function renderBilling() {
         "Waiting for at least $0.50 with whole cents for both parties. Small invoices carry forward.";
     }
   }
-  const compare = selected === betaRecord && !!plan && !pending && !paid;
-  const mismatch = compare && !selected.corrected;
-  $("comparison-film").hidden = !compare;
-  $("billing").querySelector("dl").hidden = compare;
-  $("correct").hidden = !mismatch;
-  if (compare) {
-    $("comparison-film").classList.toggle("mismatch", mismatch);
-    $("observed").textContent = mismatch ? "6.2 s" : "8.0 s";
-    $("billing-stage").textContent = mismatch
-      ? "Payment on hold"
-      : "Watch times match";
-    $("unbilled-count").textContent = mismatch
-      ? "1 watch · 1.8 seconds unconfirmed"
-      : "1 watch · Sage $0.80 · Matinee $0.20";
-    $("billing-note").textContent = mismatch
-      ? "The test report is short. Payment waits for a match. Your credits stay available."
-      : "The corrected test report confirms the full watch.";
-    $("collect").hidden = mismatch;
-  }
   $("invoices").replaceChildren();
   for (const invoice of invoices) {
     const button = document.createElement("button");
@@ -404,14 +381,9 @@ $("dispute-example").onclick = () => {
 };
 function advanceBilling() {
   renderBilling();
-  const next = ["correct", "collect", "payout"].find((id) => !$(id).hidden);
+  const next = ["collect", "payout"].find((id) => !$(id).hidden);
   (next ? $(next) : $("invoices").firstElementChild).focus();
 }
-$("correct").onclick = () => {
-  if ($("correct").hidden) return;
-  selected.corrected = true;
-  advanceBilling();
-};
 $("collect").onclick = () => {
   if ($("collect").hidden) return;
   const batch = collectionPlan(selected.invoices.slice(selected.settled));
@@ -425,7 +397,12 @@ $("payout").onclick = () => {
   selected.payment.sent = true;
   advanceBilling();
 };
-$("billing-tab").onclick = renderBilling;
+$("billing-tab").onclick = () => {
+  if (selected === betaRecord && selected.receipt) {
+    $("pilot").close();
+    showSponsorReport(selected.receipt);
+  } else renderBilling();
+};
 $("issue").onclick = () => {
   const { terms, invoices } = selected;
   const count = unbilledCount();
@@ -506,17 +483,6 @@ if (beta) {
   document.querySelector("main .fine").textContent =
     "Closed beta simulation · $1 per watch. No money moves. Reload to reset.";
 }
-add(
-  beta
-    ? {
-        ...pilotCampaign,
-        id: "still-beta",
-        goal: 1,
-        pilot: { ...pilotCampaign.pilot, priceMicros: 1000000 },
-      }
-    : pilotCampaign,
-  true,
-);
-
+add(beta ? screeningCampaign : pilotCampaign, true);
 const betaRecord = beta ? selected : null;
 if (beta) cinema(true);

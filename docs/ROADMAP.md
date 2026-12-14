@@ -69,10 +69,11 @@
 ## Closed beta release gate
 
 The local rehearsal checks actual Chrome playback, holds collection for a
-mismatched report and releases it on correction. It compares a local processor
-statement with payment, refund, dispute and payout records. Next verify a
-separately collected measurement export against a pilot invoice. Exercise a
-late mismatch after a Checkout link has been issued and test link expiry.
+mismatched report and retires a shared Checkout link after a late correction.
+A replacement requires matching evidence and confirmed expiry. A payment
+during retirement goes to operator review. The rehearsal compares local
+processor records with payment, refund, dispute and payout history.
+Next verify a separately collected measurement export against a pilot invoice.
 When external testing is approved, run one hosted onboarding and payment in an isolated
 Stripe sandbox with a consenting publisher. Reconcile the destination transfer
 and payout against Stripe, then rehearse an expired Checkout, a delayed failure,

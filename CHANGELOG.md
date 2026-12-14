@@ -2,6 +2,12 @@
 
 ## Closed beta preview
 
+* Added a partner chat starting at zero. One credited film opens the same
+  sponsor report as the cinema demo. The report explains the hold, correction,
+  link expiry, simulated payment and publisher payout.
+* Retire affected Checkout links even after measurement recovers. Persist
+  retries and require review for payments received during retirement.
+
 * Added transactional watch timing checks, signed report history, separate
   report verification keys and a measurement hold before collection.
 * Added local financial statement comparison and campaign totals that count

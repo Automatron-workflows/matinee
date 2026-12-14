@@ -17,6 +17,8 @@ for (const file of [
   "studio.html",
   "studio.css",
   "studio.mjs",
+  "sponsor.mjs",
+  "sponsor.css",
   "hosts.html",
   "hosts.css",
   "hosts.mjs",

@@ -41,8 +41,8 @@ npm run build:site
 ```
 
 `scripts/build-site.mjs` is an explicit allowlist. The site contains only
-`index.html`, `styles.css`, `app.mjs`, `hosts.html`, `hosts.css`, `hosts.mjs`,
-`src/`, `examples/` and the local assets: mark, social card, film and poster.
+the chat, Studio, sponsor report, host illustrations, their browser modules,
+the license and local assets. The recordings stay in the repository.
 It does not copy the tests, docs, node modules or private data. Keep the
 allowlist current when adding a runtime module or a film asset.
 

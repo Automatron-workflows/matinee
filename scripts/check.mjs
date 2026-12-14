@@ -27,11 +27,16 @@ const required = [
   "assets/demo-mobile.png",
   "assets/matinee-demo.mp4",
   "assets/matinee-studio.mp4",
+  "assets/matinee-partner.mp4",
+  "assets/partner.png",
+  "assets/partner-mobile.png",
   "assets/hosts.png",
 ];
 
 const campaignFiles = [
   "studio.mjs",
+  "sponsor.mjs",
+  "sponsor.css",
   "src/publisher.mjs",
   "src/campaign.mjs",
   "examples/campaign.mjs",

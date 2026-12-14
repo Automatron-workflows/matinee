@@ -10,6 +10,7 @@
     <title>Campaign studio · Matinee</title>
     <link rel="icon" href="assets/mark.svg" />
     <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="sponsor.css" />
     <script type="module" src="studio.mjs"></script>
   </head>
   <body>
@@ -208,20 +209,7 @@
             <dd id="inventory"></dd>
           </div>
         </dl>
-        <div id="comparison-film" hidden>
-          <div class="reading">
-            <span>Publisher watch</span><time>8.0 s</time>
-          </div>
-          <div class="frames" aria-hidden="true"></div>
-          <div class="reading">
-            <span>Provider visibility</span><time id="observed"></time>
-          </div>
-          <div class="frames measured" aria-hidden="true"></div>
-        </div>
         <p id="billing-note" role="status"></p>
-        <button class="primary" id="correct" hidden>
-          Load corrected test report
-        </button>
         <button class="primary" id="issue">Issue test invoice</button>
         <button class="primary" id="collect" hidden>Simulate payment</button>
         <button class="primary" id="payout" hidden>Simulate payout</button>

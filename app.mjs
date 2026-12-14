@@ -1,4 +1,5 @@
 import { stillAd } from "./examples/still-ad.mjs";
+import { showSponsorReport } from "./sponsor.mjs";
 import { registerMatinee } from "./src/element.mjs";
 import {
   assertValidClaim,
@@ -18,7 +19,9 @@ import {
 
 registerMatinee();
 
-const START_BALANCE = 10;
+const partner = new URLSearchParams(location.search).has("partner");
+const START_BALANCE = partner ? 0 : 10;
+document.body.classList.toggle("partner", partner);
 const MESSAGE_COST = 10;
 const MAX_ADS = 3;
 
@@ -188,8 +191,21 @@ function renderThread({ scroll = false } = {}) {
       row.className = "mt-system";
       row.dataset.tone = message.tone ?? "credit";
       row.textContent = message.body;
-      row.setAttribute("aria-label", message.body);
-      row.title = message.body;
+      if (message.filmReceipt) {
+        row.classList.add("mt-grant");
+        const report = document.createElement("button");
+        report.type = "button";
+        report.setAttribute("aria-haspopup", "dialog");
+        report.textContent = "View sponsor report";
+        report.onclick = () => {
+          if (el.player.status === "playing") el.player.pause("user");
+          showSponsorReport(message.filmReceipt);
+        };
+        row.append(report);
+      } else {
+        row.setAttribute("aria-label", message.body);
+        row.title = message.body;
+      }
       el.thread.append(row);
       continue;
     }
@@ -231,6 +247,8 @@ function renderBalance() {
     el.message.placeholder = el.placement.hidden
       ? COPY.restore
       : "Watch to earn 40 credits";
+    if (partner && !el.placement.hidden)
+      el.message.placeholder = "10 credits needed for a reply";
     if (!left) el.message.placeholder = "Session limit reached";
   }
   el.message.disabled = locked;
@@ -411,8 +429,18 @@ async function onClaim(claim) {
         ],
         { duration: 650, easing: "ease-out" },
       );
-    el.announcer.textContent = COPY.credited;
-    appendMessage("system", COPY.credited, { tone: "credit" });
+    const filmReceipt = partner && format === "film" ? nextReceipt : null;
+    const resultText = filmReceipt
+      ? "+" +
+        nextReceipt.reward +
+        " credits · " +
+        nextReceipt.reward / MESSAGE_COST +
+        " replies"
+      : COPY.credited;
+    el.announcer.textContent = filmReceipt
+      ? COPY.credited + " Four replies added."
+      : COPY.credited;
+    appendMessage("system", resultText, { tone: "credit", filmReceipt });
     if (remainingAds(ledger, MAX_ADS) === 0) {
       addTrace("session:cap", `${MAX_ADS} of ${MAX_ADS}`);
       appendMessage("system", COPY.cap);
@@ -531,7 +559,7 @@ el.credits.addEventListener("click", () => {
 });
 el.restart.addEventListener("click", () => {
   reset();
-  el.message.focus({ preventScroll: true });
+  (partner ? el.placement : el.message).focus({ preventScroll: true });
   el.announcer.textContent = `New session. ${START_BALANCE} ${MODEL} credits available.`;
 });
 el.copy.addEventListener("click", copyReceipt);

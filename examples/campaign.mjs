@@ -23,3 +23,11 @@ export const pilotCampaign = defineCampaign({
   id: "still-pilot",
   pilot: { providerId: "synthetic", priceMicros: 20000, feeBps: 2000 },
 });
+
+// One fictional dollar makes the entire collection visible in one screening.
+export const screeningCampaign = defineCampaign({
+  ...pilotCampaign,
+  id: "still-beta",
+  goal: 1,
+  pilot: { ...pilotCampaign.pilot, priceMicros: 1000000 },
+});

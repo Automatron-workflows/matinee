@@ -2,13 +2,26 @@
 
 **A sponsored film between turns.**
 
-Matinee is a working reference for earning model credits in a chat. Play an
-8 second film, see 40 Sage Mini credits arrive, then spend 10 on a scripted
-reply. The sponsor and credits are fictional.
+Watch the Still film for eight seconds. Earn 40 Sage Mini credits, enough for
+four replies. See how the sponsor pays for the same watch. The sponsor,
+credits, measurement reports and payments are fictional.
 
-[Watch the 18 second walkthrough](assets/matinee-demo.mp4) · [Run the interactive demo](#run-it-locally)
+[Watch the partner walkthrough](assets/matinee-partner.mp4) · [Run it locally](#run-it-locally) · [Mobile preview](assets/partner-mobile.png)
 
-![The working demo: a simulated chat, a sponsored film card and a model scoped credit chip](assets/demo.png)
+![A Still film in the chat with the Sage Mini balance at zero](assets/partner.png)
+
+## Partner walkthrough
+
+After starting the local demo, open [the partner chat](http://127.0.0.1:4173/index.html?partner).
+Play the film and watch the balance move from 0 to 40. Choose **View sponsor
+report** beside the grant. Compare 8.0 seconds of playback with 6.2 seconds
+of reported visibility. The payment goes on hold. The credits stay available.
+
+Choose **Load corrected report**, then **Confirm test link expiry**. A new
+link covers that watch once. Simulate the $1 payment and the $0.80 payout
+to Sage. Matinee keeps $0.20 before processing costs. Download the test invoice
+or explore a refund or dispute. Return to the chat and spend 10 credits on a
+scripted reply. The report stays with the original grant until reset.
 
 [Read the protocol](docs/PROTOCOL.md) · [Host previews](https://automatron-workflows.github.io/matinee/hosts.html)
 · [Inline placements](docs/PLACEMENTS.md) · [Integrate the component](docs/INTEGRATION.md)
@@ -20,16 +33,10 @@ reply. The sponsor and credits are fictional.
 
 [Watch the studio walkthrough](assets/matinee-studio.mp4) · [Try the billing demo](http://127.0.0.1:4173/studio.html?beta)
 
-Start the local demo and play the film. Choose **Review delivery** to return
-to the studio. Open **Delivery & billing**, then
-**Billing**. Issue the test invoice. Compare eight seconds of playback with
-6.2 seconds of reported visibility. Choose **Load corrected test report** to
-release the simulated hold, then simulate payment and payout.
-This example uses a fictional $1 watch so you can see the full exchange in
-eight seconds of playback. Sage receives $0.80 in the simulation. The remaining
-$0.20 is the platform share before processing costs. Open **Explore a refund
-or dispute** to compare the two outcomes. The scenarios leave the invoice
-and credits unchanged. Press Escape to exit cinema view. Reload to reset.
+In the closed beta demo, play the film and choose **Review delivery**.
+The same report opens directly from cinema view. Reopen it from
+**Delivery & billing** under **Billing**. Reload to reset the simulation.
+Each demo runs independently in memory.
 
 Open [Campaign studio](http://127.0.0.1:4173/studio.html) after starting the
 [local demo](#run-it-locally). Choose **New campaign**, enter a completion goal
@@ -90,7 +97,9 @@ a service credential, session cookie or provider key.
 
 Independent mode checks watch timing across reservations in the same publisher
 session. It holds Checkout until the provider report matches each invoice in
-the collection. The [operator guide](docs/VERIFIER.md#offline-financial-reconciliation)
+the collection. A later mismatch retires the shared link. A payment received
+during retirement stays recorded for [operator review](docs/VERIFIER.md#closing-an-issued-checkout-link).
+The [operator guide](docs/VERIFIER.md#offline-financial-reconciliation)
 explains how to compare a normalized local statement with payment, refund,
 dispute and payout records. The comparison runs with read only database access
 and requires no Stripe connection.
@@ -321,8 +330,9 @@ The verifier, ledger and wallet together refuse the following cases.
 - a session beyond its cap (`session_cap`)
 - a spend below zero (`insufficient_credits`)
 
-The demo starts at 10 credits, charges 10 per reply, rewards 40 credits per
-8 second watch and caps the session at 3 watches. Credits are scoped to
+The ordinary chat starts at 10 credits. The partner walkthrough starts at
+zero. Both charge 10 per reply, reward 40 credits per
+8 second watch and cap the session at 3 watches. Credits are scoped to
 **Sage Mini** in the demo. **Replay the last receipt** proves the second credit
 is refused while the balance stays unchanged.
 
@@ -389,6 +399,8 @@ server/index.mjs       Node HTTP verifier example
 index.html             working host app, How it works and Developer dialogs
 app.mjs                demo host state and DOM
 styles.css             page, app shell and film card styles
+sponsor.mjs            shared local sponsor report for the chat and studio
+sponsor.css            report layout, filmstrips and payment split
 hosts.html             illustrative host previews, not the working demo
 hosts.css              host windows, Before and After cards
 hosts.mjs              host selector and comparison state
