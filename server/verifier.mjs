@@ -9,30 +9,44 @@ import { issueReceipt, verifyReceipt } from "../src/issuer.mjs";
 
 export const DEFAULT_MAX_ADS = 3;
 
+// Longer than claim freshness plus the permitted clock skew. A receipt from
+// the previous session is always stale by the time its history is discarded.
+export const SESSION_IDLE_MS = 30 * 60 * 1000;
+
 /**
- * An in memory session store.
- *
- * Node runs one JavaScript thread, so a synchronous read, check and write is
- * atomic here. A production deployment must replace this with a transactional
- * store keyed by session, with durable rows for used receipts, nonces and caps.
- *
- * @returns {{
- *   read: (sessionId: string) => { ledger: import("../src/protocol.mjs").LedgerState, nonces: string[] } | undefined,
- *   write: (sessionId: string, session: { ledger: import("../src/protocol.mjs").LedgerState, nonces: string[] }) => void,
- *   has: (sessionId: string) => boolean,
- * }}
+ * @typedef {{ledger: import("../src/protocol.mjs").LedgerState,
+ *   nonces: readonly string[], expiresAt: number}} Session
+ * @typedef {(current: Session | undefined, at: number) => Session} Update
+ * @typedef {{transact: (id: string, update: Update) => Session | Promise<Session>}} SessionStore
  */
-export function createSessionStore() {
+
+/**
+ * An in memory example. A store serializes updates per session and commits
+ * only on success. The synchronous callback runs after signature verification.
+ * Reads and results are independent snapshots, including nested ledger entries.
+ */
+export function createSessionStore(now = Date.now) {
   const sessions = new Map();
+  function read(id, at = now()) {
+    const session = sessions.get(id);
+    if (session && at < session.expiresAt) return structuredClone(session);
+  }
   return {
-    read(sessionId) {
-      return sessions.get(sessionId);
-    },
-    write(sessionId, session) {
-      sessions.set(sessionId, session);
-    },
-    has(sessionId) {
-      return sessions.has(sessionId);
+    read,
+    has: (id) => read(id) !== undefined,
+    /** @param {string} id @param {Update} update */
+    transact(id, update) {
+      const at = now();
+      const next = update(read(id, at), at);
+      const snapshot = structuredClone(next);
+      // Successful writes move to the tail in expiry order.
+      for (const [key, value] of sessions) {
+        if (value.expiresAt > at) break;
+        sessions.delete(key);
+      }
+      sessions.delete(id);
+      sessions.set(id, snapshot);
+      return next;
     },
   };
 }
@@ -48,28 +62,37 @@ export function createSessionStore() {
  *   ads: readonly import("../src/protocol.mjs").AdDefinition[],
  *   secret: string,
  *   maxAds?: number,
- *   store?: ReturnType<typeof createSessionStore>,
+ *   verifyCompletion?: import("./completion-proof.mjs").VerifyCompletion,
+ *   store?: SessionStore,
  *   now?: () => number,
  * }} options
  */
 export function createMatineeVerifier({
   ads,
   secret,
+  verifyCompletion,
   maxAds = DEFAULT_MAX_ADS,
-  store = createSessionStore(),
   now = Date.now,
+  store = createSessionStore(now),
 }) {
   if (!secret || typeof secret !== "string")
     throw new Error(
       "A server secret is required. Set MATINEE_SERVER_SECRET for the verifier.",
     );
+  if (typeof store?.transact !== "function")
+    throw new TypeError(
+      "The session store must implement transact(id, update).",
+    );
+  if (verifyCompletion !== undefined && typeof verifyCompletion !== "function")
+    throw new TypeError("verifyCompletion must be a function.");
   const adById = new Map(ads.map((ad) => [ad.id, ad]));
 
   /**
    * @param {unknown} claim
+   * @param {unknown} [proof]
    * @returns {Promise<{ ok: true, receipt: import("../src/protocol.mjs").CreditReceipt } | { ok: false, code: string, message: string }>}
    */
-  async function issue(claim) {
+  async function issue(claim, proof) {
     try {
       const ad =
         claim && typeof claim === "object" ? adById.get(claim.adId) : undefined;
@@ -79,6 +102,17 @@ export function createMatineeVerifier({
           "The claim belongs to an unknown sponsored film.",
         );
       assertValidClaim(claim, ad, now());
+      if (verifyCompletion) {
+        claim = Object.freeze({ ...claim });
+        if (proof == null || (await verifyCompletion(claim, proof)) !== true)
+          return {
+            ok: false,
+            code: "proof_invalid",
+            message: "A valid completion proof is required.",
+          };
+        // Provider verification may take time. Check freshness again before issuance.
+        assertValidClaim(claim, ad, now());
+      }
       const receipt = await issueReceipt(claim, secret, now());
       await verifyReceipt(receipt, secret);
       return { ok: true, receipt };
@@ -90,9 +124,7 @@ export function createMatineeVerifier({
   }
 
   /**
-   * Credit a verified receipt exactly once. The read, nonce check, signature
-   * check and write happen in one synchronous section, so a rejected credit
-   * leaves the session unchanged.
+   * Verify first, then serialize the checks and ledger update per session.
    *
    * @param {unknown} receipt
    * @returns {Promise<{ ok: true, balance: number, adsWatched: number, receiptId: string, state: import("../src/protocol.mjs").LedgerState } | { ok: false, code: string, message: string }>}
@@ -111,35 +143,40 @@ export function createMatineeVerifier({
           "The receipt belongs to an unknown sponsored film.",
         );
       await verifyReceipt(receipt, secret);
-      const sessionId = receipt.sessionId;
-      const session = store.read(sessionId) ?? {
-        ledger: createLedger(0),
-        nonces: [],
-      };
-      if (session.ledger.usedReceipts.includes(receipt.receiptId))
-        throw new MatineeError(
-          "receipt_used",
-          "This receipt has already been credited.",
-        );
-      if (session.nonces.includes(receipt.nonce))
-        throw new MatineeError(
-          "claim_invalid",
-          "The completion nonce was already used.",
-        );
-      const result = creditReceipt(session.ledger, receipt, ad, {
-        maxAds,
-        now: now(),
-      });
-      store.write(sessionId, {
-        ledger: result.state,
-        nonces: [...session.nonces, receipt.nonce],
-      });
+      const { ledger } = await store.transact(
+        receipt.sessionId,
+        (current, at) => {
+          const { ledger, nonces } = current ?? {
+            ledger: createLedger(0),
+            nonces: [],
+          };
+          if (ledger.usedReceipts.includes(receipt.receiptId))
+            throw new MatineeError(
+              "receipt_used",
+              "This receipt has already been credited.",
+            );
+          if (nonces.includes(receipt.nonce))
+            throw new MatineeError(
+              "claim_invalid",
+              "The completion nonce was already used.",
+            );
+          const result = creditReceipt(ledger, receipt, ad, {
+            maxAds,
+            now: at,
+          });
+          return {
+            ledger: result.state,
+            nonces: [...nonces, receipt.nonce],
+            expiresAt: at + SESSION_IDLE_MS,
+          };
+        },
+      );
       return {
         ok: true,
-        balance: result.state.balance,
-        adsWatched: result.state.adsWatched,
+        balance: ledger.balance,
+        adsWatched: ledger.adsWatched,
         receiptId: receipt.receiptId,
-        state: result.state,
+        state: ledger,
       };
     } catch (error) {
       if (isMatineeError(error))

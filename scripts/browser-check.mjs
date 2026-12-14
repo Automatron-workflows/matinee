@@ -2,7 +2,7 @@
 // locally, runs the complete watch and credit flow, and inspects the host
 // previews and the 390 pixel layouts. No external site is visited.
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import { startServer } from "./serve.mjs";
 
@@ -96,16 +96,20 @@ try {
     };
   });
   assert.equal(adChrome.sponsor, "Still");
+  assert.equal(await text("#player .sponsor"), "Sponsored · Still");
+  assert.equal(await text("#player .reward"), "+40 credits · 4 replies");
   assert.equal(adChrome.duration, "0:08");
-  assert.match(adChrome.playLabel, /Earn 40 credits/);
+  assert.match(adChrome.playLabel, /Earn 40 credits · 4 replies/);
 
   const visibleText = await page.evaluate(() => {
     const clone = document.querySelector("main")?.cloneNode(true);
     if (!clone) return "";
-    clone.querySelectorAll(".mt-sr-only").forEach((node) => node.remove());
+    clone
+      .querySelectorAll(".mt-sr-only, [hidden]")
+      .forEach((node) => node.remove());
     return clone.textContent?.replace(/\s+/g, "") ?? "";
   });
-  assert.equal(visibleText, "matinee10");
+  assert.equal(visibleText, "matineeSageMini·10credits");
 
   const firstView = await page.evaluate(() => ({
     title: document.title,
@@ -191,6 +195,16 @@ try {
   );
   assert.match(await text("#thread"), /10 credits per reply/);
 
+  await page.locator("#dismiss").click();
+  assert.equal(
+    await page.locator("#send").getAttribute("aria-label"),
+    "Show sponsored placement",
+  );
+  await page.locator("#send").click();
+  assert.equal(await adStatus(), "idle");
+  assert.equal(await page.locator("#player").isVisible(), true);
+  assert.equal(await text("#balance"), "0");
+
   await page.locator("#send").click();
   await page.waitForFunction(
     () =>
@@ -207,6 +221,22 @@ try {
   );
   assert.equal((await videoState()).paused, false);
 
+  assert.equal(
+    await page.locator("#player video").evaluate((v) => v.muted),
+    true,
+  );
+  await adAction("mute");
+  assert.equal(
+    await page.locator("#player video").evaluate((v) => v.muted),
+    false,
+  );
+  await adAction("mute");
+  await page.waitForFunction(
+    () => document.querySelector("#player").elapsedMs > 1100,
+  );
+  const countdown = await text("#player .tag");
+  assert.match(countdown, /^0:0[1-7]$/);
+  await page.screenshot({ path: `${output}/desktop-playing.png` });
   await adAction("pause");
   await page.waitForFunction(
     () =>
@@ -214,6 +244,9 @@ try {
       "paused",
   );
   assert.equal((await videoState()).paused, true);
+  const pausedClock = await text("#player .tag");
+  await page.waitForTimeout(1100);
+  assert.equal(await text("#player .tag"), pausedClock);
   await adAction("resume");
   await page.waitForFunction(
     () =>
@@ -240,6 +273,21 @@ try {
   await page.locator("#app").scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${output}/desktop-completed.png` });
 
+  await page.locator("#credits").click();
+  assert.equal(await text("#wallet-total"), "40");
+  assert.equal(await text("#wallet-start"), "10");
+  assert.equal(await text("#wallet-earned"), "+40");
+  assert.equal(await text("#wallet-spent"), "−10");
+  assert.match(await text("#wallet-replies"), /4 replies available/);
+  assert.match(await text("#wallet-remaining"), /2 of 3/);
+  assert.doesNotMatch(await text("#credits-dialog"), /What does a reply cost/);
+  await page.screenshot({ path: `${output}/credit-activity.png` });
+  await page.keyboard.press("Escape");
+
+  await page.locator("#dismiss").click();
+  assert.equal(await text("#balance"), "40");
+  assert.equal(await page.locator("#player").isVisible(), false);
+
   // The receipt and trace are optional detail behind Developer.
   await page.locator("#developer").scrollIntoViewIfNeeded();
   await page.locator("#developer").click();
@@ -260,6 +308,7 @@ try {
   assert.equal(replayRejected, true);
 
   await page.locator("#reset").click();
+  assert.equal(await page.locator("#player").isVisible(), true);
   assert.equal(await text("#balance"), "10");
   assert.equal(
     await page.evaluate(
@@ -313,6 +362,27 @@ try {
   await page.locator("#app").scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${output}/mobile-demo.png` });
 
+  // Dismiss an active watch with the keyboard and recover without autoplay.
+  await page.locator("#player .play").click();
+  await page.waitForFunction(
+    () => document.querySelector("#player").elapsedMs > 250,
+  );
+  await page.locator("#dismiss").press("Enter");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "restore");
+  assert.equal(await page.locator("#player").isVisible(), false);
+  assert.equal((await videoState()).paused, true);
+  assert.equal(
+    await page.locator("#player").evaluate((card) => card.elapsedMs),
+    0,
+  );
+  assert.equal(await page.locator("#replay").isDisabled(), true);
+  assert.equal(await page.locator("#message").isEnabled(), true);
+  await page.screenshot({ path: `${output}/mobile-dismissed.png` });
+  await page.keyboard.press("Enter");
+  assert.equal(await page.locator(".mt-ad:focus").count(), 1);
+  assert.equal(await adStatus(), "idle");
+  assert.equal(await text("#balance"), "10");
+
   // Leaving the viewport pauses the clock. It does not auto resume.
   await page.setViewportSize({ width: 390, height: 320 });
   await page.locator("matinee-card").scrollIntoViewIfNeeded();
@@ -354,6 +424,226 @@ try {
   assert.equal(await page.locator(".mt-creative-logo").count(), 0);
   await page.locator("#app").scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${output}/desktop-formats.png` });
+
+  // Every disclosure pauses playback and returns keyboard focus.
+  for (const id of ["credits", "why", "transcript", "how", "developer"]) {
+    await adAction("start");
+    await page.waitForFunction(
+      () => document.querySelector("#player").elapsedMs > 100,
+    );
+    await page.locator(`#${id}`).click();
+    assert.equal(await adStatus(), "paused");
+    if (id === "why") assert.match(await text("#why-dialog"), /no targeting/);
+    if (id === "transcript")
+      assert.match(await text("#film-lines"), /still.example/);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.evaluate(() => document.activeElement.id), id);
+    assert.equal(await adStatus(), "paused");
+  }
+  await page.locator("#player").evaluate((card) => card.reset());
+  await page.locator("#player .play").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(
+    () => document.querySelector("#player").elapsedMs > 200,
+  );
+  await page.keyboard.press("Space");
+  assert.equal(await adStatus(), "paused");
+  await page.keyboard.press("Enter");
+  assert.equal(await adStatus(), "playing");
+  await page.locator("#player").evaluate((card) => {
+    card.disabled = true;
+  });
+  assert.equal(await adStatus(), "paused");
+  await page.locator("#player").evaluate((card) => {
+    card.disabled = false;
+    card.reset();
+  });
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [width, height] of [
+    [1366, 768],
+    [1280, 720],
+    [1280, 800],
+    [1024, 675],
+    [768, 720],
+    [640, 480],
+    [768, 1024],
+    [320, 640],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const geometry = await page.evaluate(() => {
+      const box = (selector) =>
+        document.querySelector(selector).getBoundingClientRect();
+      return (
+        document.documentElement.scrollWidth <= innerWidth &&
+        box(".mt-head-actions").right <= box("#app").right &&
+        box("#credits").right <= box("#how").left &&
+        box("#credits").right >= box("#balance").right &&
+        document.querySelector("#credits").scrollWidth <=
+          document.querySelector("#credits").clientWidth + 1 &&
+        box("#composer").bottom <= innerHeight &&
+        box("#player").bottom <= box("#messages").bottom &&
+        box("#player").top >= box("#messages").top &&
+        Math.abs(box("#player").width - box("#composer").width) < 2 &&
+        Math.abs(box("#player").width / box("#player").height - 16 / 9) <
+          0.02 &&
+        getComputedStyle(document.documentElement).scrollBehavior === "auto"
+      );
+    });
+    assert.ok(geometry, `Demo must fit at ${width}px`);
+    await page.screenshot({ path: `${output}/demo-${width}x${height}.png` });
+  }
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
+  // Headless Chrome keeps its tab visible. Exercise the browser event handler
+  // explicitly and check that returning to the page never resumes playback.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.reload();
+  await page.locator("#player .play").click();
+  await page.waitForFunction(
+    () => document.querySelector("#player").elapsedMs > 250,
+  );
+  const frozen = await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    const card = document.querySelector("#player");
+    card.resume();
+    return card.elapsedMs;
+  });
+  assert.equal(await adStatus(), "paused");
+  await page.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForTimeout(300);
+  assert.equal(await adStatus(), "paused");
+  assert.equal(
+    await page.locator("#player").evaluate((card) => card.elapsedMs),
+    frozen,
+  );
+  await adAction("resume");
+  await page.waitForFunction(
+    () => document.querySelector("#player").elapsedMs > 500,
+  );
+  const buffered = await page.locator("#player").evaluate((card) => {
+    card.shadowRoot.querySelector("video").dispatchEvent(new Event("waiting"));
+    return card.elapsedMs;
+  });
+  await page.waitForTimeout(350);
+  assert.equal(
+    await page.locator("#player").evaluate((card) => card.elapsedMs),
+    buffered,
+  );
+  await page.locator('button[data-format="logo"]').click();
+  assert.equal(await adStatus(), "idle");
+  assert.equal(await text("#balance"), "10");
+  assert.equal(
+    await page.locator("#player").evaluate((card) => card.elapsedMs),
+    0,
+  );
+
+  // A broken local film must never produce a timed fallback grant.
+  const broken = await browser.newPage();
+  await broken.goto(server.url);
+  await broken.locator("#player").evaluate((card) => {
+    card.setAttribute("src", "missing-film.mp4");
+    card.start();
+  });
+  await broken.locator("#player .notice").waitFor();
+  assert.match(await broken.locator("#player .notice").innerText(), /retry/);
+  assert.equal(
+    await broken.locator("#player").evaluate((card) => card.status),
+    "idle",
+  );
+  assert.equal(await broken.locator("#balance").innerText(), "10");
+  await broken.waitForTimeout(8200);
+  assert.equal(await broken.locator("#balance").innerText(), "10");
+  assert.equal(
+    await broken.locator("#player").evaluate((card) => card.claim),
+    null,
+  );
+  await broken.locator("#player").evaluate((card) => {
+    card.setAttribute("src", "assets/still-matinee.mp4");
+    card.start();
+  });
+  await broken.waitForFunction(
+    () => document.querySelector("#player").elapsedMs > 250,
+  );
+  await broken.locator("#player").evaluate((card) => {
+    card.reset();
+    const video = card.shadowRoot.querySelector("video");
+    video.play = () => Promise.reject(new Error("Playback denied"));
+    card.start();
+  });
+  await broken.locator("#player .notice").waitFor();
+  assert.equal(
+    await broken.locator("#player").evaluate((card) => card.claim),
+    null,
+  );
+  assert.equal(await broken.locator("#balance").innerText(), "10");
+  await broken.close();
+
+  // A real film plus two explicit static watches use the whole session.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.reload();
+  for (const [format, balance] of [
+    ["film", "50"],
+    ["image", "90"],
+    ["text", "130"],
+  ]) {
+    await page.locator(`button[data-format="${format}"]`).click();
+    await page.locator("#player .play").click();
+    await page.waitForFunction(
+      (expected) => document.querySelector("#balance").textContent === expected,
+      balance,
+      { timeout: 15000 },
+    );
+  }
+  assert.equal(
+    await page.locator("#player").evaluate((card) => card.disabled),
+    true,
+  );
+  assert.match(await text("#thread"), /Session limit reached/);
+  await adAction("replay");
+  assert.equal(await adStatus(), "completed");
+  assert.equal(await text("#balance"), "130");
+  for (let reply = 0; reply < 13; reply++) {
+    await page.locator("#message").fill("Reply");
+    await page.locator("#message").press("Enter");
+  }
+  assert.equal(await text("#balance"), "0");
+  assert.equal(await page.locator("#send").isDisabled(), true);
+  assert.equal(
+    await page.locator("#message").getAttribute("placeholder"),
+    "Session limit reached",
+  );
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.locator("#credits").click();
+  assert.equal(await text("#wallet-total"), "0");
+  assert.equal(await text("#wallet-earned"), "+120");
+  assert.equal(await text("#wallet-spent"), "−130");
+  assert.match(await text("#wallet-remaining"), /0 of 3/);
+  assert.ok(
+    await page
+      .locator("#credits-dialog")
+      .evaluate((dialog) => dialog.scrollWidth === dialog.clientWidth),
+  );
+  await page.keyboard.press("Escape");
+  await page.screenshot({ path: `${output}/exhausted.png` });
+  await page.locator("#restart").click();
+  assert.equal(await text("#balance"), "10");
+  assert.equal(await page.locator("#restart").isVisible(), false);
+  assert.equal(await page.evaluate(() => document.activeElement.id), "message");
+  assert.equal(await adStatus(), "idle");
+  assert.equal(
+    await page.locator("#player").getAttribute("data-format"),
+    "film",
+  );
+  assert.equal(await page.locator("#replay").isDisabled(), true);
 
   // Host previews: the same film in Claude, ChatGPT and Gemini style shells.
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -440,8 +730,270 @@ try {
   }));
   assert.equal(hostMobile.width, hostMobile.viewport);
   assert.ok(hostMobile.window <= hostMobile.viewport);
+  assert.ok(
+    await page.evaluate(
+      () =>
+        document.querySelector(".host-composer").getBoundingClientRect()
+          .right <=
+        document.querySelector(".host-window").getBoundingClientRect().right,
+    ),
+  );
   await page.screenshot({ path: `${output}/hosts-mobile.png` });
 
+  await page.setViewportSize({ width: 1360, height: 870 });
+  await page.goto(server.url + "studio.html");
+  await page.locator("#slot .play").waitFor();
+  await page.screenshot({ path: `${output}/studio.png` });
+  await page.locator("#new").click();
+  await page.locator("#name").fill("Morning test");
+  await page.locator("#amount").fill("60");
+  await page.locator("#target").fill("1");
+  await page.locator("#form .primary").click();
+  assert.equal(await text("#status"), "Paused");
+  assert.equal(await page.locator("matinee-card").count(), 1);
+  await page.locator("#toggle").click();
+  assert.equal(await text("#slot .reward"), "+60 credits");
+  await page.locator("#slot .play").click();
+  await page.waitForFunction(
+    () => document.querySelector("matinee-card").elapsedMs > 250,
+  );
+  await page.locator("#toggle").click();
+  assert.equal(await adStatus(), "paused");
+  await page.locator("#toggle").click();
+  assert.equal(await adStatus(), "paused");
+  await page.locator("#slot .paused-play").click();
+  await page.waitForFunction(
+    () => document.querySelector("#status").textContent === "Complete",
+    null,
+    { timeout: 15000 },
+  );
+  assert.equal(await text("#count"), "1");
+  assert.equal(await text("#issued"), "60");
+  assert.equal(await page.locator("#slot .complete-replay").isVisible(), false);
+  await page.locator("#receipt").click();
+  assert.match(await text("#detail-body"), /rcpt_/);
+  await page.keyboard.press("Escape");
+  await page.locator("#report").click();
+  assert.equal(await text("#proceeds"), "$0.016");
+  assert.equal(await text("#fee"), "$0.004");
+  assert.equal(await text("#total-credits"), "60");
+  await page.locator("#cohorts summary").click();
+  for (const [name, value] of Object.entries({
+    offerUsers: "2",
+    controlUsers: "1",
+    offerSubs: "2",
+    controlSubs: "1",
+    offerCosts: "0.010",
+    controlCosts: "0",
+  }))
+    await page.locator(`[name="${name}"]`).fill(value);
+  assert.match(await text("#lift"), /^\$0\.003 per eligible user/);
+  await page.screenshot({ path: `${output}/studio-report.png` });
+  await page.locator("#billing-tab").click();
+  assert.equal(await text("#unbilled"), "$0.02");
+  await page.locator("#issue").click();
+  assert.equal(await text("#unbilled"), "$0.00");
+  assert.equal(await page.locator("#issue").isDisabled(), true);
+  assert.match(await text("#invoices"), /demo-001/);
+  await page.screenshot({ path: `${output}/studio-billing.png` });
+  await page.keyboard.press("Escape");
+  const download = page.waitForEvent("download");
+  await page.locator("#export").click();
+  const file = await (await download).path();
+  await page.locator("#campaign").selectOption("still-pilot");
+  assert.equal(await text("#issued"), "0");
+  assert.equal(await page.locator("matinee-card").count(), 1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.locator("#slot .play").waitFor();
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+    390,
+  );
+  await page.screenshot({
+    path: `${output}/studio-mobile.png`,
+    fullPage: true,
+  });
+  await page.locator("#report").click();
+  assert.equal(await text("#proceeds"), "$0.00");
+  await page.locator("#forecast").click();
+  assert.equal(await text("#proceeds"), "$0.048");
+  assert.equal(await page.locator("#cohorts").isVisible(), false);
+  assert.ok(
+    await page
+      .locator("#pilot")
+      .evaluate((el) => el.scrollWidth === el.clientWidth),
+  );
+  await page.screenshot({ path: `${output}/studio-report-mobile.png` });
+  await page.locator("#billing-tab").click();
+  assert.equal(await text("#inventory"), "3");
+  assert.equal(await page.locator("#issue").isDisabled(), true);
+  assert.ok(
+    await page
+      .locator("#pilot")
+      .evaluate((el) => el.scrollWidth === el.clientWidth),
+  );
+  await page.screenshot({ path: `${output}/studio-billing-mobile.png` });
+  await page.keyboard.press("Escape");
+  await page.locator("#file").setInputFiles(file);
+  await page.waitForFunction(
+    () => document.querySelector("#title").textContent === "Morning test",
+  );
+  assert.equal(await text("#status"), "Paused");
+  assert.equal(await text("#issued"), "0");
+  assert.equal(await text("#reward"), "60 credits");
+
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto(server.url + "studio.html?beta");
+  await page.locator("#slot .play").waitFor();
+  await page.screenshot({ path: output + "/cinema.png" });
+  await page.locator("#slot .play").click();
+  await page.waitForFunction(
+    () => document.getElementById("count").textContent === "1",
+    null,
+    { timeout: 16000 },
+  );
+  assert.equal(await text("#counter"), "00:08");
+  assert.equal(await text("#cinema"), "Review delivery");
+  await page.locator("#cinema").click();
+  const sponsor = page.locator(".sponsor-report[open]");
+  const next = page.locator(".sr-next");
+  const checkSponsor = async (state) => {
+    await page
+      .locator('.sponsor-report[open][data-state="' + state + '"]')
+      .waitFor();
+    assert.ok(
+      await sponsor.evaluate((el) => el.scrollWidth === el.clientWidth),
+    );
+    assert.equal(await next.isVisible(), true);
+    assert.match(await text(".sr-foot"), /No money moves/);
+  };
+  await checkSponsor("hold");
+  assert.equal(await text(".sr-observed"), "6.2 s");
+  assert.equal(await text("#sponsor-title"), "Payment on hold");
+  assert.ok(await page.locator(".sr-receipt").isHidden());
+  await page.waitForTimeout(320);
+  await page.screenshot({ path: output + "/measurement-hold.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkSponsor("hold");
+  await page.screenshot({ path: output + "/measurement-mobile.png" });
+  await next.click();
+  await checkSponsor("closing");
+  assert.equal(await text(".sr-observed"), "8.0 s");
+  assert.equal(await text("#sponsor-title"), "Watch times match");
+  assert.equal(await text("#issued"), "40");
+  assert.ok(await page.locator(".sr-receipt").isHidden());
+  await page.keyboard.press("Escape");
+  await page.locator("#report").click();
+  await page.locator("#billing-tab").click();
+  await checkSponsor("closing");
+  await next.click();
+  await checkSponsor("ready");
+  await page.setViewportSize({ width: 1440, height: 960 });
+  assert.equal(await text(".sr-next"), "Simulate payment · $1.00");
+  await next.click();
+  await checkSponsor("paid");
+  assert.equal(await text(".sr-next"), "Simulate payout · $0.80");
+  assert.equal(await text(".sr-fee"), "$0.20");
+  await page.screenshot({ path: output + "/studio-payment.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await next.click();
+  await checkSponsor("sent");
+  assert.equal(await text("#sponsor-title"), "Sage received $0.80");
+  assert.equal(await text(".sr-next"), "Done");
+  await page.screenshot({ path: output + "/studio-payout-mobile.png" });
+  await page.locator(".sr-cases summary").click();
+  await page.locator(".sr-refund").click();
+  assert.match(await text(".sr-cases p"), /reverse .0.80/);
+  await page.locator(".sr-dispute").click();
+  assert.match(await text(".sr-cases p"), /evidence deadline/);
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await page.locator("#slot .play").waitFor();
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+    390,
+  );
+  assert.equal(
+    await page.evaluate(
+      () => getComputedStyle(document.documentElement).backgroundColor,
+    ),
+    "rgb(17, 18, 15)",
+  );
+  await page.screenshot({ path: output + "/cinema-mobile.png" });
+  await page.keyboard.press("Escape");
+  assert.ok(await page.locator("#report").isVisible());
+  // The partner walkthrough follows the same receipt without a second watch.
+  await page.goto(server.url + "index.html?partner");
+  await page.locator("#player .play").waitFor();
+  assert.equal(await text("#balance"), "0");
+  assert.ok(await page.locator("#message").isDisabled());
+  assert.equal(await page.locator(".mt-grant").count(), 0);
+  assert.equal(await text("#player .reward"), "+40 credits · 4 replies");
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+    390,
+  );
+  await page.screenshot({ path: output + "/walkthrough-mobile.png" });
+  await page.setViewportSize({ width: 1360, height: 890 });
+  await page.screenshot({ path: output + "/walkthrough.png" });
+  const play = page.locator("#player .play");
+  await play.focus();
+  await page.keyboard.press("Enter");
+  const openReport = page.locator(".mt-grant button");
+  await openReport.waitFor({ timeout: 18000 });
+  assert.equal(await text("#balance"), "40");
+  assert.ok(await page.locator("#message").isEnabled());
+  assert.equal(await openReport.count(), 1);
+  const proof = JSON.parse(await text("#receipt"));
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: output + "/walkthrough-earned.png" });
+  await openReport.focus();
+  await page.keyboard.press("Enter");
+  await checkSponsor("hold");
+  assert.equal(await text(".sr-watch"), "8.0 s");
+  assert.ok(!(await sponsor.innerText()).includes("$"));
+  await page.keyboard.press("Enter");
+  await checkSponsor("closing");
+  await page.keyboard.press("Escape");
+  assert.ok(await openReport.evaluate((el) => el === document.activeElement));
+  await openReport.click();
+  await checkSponsor("closing");
+  await next.click();
+  await checkSponsor("ready");
+  await next.click();
+  await checkSponsor("paid");
+  await next.click();
+  await checkSponsor("sent");
+  const invoiceReady = page.waitForEvent("download");
+  await page.locator(".sr-invoice").click();
+  const invoice = JSON.parse(
+    await readFile(await (await invoiceReady).path(), "utf8"),
+  );
+  assert.equal(invoice.id, "demo-" + proof.receiptId.slice(-8));
+  assert.equal(invoice.completed, 1);
+  assert.equal(invoice.credits, 40);
+  assert.equal(invoice.grossMicros, 1000000);
+  assert.equal(invoice.publisherMicros, 800000);
+  assert.equal(invoice.feeMicros, 200000);
+  assert.ok(!JSON.stringify(invoice).includes(proof.sessionId));
+  await next.click();
+  assert.equal(await text("#balance"), "40");
+  await page.locator("#message").fill("What did that cost?");
+  await page.locator("#send").click();
+  assert.equal(await text("#balance"), "30");
+  await openReport.click();
+  await checkSponsor("sent");
+  await page.keyboard.press("Escape");
+  await page.locator("#developer").click();
+  await page.locator("#replay").click();
+  assert.match(await text("#replay-note"), /receipt_used/);
+  assert.equal(await text("#balance"), "30");
+  assert.equal(await openReport.count(), 1);
+  await page.locator("#reset").click();
+  assert.equal(await text("#balance"), "0");
+  assert.equal(await openReport.count(), 0);
+  assert.equal(await adStatus(), "idle");
   assert.deepEqual(errors, []);
   assert.ok(network.length >= 1);
   assert.ok(network.every((url) => url.startsWith(server.url)));
@@ -451,13 +1003,22 @@ try {
       "inline sponsored film sits in the conversation",
       "four ad component formats on one contract",
       "model scoped credit chip",
+      "credit activity reconciles the wallet without showing messages",
+      "exhausted session can restart from the composer",
       "no side rail",
       "real video player with poster and playback",
       "usable object leads the page",
       "skip link and focus outline",
       "visible controls meet the 32 pixel review floor",
       "initial balance and locked composer",
-      "scripted reply spends one credit",
+      "dismissal clears partial time, preserves receipts and restores without autoplay",
+      "scripted reply spends ten credits",
+      "keyboard playback, sound, disable and dialog pause",
+      "missing film and denied playback give no credit",
+      "simulated visibility and buffering events suspend the clock",
+      "film, image and text share the session cap",
+      "reduced motion, compact screens and aligned composer",
+      "countdown follows playback and stops on pause",
       "pause and resume pause the film",
       "completion credits 40 once",
       "developer detail behind Developer",
@@ -469,6 +1030,12 @@ try {
       "host previews for Claude, ChatGPT and Gemini",
       "Before and After film comparison",
       "host previews at 390 pixels",
+      "campaign creation, pause, verified receipt and goal enforcement",
+      "publisher SDK teardown, campaign export and mobile import",
+      "pilot delivery, cohort contribution and mobile goal projection",
+      "test invoice issuance and empty mobile billing state",
+      "cinema and chat share the corrected report, link expiry, payment and payout simulation",
+      "one partner film funds four replies and one invoice with a stable receipt",
     ],
     requests: network,
     errors,

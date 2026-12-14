@@ -2,6 +2,8 @@ import { readFile, stat } from "node:fs/promises";
 
 const required = [
   "index.html",
+  "studio.html",
+  "studio.css",
   "hosts.html",
   "styles.css",
   "hosts.css",
@@ -13,15 +15,47 @@ const required = [
   "src/element.mjs",
   "server/index.mjs",
   "server/verifier.mjs",
+  "server/completion-proof.mjs",
   "examples/ad.json",
   "examples/still-ad.mjs",
   "assets/mark.svg",
   "assets/matinee-og.png",
   "assets/still-matinee.mp4",
   "assets/still-matinee.jpg",
+  "assets/still-sequence.jpg",
   "assets/demo.png",
+  "assets/demo-mobile.png",
+  "assets/matinee-demo.mp4",
+  "assets/matinee-studio.mp4",
+  "assets/matinee-partner.mp4",
+  "assets/partner.png",
+  "assets/partner-mobile.png",
   "assets/hosts.png",
 ];
+
+const campaignFiles = [
+  "studio.mjs",
+  "sponsor.mjs",
+  "sponsor.css",
+  "src/publisher.mjs",
+  "src/campaign.mjs",
+  "examples/campaign.mjs",
+  "server/campaigns.mjs",
+  "server/market.mjs",
+  "server/stripe.mjs",
+  "server/portal.mjs",
+  "server/portal.css",
+  "server/adjustments.mjs",
+  "server/settlement.mjs",
+  "server/checkout-holds.mjs",
+  "server/finance.mjs",
+  "server/reconcile.mjs",
+  "src/collection.mjs",
+  "server/serve-market.mjs",
+  "server/provider.mjs",
+  "src/pilot.mjs",
+];
+required.push(...campaignFiles);
 
 const failures = [];
 
@@ -38,9 +72,11 @@ if (Object.keys(packageJson.dependencies ?? {}).length > 0)
   failures.push("The package must not have runtime dependencies.");
 
 const sources = [
+  ...campaignFiles,
   "app.mjs",
   "hosts.mjs",
   "server/verifier.mjs",
+  "server/completion-proof.mjs",
   "server/index.mjs",
   "src/protocol.mjs",
   "src/issuer.mjs",
@@ -86,6 +122,14 @@ try {
 } catch {
   failures.push("Missing required film: assets/still-matinee.mp4");
 }
+
+const studio = await readFile("studio.html", "utf8");
+if (
+  !studio.includes("connect-src 'none'") ||
+  !studio.includes("media-src 'self'") ||
+  !studio.includes("Content-Security-Policy")
+)
+  failures.push("Campaign studio must keep the local demo policy.");
 
 const hosts = await readFile("hosts.html", "utf8");
 if (!hosts.includes("connect-src 'none'"))

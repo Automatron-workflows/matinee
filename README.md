@@ -1,17 +1,127 @@
 # Matinee
 
-**The short film that pays for the answer.**
+**A sponsored film between turns.**
 
-A sponsored film inside an LLM conversation. Watch it once, earn free credits
-for the model you want, and keep the single use receipt.
+Watch the Still film for eight seconds. Earn 40 Sage Mini credits, enough for
+four replies. See how the sponsor pays for the same watch. The sponsor,
+credits, measurement reports and payments are fictional.
 
-![The working demo: a real chat, a sponsored film card and a model scoped credit chip](assets/demo.png)
+[Watch the partner walkthrough](assets/matinee-partner.mp4) · [Run it locally](#run-it-locally) · [Mobile preview](assets/partner-mobile.png)
+
+![A Still film in the chat with the Sage Mini balance at zero](assets/partner.png)
+
+## Partner walkthrough
+
+After starting the local demo, open [the partner chat](http://127.0.0.1:4173/index.html?partner).
+Play the film and watch the balance move from 0 to 40. Choose **View sponsor
+report** beside the grant. Compare 8.0 seconds of playback with 6.2 seconds
+of reported visibility. The payment goes on hold. The credits stay available.
+
+Choose **Load corrected report**, then **Confirm test link expiry**. A new
+link covers that watch once. Simulate the $1 payment and the $0.80 payout
+to Sage. Matinee keeps $0.20 before processing costs. Download the test invoice
+or explore a refund or dispute. Return to the chat and spend 10 credits on a
+scripted reply. The report stays with the original grant until reset.
 
 [Read the protocol](docs/PROTOCOL.md) · [Host previews](https://automatron-workflows.github.io/matinee/hosts.html)
 · [Inline placements](docs/PLACEMENTS.md) · [Integrate the component](docs/INTEGRATION.md)
 · [Server verifier](docs/VERIFIER.md) · [Security boundary](docs/SECURITY.md)
 · [Functional Minimalism review](docs/FUNCTIONAL-MINIMALISM.md)
-· [Design notes](docs/DESIGN.md)
+· [Design notes](docs/DESIGN.md) · [Commercial pilot proposal](docs/ROADMAP.md#commercial-pilot-proposal)
+
+## Campaign studio
+
+[Watch the studio walkthrough](assets/matinee-studio.mp4) · [Try the billing demo](http://127.0.0.1:4173/studio.html?beta)
+
+In the closed beta demo, play the film and choose **Review delivery**.
+The same report opens directly from cinema view. Reopen it from
+**Delivery & billing** under **Billing**. Reload to reset the simulation.
+Each demo runs independently in memory.
+
+Open [Campaign studio](http://127.0.0.1:4173/studio.html) after starting the
+[local demo](#run-it-locally). Choose **New campaign**, enter a completion goal
+and credit reward, activate, then play the Still film. Inspect the last receipt
+and switch campaigns using the title. The goal counts completed watches.
+A test session permits three grants across campaigns. Starting another test
+session preserves campaign totals in the page.
+
+Open **Pilot pricing** when creating a campaign. The example assumes $20 USD
+per thousand completed watches and a 20% platform share. Choose **Pilot report**
+to see modeled proceeds from local watches. **At goal** calculates the projection
+at full delivery. **Test delivery** lets you enter aggregate costs and
+subscription contribution for eligible users in the offer and control groups.
+The comparison shows a descriptive difference per eligible user. Exporting
+the report includes any complete comparison entered for that campaign.
+
+Choose **Pilot report** then **Billing** to inspect the remaining inventory
+and issue a test invoice. Each invoice includes only new completed watches.
+Download a copy from the billing history. All studio data resets on reload.
+
+Export a JSON definition before reloading. Import restores the terms in a
+paused state. Delivery history stays local to the open page. The studio uses
+the public demo issuer. The Node service accepts the same definition and
+keeps a durable grant history when configured with a database file.
+
+```sh
+npm run build:sdk
+npm run demo:campaign
+npm run demo:campaign -- ./my-campaign.json
+npm run test:publisher
+```
+
+The rehearsal matches a signed synthetic event to one grant, checks the pilot
+statement and exercises replay refusal in
+an isolated database. The publisher test plays the actual film in Chrome and
+submits its claim through a local test bridge to the Node service.
+
+[Publisher SDK](docs/INTEGRATION.md#publisher-sdk) · [Campaign verification](docs/VERIFIER.md#campaign-store)
+
+## Partner portal
+
+The [partner portal](docs/VERIFIER.md#partner-portal) runs on the separate
+account server at `/partner`. A publisher can complete onboarding and see
+bank payouts. An advertiser can pause delivery, invoice watches, access
+Checkout, review signed measurement differences and request a full refund.
+The operator reviews requests and tracks open disputes.
+
+Run `npm run demo:partners` to open fictional publisher and advertiser
+accounts in two separate Chrome windows after the rehearsal. Close both
+windows to discard the temporary database.
+
+Run `npm run test:publisher` for a local rehearsal with Chrome, a synthetic
+measurement provider and signed Stripe test events. The rehearsal creates no
+external accounts and makes no calls to Stripe. The static demo never receives
+a service credential, session cookie or provider key.
+
+## Measurement and settlement
+
+Independent mode checks watch timing across reservations in the same publisher
+session. It holds Checkout until the provider report matches each invoice in
+the collection. A later mismatch retires the shared link. A payment received
+during retirement stays recorded for [operator review](docs/VERIFIER.md#closing-an-issued-checkout-link).
+The [operator guide](docs/VERIFIER.md#offline-financial-reconciliation)
+explains how to compare a normalized local statement with payment, refund,
+dispute and payout records. The comparison runs with read only database access
+and requires no Stripe connection.
+
+## Publisher and advertiser accounts
+
+The separate Node account API uses revocable service credentials. A trusted
+operator approves the advertiser, publisher, model, creative, price and date
+window. Advertisers activate delivery and issue invoices. Publisher backends
+reserve available watches and submit independent evidence. The server writes
+the grant, provider event and billable reservation in one SQLite transaction.
+
+Use `npm run test:publisher` to exercise the full path with local accounts,
+a real Chrome watch, a synthetic provider and one invoice. Use
+`npm run serve:market` with the [account server configuration](docs/VERIFIER.md#account-api)
+to accept requests on loopback. The public studio simulates invoices locally.
+The [closed beta setup](docs/VERIFIER.md#closed-beta) adds single use
+invitations, signed provider callbacks, sandbox Stripe Checkout and connected
+account payout tracking. Real money is disabled. External measurement and
+payment partners still need to validate the flow in their test environments.
+
+[Reserved publisher placements](docs/INTEGRATION.md#reserved-inventory) · [Billing and delivery API](docs/VERIFIER.md#account-api)
 
 ## What this is
 
@@ -19,15 +129,21 @@ An LLM app can run out of credits. Matinee gives it one honest option: place a
 labelled sponsored film between turns, verify that it was watched, and grant a
 credit receipt the host can redeem exactly once.
 
-The name is the format. A matinee is a short daytime screening; here it is a
-short sponsored film that makes the next answer free. The sponsor covers the
-inference. The person chooses whether to watch. The receipt proves what moved.
+The host places the film. Watching is optional. A signed demo receipt records
+the credit movement. The model never selects or endorses the sponsor.
 
 The demo is a working end to end reference. The chat is a working shell with a
 model, a credit chip and a composer. A reply costs 10 credits. An 8 second film
-earns 40 credits for **Sage Mini**. The player pauses when the tab is hidden or
+earns 40 credits for **Sage Mini**, enough for four replies. Dismiss the card
+to discard partial progress and keep earned credits. **Show sponsored placement**
+restores the offer and waits for you to press play.
+
+The player pauses when the tab is hidden or
 the film leaves the view. Completion produces a claim; the host verifies a
-signed receipt and updates the credit chip. Replaying the receipt is refused.
+signed receipt and updates the credit chip. Open the chip to see the starting
+balance, watch grants, reply costs and remaining watches. Replaying a receipt
+leaves these totals unchanged. When the credits and watches run out, choose
+**Start over** for a fresh session.
 
 The page follows the Functional Minimalism harness: the working chat, the film
 card and the credit chip lead. **How it works** holds the optional explanation
@@ -46,11 +162,10 @@ designed end card. It is cut from licensed Coverr footage; the source and
 license notes are in [assets/film/SOURCES.md](assets/film/SOURCES.md).
 
 The player is a real `<video>` element with a poster, a custom progress bar, a
-pause control and a sound control. The film starts muted. The card itself stays
-quiet: no sponsor name, no watch copy and no reward copy. The sponsor and the
-reward live in the accessible labels and on the credit chip, so turning Matinee
-on accrues credits behind the scene. The creative is local, served from the same
-origin, and the page keeps `media-src 'self'` and `connect-src 'none'`.
+pause control and a sound control. The film starts muted. The poster shows
+the sponsor, duration and reward. The header names the model and its balance. The composer shows the price of a reply.
+**Film transcript** and **Why this ad?** sit beside the format switcher.
+The creative is local. The page keeps `media-src 'self'` and `connect-src 'none'`.
 
 The sponsor, the product and `still.example` are fictional.
 
@@ -161,8 +276,8 @@ Events bubble and cross the shadow boundary:
 | `matinee:completed` | `{ claim }`                                 |
 | `matinee:reset`     | `{ adId }`                                  |
 
-The clock pauses when the document is hidden, when the film leaves the
-conversation view and when the host disables the element. It does not auto
+The clock pauses when the document is hidden, when less than 35 percent
+of the placement remains visible and when the host disables the element. It does not auto
 resume. A background tab cannot earn credits.
 
 ## One proof
@@ -190,9 +305,22 @@ The signature proves the claim survived the code path. It does not prove an ad
 network served the film. A server side verifier example ships in `server/`; see
 [docs/VERIFIER.md](docs/VERIFIER.md).
 
-## One ledger
+## Model scoped wallet
 
-`creditReceipt` is pure. It returns a new ledger and refuses:
+The host supplies the placement model and verifies each signature before
+calling the wallet. Version one claims and receipts stay unchanged. The
+single balance ledger remains available for existing integrations.
+
+```js
+const placement = { ...stillAd, model: "Sage Mini" };
+let wallet = createWallet({ "Sage Mini": 10 });
+await verifyReceipt(receipt, DEMO_ISSUER_SECRET);
+wallet = creditWallet(wallet, receipt, placement, { maxAds: 3 }).state;
+wallet = spendWallet(wallet, "Sage Mini", 10, "Reply").state;
+modelBalance(wallet, "Sage Mini"); // 40
+```
+
+The verifier, ledger and wallet together refuse the following cases.
 
 - a receipt that was already credited (`receipt_used`)
 - a claim for another ad (`ad_mismatch`)
@@ -202,8 +330,9 @@ network served the film. A server side verifier example ships in `server/`; see
 - a session beyond its cap (`session_cap`)
 - a spend below zero (`insufficient_credits`)
 
-The demo starts at 10 credits, charges 10 per reply, rewards 40 credits per
-8 second watch and caps the session at 3 watches. Credits are scoped to
+The ordinary chat starts at 10 credits. The partner walkthrough starts at
+zero. Both charge 10 per reply, reward 40 credits per
+8 second watch and cap the session at 3 watches. Credits are scoped to
 **Sage Mini** in the demo. **Replay the last receipt** proves the second credit
 is refused while the balance stays unchanged.
 
@@ -214,7 +343,9 @@ demo issuer runs in the browser and its key is public on purpose. The film is a
 demo cut from licensed stock footage, not a real campaign.
 
 A server side verifier example now ships in `server/`. It owns a server secret,
-checks a session and credits a ledger transactionally. See
+checks a session and credits a ledger transactionally. Server sessions expire
+after 30 minutes without a successful grant. An optional synthetic provider
+demonstrates signed completion proof verification entirely on the server. See
 [docs/VERIFIER.md](docs/VERIFIER.md).
 
 Production still needs two things this repository deliberately leaves to the
@@ -237,8 +368,8 @@ npm run build:site    # static site in _site/
 ```
 
 The browser check covers the real film playback, the model scoped credit chip,
-the Developer and How it works dialogs, pause and resume, receipt replay, reset,
-offscreen pause, the 390 pixel layout and the three host previews. It needs
+all five dialogs, missing media, keyboard playback, receipt replay, the session
+cap, reset, offscreen pause, eight viewport widths and the three host previews. It needs
 Google Chrome. Set `CHROME_PATH` if Chrome is not in its default location.
 
 ## Project layout
@@ -248,12 +379,28 @@ src/protocol.mjs       claim validation, receipts, ledger
 src/issuer.mjs         demo HMAC issuer and verifier
 src/element.mjs        <matinee-card>, video player, timer and events
 src/index.mjs          public exports
+src/publisher.mjs      publisher SDK and placement lifecycle
+src/campaign.mjs       campaign definition and creative binding
+src/pilot.mjs          delivery estimates and cohort contribution
+server/provider.mjs    provider event verification and isolated test signer
+server/market.mjs      invitations, accounts, reservations and invoices
+server/settlement.mjs  collection batches, payment events and payouts
+server/finance.mjs     campaign totals and processor statement comparison
+server/reconcile.mjs   local statement check with read only database access
+server/adjustments.mjs refund review and dispute tracking
+server/portal.mjs      partner pages, login codes and private sessions
+server/stripe.mjs      optional sandbox Checkout and Connect transport
+server/serve-market.mjs authenticated account API on loopback
+studio.html            campaign manager and delivery preview
+server/campaigns.mjs   transactional SQLite grants and reporting
 bin/matinee.mjs        verify, credit, sample and demo commands
 server/verifier.mjs    server side session ledger and verifier
 server/index.mjs       Node HTTP verifier example
 index.html             working host app, How it works and Developer dialogs
 app.mjs                demo host state and DOM
 styles.css             page, app shell and film card styles
+sponsor.mjs            shared local sponsor report for the chat and studio
+sponsor.css            report layout, filmstrips and payment split
 hosts.html             illustrative host previews, not the working demo
 hosts.css              host windows, Before and After cards
 hosts.mjs              host selector and comparison state
@@ -270,13 +417,9 @@ scripts/               dev server, static check, site build, browser check
 
 ## Status
 
-v0.5.5 is published as a public Automatron reference:
-https://automatron-workflows.github.io/matinee/. The source is public on
-GitHub. The npm package remains `private: true` until the owner chooses a
-distribution route.
+Version 0.6.0 is prepared for review. The [public demo](https://automatron-workflows.github.io/matinee/)
+remains on its previous release until approval. The npm package stays private.
 
-The next tests should run with an ad network proof, an authenticated account
-binding, a durable transactional store and a short user study of whether the
-exchange, the model scope and the film placement are understood without opening
-How it works. The host page is an authored illustration; the working player and
-reward flow stay on the demo.
+The [mobile demo screenshot](assets/demo-mobile.png) shows the 390 pixel
+layout. The next task is to test placement frequency, dismissal and recovery
+with first time visitors. See the [roadmap](docs/ROADMAP.md).

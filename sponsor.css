@@ -1,0 +1,207 @@
+/* One film, one receipt. Shared by the chat and the Studio screening. */
+dialog.sponsor-report {
+  --tone: #1f4234;
+  --hairline: #ded8cb;
+  width: min(516px, calc(100% - 28px));
+  max-width: none;
+  max-height: calc(100svh - 32px);
+  overscroll-behavior: contain;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: #fffdf8;
+  color: #24251f;
+  box-shadow: 0 30px 90px -24px #15191180;
+  font:
+    14px/1.5 "Helvetica Neue",
+    Arial,
+    sans-serif;
+}
+.sponsor-report::backdrop {
+  background: rgba(26, 25, 20, 0.48);
+  backdrop-filter: blur(7px);
+}
+.sponsor-report [hidden] {
+  display: none;
+}
+.sponsor-report[data-state="hold"] {
+  --tone: #a43423;
+}
+.sponsor-report button,
+.sponsor-report summary {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  padding: 0;
+  border: 0;
+  min-height: 36px;
+}
+.sponsor-report :focus-visible {
+  outline: 2px solid #bd4d37;
+  outline-offset: 3px;
+}
+.sr-mast,
+.sr-label,
+.sr-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sr-mast {
+  padding: 12px 19px 12px 28px;
+  border-bottom: 1px solid var(--hairline);
+  font-weight: 550;
+  letter-spacing: -0.02em;
+}
+.sr-mast .sr-close {
+  margin-left: auto;
+  width: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.sr-close svg {
+  width: 20px;
+  height: 20px;
+}
+.sr-mast .sr-close:hover {
+  background: #eee9df;
+}
+.sr-body {
+  padding: 25px 28px 14px;
+}
+.sponsor-report p {
+  color: #625e54;
+  margin: 0;
+}
+.sr-kicker {
+  font-size: 13px;
+}
+.sponsor-report h2 {
+  margin: 5px 0 24px;
+  font:
+    400 clamp(32px, 8.7vw, 46px)/1.08 "Times New Roman",
+    serif;
+  letter-spacing: -0.047em;
+  color: var(--tone);
+  text-wrap: balance;
+}
+.sr-label {
+  font-size: 14px;
+  margin: 16px 0 6px;
+}
+.sr-label span,
+.sr-label b {
+  font:
+    500 14px/1.4 ui-monospace,
+    Menlo,
+    monospace;
+  letter-spacing: -0.04em;
+}
+.sr-observed {
+  color: var(--tone);
+}
+.sr-frames {
+  aspect-ratio: 1692/116;
+  position: relative;
+  background: center/100% 100% url("assets/still-sequence.jpg");
+}
+.sr-measured::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  inset-block: -3px;
+  width: 0;
+  border-left: 2px solid var(--tone);
+  background: #fffdf8c9;
+}
+[data-state="hold"] .sr-measured::after {
+  width: var(--shortfall);
+}
+.sr-split {
+  height: 6px;
+  background: linear-gradient(
+    to right,
+    #264937 var(--publisher),
+    #d2aa60 var(--publisher)
+  );
+}
+.sr-receipt .sr-label:last-child {
+  margin-top: 7px;
+}
+.sr-receipt .sr-label:nth-child(2) {
+  margin: 19px 0 12px;
+}
+.sr-body #sponsor-note {
+  margin: 24px 0 18px;
+  min-height: 3em;
+}
+.sr-body .sr-next {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  border-radius: 7px;
+  background: #203f33;
+  color: white;
+  font-weight: 550;
+  padding: 10px;
+}
+.sr-body .sr-next:hover {
+  background: #315443;
+}
+.sr-foot {
+  min-height: 36px;
+  color: #6b655a;
+  font-size: 12px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.sr-foot .sr-invoice {
+  color: #214236;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sr-cases {
+  margin: 15px 0 6px;
+  border-bottom: 1px solid var(--hairline);
+}
+.sr-cases button {
+  margin-right: 18px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sr-cases p {
+  margin-block: 8px 16px;
+  font-size: 13px;
+}
+@media (max-width: 520px) {
+  .sr-mast {
+    padding: 9px 12px 9px 18px;
+  }
+  .sr-body {
+    padding: 21px 18px 10px;
+  }
+  .sr-foot {
+    font-size: 11.5px;
+  }
+  .sr-label {
+    margin-top: 18px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sr-measured::after {
+    transition: width 0.6s cubic-bezier(0.22, 0.8, 0.28, 1);
+  }
+  .sponsor-report[open] {
+    animation: report-enter 0.25s ease-out;
+  }
+  @keyframes report-enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}

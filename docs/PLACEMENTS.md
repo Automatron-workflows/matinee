@@ -16,8 +16,8 @@ endorses it.
 
 The component is format agnostic. The host supplies a film through `src` and
 `poster`, or a custom creative in the default slot. The component owns the
-watch window, the progress and the completion claim. The card stays quiet; the
-credit chip and the accessible labels carry the sponsor and the reward. The demo
+watch window, the progress and the completion claim. The card shows the sponsor, duration and
+reward. The chip names the model and balance. The demo
 uses a real 8 second Still film.
 
 ## Placement rules
@@ -25,10 +25,8 @@ uses a real 8 second Still film.
 1. Place the card between turns, normally after an assistant answer and before
    the next user message.
 2. Never place it inside an assistant answer or make it look like one.
-3. Keep the placement labelled, but keep the card quiet. A small **Sponsored**
-   marker or an accessible label is enough.
-4. Show the duration before the watch starts. The reward lives on the credit
-   chip and in the accessible label, not on the card.
+3. Show **Sponsored** and the sponsor name in the visible chrome.
+4. Show duration and reward before playback. Name the model in the credit chip.
 5. Do not imply that the model chose, recommends or endorses the brand.
 6. Do not use conversation content to target an ad in the demo. A production
    policy must state what context, if any, may inform a placement.
@@ -62,7 +60,7 @@ it is. It should not copy the bubble shape, avatar or voice of the assistant.
 - The poster is a clean frame. Do not bake the film title into the poster; the
   player chrome and the card copy already carry it.
 - The film starts muted. Sound is an explicit choice.
-- The player pauses when the tab is hidden, when the card leaves the view and
+- The player pauses when the tab is hidden, when less than 35 percent remains visible and
   when the host disables it. It does not auto resume.
 - A background tab cannot earn credits.
 - The end card should include the brand and a destination. The receipt toast
@@ -106,18 +104,19 @@ for those.
 
 | State            | What the person sees                                       |
 | ---------------- | ---------------------------------------------------------- |
+| Dismissed        | The host clears partial time and keeps earned credits. Show sponsored placement restores the card without starting it. |
 | Scrolled away    | The film pauses. The card offers resume.                   |
 | Tab hidden       | The film pauses. It does not auto resume.                  |
-| Film missing     | The component falls back to the sponsor, title and reward. |
+| Film missing     | The watch stops with a retry message and no claim. |
 | Claim rejected   | The chat states the rejection. The balance does not move.  |
 | Receipt replayed | Developer shows `receipt_used`; the balance does not move. |
-| Session cap      | The card closes and the composer states the limit.         |
+| Session cap      | Watches stop. After the last reply, Start over resets the demo.         |
 
 ## Demo specifics
 
-- Host: **Sage**, model **Sage Mini**, labelled `Sage Mini · Ad supported`.
+- Host: **Sage**, model **Sage Mini**, named in the credit chip.
 - Placement: after the sample assistant answer and before the user's next turn.
-  The sample exchange is authored; the answer is labelled.
+  Abstract lines represent a scripted exchange.
 - Sponsor: **Still**, a fictional focus app.
 - Film: an 8 second cut from licensed Coverr footage and a designed end card.
 - Player: a real local `<video>` with a clean poster, pause, sound and progress.
@@ -139,7 +138,7 @@ stay on the [demo](../index.html).
 - Should the host show one film per answer, per session or only when the balance
   is low?
 - Should the film length adapt to the host's surface?
-- Should the person be able to dismiss a film permanently?
+- Should dismissal carry over to a new session? The demo resets on reload.
 - How does a model-scoped wallet behave across a model switch?
 - What viewability threshold and duration would an advertiser accept?
 - What consent and disclosure are sufficient for a production ad network?

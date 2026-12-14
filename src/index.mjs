@@ -4,6 +4,10 @@ export {
   assertValidClaim,
   canSpend,
   createLedger,
+  createWallet,
+  modelBalance,
+  creditWallet,
+  spendWallet,
   creditReceipt,
   formatCredits,
   isMatineeError,
@@ -15,3 +19,5 @@ export {
 export { DEMO_ISSUER_SECRET, issueReceipt, verifyReceipt } from "./issuer.mjs";
 
 export { MatineeElement, registerMatinee } from "./element.mjs";
+export { defineCampaign, placementFor } from "./campaign.mjs";
+export { mountPublisher, mountReserved } from "./publisher.mjs";

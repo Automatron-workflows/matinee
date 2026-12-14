@@ -1,6 +1,6 @@
 {
   "name": "@automatron/matinee",
-  "version": "0.5.5",
+  "version": "0.6.0",
   "description": "A sponsored short film inside LLM chat. Watch the film, earn model credits, inspect the single use receipt, and run a real server verifier.",
   "private": true,
   "type": "module",
@@ -23,7 +23,14 @@
     ".": "./src/index.mjs",
     "./protocol": "./src/protocol.mjs",
     "./issuer": "./src/issuer.mjs",
-    "./element": "./src/element.mjs"
+    "./element": "./src/element.mjs",
+    "./publisher": "./src/publisher.mjs",
+    "./campaign": "./src/campaign.mjs",
+    "./pilot": "./src/pilot.mjs",
+    "./server/stripe": "./server/stripe.mjs",
+    "./server/http": "./server/index.mjs",
+    "./server/provider": "./server/provider.mjs",
+    "./server/campaigns": "./server/campaigns.mjs"
   },
   "files": [
     "src",
@@ -35,6 +42,11 @@
     "index.html",
     "styles.css",
     "app.mjs",
+    "studio.html",
+    "studio.css",
+    "studio.mjs",
+    "sponsor.mjs",
+    "sponsor.css",
     "hosts.html",
     "hosts.css",
     "hosts.mjs",
@@ -49,14 +61,20 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "test:browser": "node scripts/build-site.mjs && node scripts/browser-check.mjs",
-    "check": "npm test && node scripts/check.mjs",
+    "test": "node --experimental-sqlite --test test/*.test.mjs",
+    "demo:partners": "npm run test:publisher -- --preview",
+    "demo:campaign": "node --experimental-sqlite server/rehearse.mjs",
+    "build:sdk": "node scripts/build-sdk.mjs",
+    "test:browser": "node scripts/build-site.mjs && node scripts/browser-check.mjs && node scripts/visibility-check.mjs && npm run test:publisher",
+    "test:publisher": "npm run build:sdk && node --experimental-sqlite scripts/publisher-check.mjs",
+    "check": "npm test && node scripts/check.mjs && npm run build:sdk",
     "dev": "node scripts/serve.mjs",
     "verify": "node bin/matinee.mjs verify",
     "credit": "node bin/matinee.mjs credit",
     "demo": "node bin/matinee.mjs demo",
     "build:site": "node scripts/build-site.mjs",
+    "reconcile": "node --experimental-sqlite server/reconcile.mjs",
+    "serve:market": "node --experimental-sqlite server/serve-market.mjs",
     "serve": "node server/index.mjs"
   },
   "keywords": [
@@ -71,6 +89,8 @@
     "chat"
   ],
   "devDependencies": {
-    "playwright-core": "1.65.1"
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.1",
+    "stripe": "23.2.0"
   }
 }

@@ -54,7 +54,8 @@ function nativeCard() {
   return `<div class="host-card host-native" role="group" aria-label="Illustrative native sponsored film">
     <div class="host-native-media">
       <div class="host-native-shade"></div>
-      <div class="host-native-top"><span class="host-native-dot" role="img" aria-label="Sponsored"></span><span>0:08</span></div>
+      <div class="host-native-top"><span>Sponsored · Still</span><span>0:08</span></div>
+      <span class="host-film-reward">+40 credits</span>
       <a class="host-native-play" href="./" aria-label="Play the working film on the demo"><span></span></a>
     </div>
   </div>`;

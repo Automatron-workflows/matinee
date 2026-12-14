@@ -3,6 +3,88 @@
 `<matinee-card>` is a framework independent custom element. It owns the film
 and the watch. The host owns verification and credits.
 
+## Publisher SDK
+
+Run `npm run build:sdk` to create a versioned ES module in `output/sdk/`.
+Copy the module and approved media into the publisher site. The example
+below uses the package export from this checkout. Place an empty container
+between turns, retain its position while playing and show the model in the host.
+
+```js
+import { mountPublisher } from "@automatron/matinee/publisher";
+import { film, sampleCampaign } from "./examples/campaign.mjs";
+
+const player = mountPublisher(document.querySelector("#placement"), {
+  campaign: sampleCampaign,
+  creative: film,
+  publisherId: "sage",
+  model: "Sage Mini",
+  rewardDetail: "4 replies",
+  submit: (claim, { signal }) => host.completeWatch(claim, { signal }),
+  onResult: (grant) => host.refreshCredits(grant.model),
+  onError: (error) => host.showError(error.message),
+});
+```
+
+`host` represents the publisher application. Its callback sends the claim to
+the trusted host backend and resolves with the [campaign store result](VERIFIER.md#campaign-store).
+A successful result includes `ok: true` and the signed receipt matching the
+watch. The SDK checks the response against the placement. Credit authority
+lives on the server. Refresh the host wallet after success to avoid granting
+twice. If a response is lost, reconcile the nonce before repeating a grant.
+
+Use `player.card.pause("user")` before opening host dialogs. Call
+`player.setEnabled(false)` at a frequency limit. Enabling requires a new play
+action. Read `player.pending` during verification. Call `player.destroy()` on
+unmount to abort pending callbacks, stop playback and release the container.
+Aborting a browser callback cannot reverse a committed grant.
+
+The approved creative supplies a matching ID, sponsor, title, local source and
+poster paths, and duration in whole seconds. The campaign supplies its ID,
+publisher, model, reward and completion goal. Campaign ID becomes the claim
+ad ID. Keep a stable mapping to the approved creative for its lifetime.
+
+## Reserved inventory
+
+Use `mountReserved` with the [account API](VERIFIER.md#account-api).
+The publisher backend owns the service credential and an opaque host session.
+It generates a stable request ID for each opportunity and maps the returned
+creative ID to approved media. Mount only after a successful reservation.
+On `no_inventory` or `session_cap`, continue the normal conversation.
+
+```js
+import { mountReserved } from "@automatron/matinee/publisher";
+
+const reservation = await host.reserve({ model: "Sage Mini" });
+if (reservation.ok) {
+  const player = mountReserved(slot, {
+    reservation,
+    publisherId: "sage",
+    model: "Sage Mini",
+    creative: host.creative(reservation.campaign.creativeId),
+    submit: (claim, { reservationId, signal }) =>
+      host.completeWatch({ reservationId, claim, signal }),
+    release: (reservationId) => host.release(reservationId),
+    onResult: (grant) => host.refreshCredits(grant.model),
+    onError: (error) => host.showError(error.message),
+  });
+  host.onDismiss(() => player.destroy());
+}
+```
+
+The publisher supplies the host callbacks. The browser receives an expiring
+placement, while the backend attaches the provider proof and host session.
+Each reserved player supports one completion. Destroying it before submission
+releases the hold. Expiry disables playback. A lost response after submission
+requires recovery by reservation ID. Refresh the wallet from the server.
+If the provider explicitly refuses evidence, release the unused reservation
+or let the hold expire.
+
+In [independent measurement mode](VERIFIER.md#require-provider-measurement),
+the measurement service submits its signed observations directly. The host
+callback waits for the grant and calls `recover` with the original session and
+reservation. A pending response must never trigger credit or a second watch.
+
 ## Install the source
 
 The component is one module. Import it from this repository, or copy
@@ -71,17 +153,18 @@ sponsored node stable while the conversation appends.
 element, starts muted, and exposes a sound control. The poster should be a clean
 frame, not a frame with the film's titles baked in.
 
-The slot is still available for a host supplied logo, image or custom video:
+The slot is still available for a host supplied logo, image or text:
 
 ```html
 <matinee-card ad-id="still-matinee" sponsor="Still" duration="8" reward="40">
-  <!-- the sponsor creative supplied by the ad network -->
+  <span>Still · A quieter way to start.</span>
 </matinee-card>
 ```
 
-The creative is optional. Without a film or a slot, the component renders an
-honest fallback card using the sponsor, title and reward. Do not inject
-arbitrary remote HTML into the slot.
+Supply a local film through `src` or an intentional static creative in the
+slot. An empty card cannot earn. A failed film requires a retry. Slotted
+creatives use a visible timer, so use the built in film player for video.
+Keep untrusted HTML out of the slot.
 
 ## Listen for completion
 
@@ -138,6 +221,7 @@ is inspectable. That is a demo choice, not the production recommendation.
 | `poster`   | absent                    | Clean poster frame.                 |
 | `duration` | `15`                      | Seconds, 5 through 120.             |
 | `reward`   | `40`                      | Credits, 1 through 1000.            |
+| `reward-detail` | absent | Short host supplied equivalent, such as `4 replies`. Display only. |
 | `disabled` | absent                    | Closes the player for this session. |
 
 ## Events

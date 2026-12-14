@@ -23,10 +23,13 @@ npm run test:browser
 
 It checks the starting balance, the app shell, the local film and poster, the
 model scoped credit chip, scripted reply, film playback, pause and resume,
-completion, single credit, receipt replay rejection, reset, the Developer and
-How it works dialogs, the skip link, dialog focus return, the visible control
+completion, single credit, receipt replay rejection, reset, all five dialogs,
+missing media, keyboard playback, the cap, the skip link, dialog focus return, the visible control
 target floor, offscreen pause, the host windows and the 390 pixel layout.
 Screenshots and `summary.json` are written to `output/browser/`.
+A separate Chrome process with a temporary profile switches tabs and checks
+that video and credit time stay paused until explicit resume. It uses native
+focus behavior so Playwright cannot keep the hidden page visibly active.
 
 The check needs Google Chrome. Set `CHROME_PATH` when Chrome is not in its
 default location. Do not replace it with a mocked DOM test.
@@ -38,8 +41,8 @@ npm run build:site
 ```
 
 `scripts/build-site.mjs` is an explicit allowlist. The site contains only
-`index.html`, `styles.css`, `app.mjs`, `hosts.html`, `hosts.css`, `hosts.mjs`,
-`src/`, `examples/` and the local assets: mark, social card, film and poster.
+the chat, Studio, sponsor report, host illustrations, their browser modules,
+the license and local assets. The recordings stay in the repository.
 It does not copy the tests, docs, node modules or private data. Keep the
 allowlist current when adding a runtime module or a film asset.
 
@@ -61,7 +64,7 @@ browser workflows green. The deployed page is checked after a site change:
    `npm run build:site` from a clean checkout.
 3. Let the pages workflow deploy `main`.
 4. Open the deployed page. Check the CSP, the film poster and playback, the
-   model scoped credit chip, the receipt, the replay rejection, the two dialogs,
+   model scoped credit chip, the receipt, the replay rejection, the five dialogs,
    the mobile layout and the [host previews](hosts.html). The host page is
    illustrative, not the working demo.
 5. Record the deployment result separately from any package release.
