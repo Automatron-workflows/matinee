@@ -48,8 +48,116 @@ function auditLabel(row) {
         row.extra.length +
         " extra · " +
         row.different.length +
-        " time differences"
+        (row.different.length === 1 ? " time difference" : " time differences")
     : row.matched + " matched";
+}
+
+const measurementURL = (id, issued) =>
+  "/partner?invoice=" +
+  encodeURIComponent(id) +
+  (issued == null ? "" : "&amp;issued=" + issued);
+const duration = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 3,
+});
+const seconds = (ms) =>
+  ms == null ? "Unavailable" : duration.format(ms / 1000) + " s";
+
+function comparison(id, line, event) {
+  function summary() {
+    if (!event) return "Missing from report";
+    if (!line) return "Extra in report";
+    if (line.visibleMs == null) return "Original timing unavailable";
+    const differences = [];
+    for (const [key, name] of [
+      ["visibleMs", "Visibility"],
+      ["playedMs", "Playback"],
+    ]) {
+      const gap = event[key] - line[key];
+      if (gap)
+        differences.push(
+          name +
+            " " +
+            seconds(Math.abs(gap)) +
+            (gap < 0 ? " shorter" : " longer"),
+        );
+    }
+    return differences.length
+      ? differences.join(" · ") + " in report"
+      : "Matched";
+  }
+  function reading(key, label) {
+    const changed = line && event && line[key] !== event[key];
+    return `<tr${changed ? ' class="difference"' : ""}><th scope="row">${label}</th>
+      <td>${line ? seconds(line[key]) : "Absent"}</td>
+      <td>${event ? seconds(event[key]) : "Absent"}</td></tr>`;
+  }
+  return `<article>
+    <div class="row"><b>${summary()}</b><code>${escape(id)}</code></div>
+    <table aria-label="Watch ${escape(id)}">
+      <thead><tr><th scope="col">Time</th><th scope="col">Watch callback</th><th scope="col">Invoice report</th></tr></thead>
+      <tbody>${reading("visibleMs", "Visible")}${reading("playedMs", "Played")}</tbody>
+    </table></article>`;
+}
+
+async function measurements(market, session, params) {
+  const invoiceId = params.get("invoice");
+  const issued = params.get("issued");
+  const { reports } = await market.request(session.token, "auditHistory", {
+    invoiceId,
+  });
+  if (!reports?.length) return null;
+  const index =
+    issued == null
+      ? 0
+      : reports.findIndex((r) => String(r.issuedAt) === issued);
+  const audit = reports[index];
+  if (!audit) return null;
+  const link = (n, label) =>
+    reports[n]
+      ? `<a href="${measurementURL(invoiceId, reports[n].issuedAt)}">${label}</a>`
+      : "";
+  const changes = [...audit.different, ...audit.missing, ...audit.extra];
+  let html = `<a href="/partner">Back to campaigns</a>
+    <p>Invoice ${escape(invoiceId)}</p>
+    <h1>Watch measurements</h1>
+    <nav class="actions history" aria-label="Report history">
+      <b>${index ? "Earlier" : "Latest"} report · ${reports.length - index} of ${reports.length}</b>
+      ${link(index + 1, "Previous report")}${link(index - 1, "Next report")}
+    </nav>
+    <p>${audit.report ? "Provider " + escape(audit.report.providerId) + " · " : ""}${new Date(audit.issuedAt).toISOString().replace("T", " ").replace("Z", " UTC")}</p>
+    <section class="measurements">
+      <h2>${changes.length ? changes.length + (changes.length === 1 ? " discrepancy" : " discrepancies") : "All times match"}</h2>
+      <p>${changes.length ? audit.matched + " matched · " : ""}${auditLabel(audit)}</p>`;
+  if (!audit.report) {
+    return sheet(
+      html +
+        "<p>Timing details unavailable for this archived report.</p>" +
+        changes.map((id) => "<code>" + escape(id) + "</code>").join("<br>") +
+        "</section>",
+    );
+  }
+  const lines = new Map();
+  let after;
+  do {
+    const page = await market.request(session.token, "lines", {
+      invoiceId,
+      after,
+    });
+    if (!page.ok) return null;
+    for (const line of page.lines) lines.set(line.eventId, line);
+    after = page.next;
+  } while (after);
+  const events = new Map(audit.report.events.map((e) => [e.eventId, e]));
+  for (const id of changes) {
+    html += comparison(id, lines.get(id), events.get(id));
+    lines.delete(id);
+  }
+  if (changes.length && lines.size)
+    html += "<details><summary>Show matched watches</summary>";
+  for (const [id, line] of lines) html += comparison(id, line, events.get(id));
+  if (changes.length && lines.size) html += "</details>";
+  return sheet(html + "</section>");
 }
 
 async function dashboard(market, session, account) {
@@ -232,18 +340,7 @@ async function dashboard(market, session, account) {
           ) +
           "</p>";
         if (audit)
-          for (const [key, label] of [
-            ["missing", "Missing"],
-            ["extra", "Extra"],
-            ["different", "Times differ"],
-          ])
-            if (audit[key].length)
-              html +=
-                "<details><summary>" +
-                label +
-                "</summary>" +
-                escape(audit[key].join(", ")) +
-                "</details>";
+          html += `<a href="${measurementURL(invoice.id)}">Inspect measurements</a>`;
         if (row?.state === "paid" && !seen.has(row.id)) {
           seen.add(row.id);
           html +=
@@ -410,13 +507,23 @@ export function createPortal(market, origin, now = Date.now) {
       );
     }
     if (!post) {
-      const content = await dashboard(market, session, account);
+      const content =
+        url.pathname === "/partner" && url.searchParams.has("invoice")
+          ? await measurements(market, session, url.searchParams)
+          : await dashboard(market, session, account);
       if (
         !sessions.has(sid) ||
         session.expires <= now() ||
         !(await market.request(session.token, "account")).ok
       )
         return redirect();
+      if (!content)
+        return send(
+          404,
+          sheet(
+            '<h1>Report unavailable</h1><p><a href="/partner">Back to campaigns</a></p>',
+          ),
+        );
       return send(200, content);
     }
     if (data.csrf !== session.csrf)

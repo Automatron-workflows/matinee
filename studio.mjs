@@ -2,7 +2,7 @@ import { collectionPlan } from "./src/collection.mjs";
 import { defineCampaign, placementFor } from "./src/campaign.mjs";
 import { mountPublisher } from "./src/publisher.mjs";
 import { issueReceipt, verifyReceipt } from "./src/issuer.mjs";
-import { createWallet, creditWallet } from "./src/protocol.mjs";
+import { createWallet, creditWallet, modelBalance } from "./src/protocol.mjs";
 import {
   deliveryStatement,
   compareCohorts,
@@ -30,15 +30,22 @@ function notice(message) {
 function cinema(enabled) {
   document.body.classList.toggle("cinema", enabled);
   $("cinema").setAttribute("aria-pressed", String(enabled));
-  $("cinema").textContent = enabled ? "Back to studio" : "Cinema view";
+  $("cinema").textContent = enabled ? selected.completed ? "Review delivery" : "Back to studio" : "Cinema view";
   if (!enabled) window.scrollTo(0, 0);
 }
 $("cinema").onclick = () => {
   const enabled = !document.body.classList.contains("cinema");
+  if (!enabled && selected === betaRecord && selected.receipt) {
+    const report = showSponsorReport(selected.receipt, modelBalance(wallet, model));
+    report.addEventListener("close", () => {
+      cinema(false);
+      $("report").focus();
+    }, {once: true});
+    return;
+  }
   cinema(enabled);
   if (!enabled && selected.completed) {
     $("report").focus();
-    if (selected === betaRecord) showSponsorReport(selected.receipt);
   }
 };
 document.addEventListener("keydown", (event) => {
@@ -68,6 +75,8 @@ function render() {
   const status = done ? "Complete" : active ? "Active" : "Paused";
   $("title").textContent = terms.name;
   $("film-name").textContent = terms.name;
+  document.querySelector(".slate-wallet").textContent =
+    model + " · " + modelBalance(wallet, model) + " credits";
   const lastSpace = terms.name.lastIndexOf(" ");
   if (lastSpace > 0) {
     const accent = document.createElement("em");
@@ -131,6 +140,8 @@ function select(id) {
       if (document.body.classList.contains("cinema")) {
         $("cinema").textContent = "Review delivery";
         $("cinema").focus({ preventScroll: true });
+      } else if ([player.card, document.body].includes(document.activeElement)) {
+        ($("report").hidden ? $("receipt") : $("report")).focus();
       }
       notice(`Demo receipt verified. +${receipt.reward} ${model} credits.`);
     },
@@ -184,7 +195,9 @@ $("toggle").onclick = () => {
   render();
   notice(
     selected.active
-      ? "Campaign active. Press play to continue."
+      ? player.card.status === "paused"
+        ? "Campaign active. Resume the film to continue."
+        : "Campaign active. Press play to continue."
       : "Delivery paused. Existing credits are preserved.",
   );
 };
@@ -193,6 +206,7 @@ $("session").onclick = () => {
   player.card.reset();
   render();
   notice("New test session. Campaign totals are preserved.");
+  player.card.shadowRoot.querySelector(".play").focus();
 };
 
 function updatePreview() {
@@ -400,7 +414,7 @@ $("payout").onclick = () => {
 $("billing-tab").onclick = () => {
   if (selected === betaRecord && selected.receipt) {
     $("pilot").close();
-    showSponsorReport(selected.receipt);
+    showSponsorReport(selected.receipt, modelBalance(wallet, model));
   } else renderBilling();
 };
 $("issue").onclick = () => {

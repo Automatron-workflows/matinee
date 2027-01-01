@@ -358,6 +358,28 @@ try {
     "measurement_mismatch",
   );
   await partner.screenshot({ path: "output/browser/partner-hold.png" });
+  const inspectMeasurements = () =>
+    partner.getByRole("link", { name: "Inspect measurements" }).click();
+  const backToCampaigns = () =>
+    partner.getByRole("link", { name: "Back to campaigns" }).click();
+  await inspectMeasurements();
+  const difference = partner.locator("tr.difference");
+  await difference.getByText("6.2 s", { exact: true }).waitFor();
+  await partner.getByText(/Visibility .* shorter in report/).waitFor();
+  const recorded = await difference.locator("td").first().innerText();
+  assert.equal(
+    Math.round(parseFloat(recorded) * 1000),
+    providerEvent.visibleMs,
+  );
+  assert.ok(!(await partner.content()).includes(advertiser.token));
+  assert.ok(!(await partner.content()).includes(discrepancy.signature));
+  const reportURL = partner.url();
+  assert.equal(
+    (await partner.request.get(reportURL + "&issued=0")).status(),
+    404,
+  );
+  await partner.screenshot({ path: "output/browser/measurements.png" });
+  await backToCampaigns();
   assert.ok(
     (await partner.request.post(origin + "/v1/audit", { data: audit })).ok(),
   );
@@ -379,12 +401,17 @@ try {
     await partner.reload();
     assert.equal(await partner.getByText("Open Checkout").count(), 0);
   };
-  await revise(2, discrepancy.events);
+  await revise(2, [{ ...providerEvent, eventId: randomUUID() }]);
   await partner.getByText(/Closing the previous/).waitFor();
   await partner.screenshot({
     path: "output/browser/partner-retiring.png",
     fullPage: true,
   });
+  await inspectMeasurements();
+  await partner.getByText("Missing from report", { exact: true }).waitFor();
+  await partner.getByText("Extra in report", { exact: true }).waitFor();
+  assert.equal(await partner.getByText("Absent", { exact: true }).count(), 4);
+  await backToCampaigns();
   await revise(3, audit.events);
   assert.ok((await market.retireCheckouts()).ok);
   await partner.reload();
@@ -418,6 +445,21 @@ try {
   );
   await partner.reload();
   await partner.getByText(/Review closed · Evidence confirmed/).waitFor();
+  await inspectMeasurements();
+  await partner.getByText("All times match").waitFor();
+  await partner.setViewportSize({ width: 390, height: 844 });
+  await partner.getByRole("link", { name: "Previous report" }).click();
+  await partner.getByText("Earlier report · 5 of 6").waitFor();
+  await difference.getByText("6.2 s", { exact: true }).waitFor();
+  assert.equal(
+    await partner.evaluate(() => document.documentElement.scrollWidth),
+    390,
+  );
+  await partner.screenshot({ path: "output/browser/measurements-mobile.png" });
+  await partner.getByRole("link", { name: "Next report" }).click();
+  await partner.getByText("Latest report · 6 of 6").waitFor();
+  await partner.setViewportSize({ width: 1280, height: 820 });
+  await backToCampaigns();
   await send(
     "payout.paid",
     { id: "po_sage", status: "paid", amount: 80, currency: "usd" },
@@ -470,8 +512,19 @@ try {
     fullPage: true,
   });
   await partner.getByText("Sign out").click();
+  const other = market.provision({
+    id: "another",
+    role: "advertiser",
+    name: "Another advertiser",
+  });
+  await login(other.token);
+  const denied = await partner.request.get(reportURL);
+  assert.equal(denied.status(), 404);
+  assert.ok(!(await denied.text()).includes(providerEvent.eventId));
+  await partner.getByText("Sign out").click();
   await partner.setViewportSize({ width: 390, height: 844 });
   await login(publisher.token);
+  assert.equal((await partner.request.get(reportURL)).status(), 404);
   await partner.getByText("Bank payouts").waitFor();
   await partner.getByText("$0.80 · paid", { exact: true }).waitFor();
   assert.equal(

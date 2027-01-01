@@ -1,5 +1,6 @@
 // Local synthetic exercise only. Each run uses a fresh database and an ephemeral key.
 import { randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createSyntheticProvider } from "./completion-proof.mjs";
 import { createPilotFixture } from "./provider.mjs";
@@ -37,19 +38,36 @@ try {
   const request = { ...context, claim, proof };
   const grant = await store.complete(request);
   const replay = await store.complete(request);
-  if (!grant.ok || replay.code !== "receipt_used")
-    throw new Error("Rehearsal failed.");
+  assert.equal(grant.ok, true, grant.message);
+  assert.equal(replay.code, "receipt_used");
+  const delivery = store.report(terms.id);
+  assert.equal(delivery.completed, 1);
+  assert.equal(delivery.credits, terms.reward);
+  const statement = terms.pilot ? store.statement(terms.id) : undefined;
+  const reconciliation = terms.pilot
+    ? store.reconcile(terms.id, [proof.eventId])
+    : undefined;
+  if (terms.pilot) {
+    assert.equal(statement.grossMicros, terms.pilot.priceMicros);
+    assert.equal(
+      statement.publisherMicros + statement.feeMicros,
+      statement.grossMicros,
+    );
+    assert.deepEqual(reconciliation, {
+      matched: 1,
+      missingAtProvider: [],
+      missingAtPublisher: [],
+    });
+  }
   console.log(
     JSON.stringify(
       {
         evidence: "Synthetic proof only",
         receiptId: grant.receipt.receiptId,
         replay: replay.code,
-        delivery: store.report(terms.id),
-        statement: terms.pilot ? store.statement(terms.id) : undefined,
-        reconciliation: terms.pilot
-          ? store.reconcile(terms.id, [proof.eventId])
-          : undefined,
+        delivery,
+        statement,
+        reconciliation,
       },
       null,
       2,

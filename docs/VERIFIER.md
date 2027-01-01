@@ -11,14 +11,25 @@ evidence and optional sandbox billing.
 
 ## Run it
 
-Node 22.12 or newer is required.
+Use Node 22.12 or newer. After `npm ci --ignore-scripts`, run
+`npm run demo:verifier` to exercise both endpoints on an ephemeral loopback
+port with a synthetic provider. [The example](../examples/verifier.mjs)
+expects a missing proof to fail with 422, one grant to succeed and replay to
+fail with 409. It checks that rejection leaves the session unchanged and
+closes the server. No secret file or configuration is needed.
+
+For a longer running instance, start the standalone server with a fresh
+process secret. This shell command works in bash and zsh.
 
 ```sh
-MATINEE_SERVER_SECRET="a long random string" npm run serve
+MATINEE_SERVER_SECRET="$(node -p "require('node:crypto').randomUUID()")" npm run serve
 ```
 
-The verifier listens on `http://127.0.0.1:8787/`. Set `PORT` to change the port
-and `MATINEE_MAX_ADS` to change the session cap. The default cap is 3.
+The standalone command accepts claims without provider evidence by default.
+See [optional completion proof](#optional-completion-proof) for the provider
+hook. The default address is `http://127.0.0.1:8787/`. Set `PORT=0` to use
+an available port. Append `health` to the printed address to check the server.
+Set `MATINEE_MAX_ADS` to change the session cap. The default cap is 3.
 
 The bundled ad definition is `examples/ad.json`, the same 8 second Still film
 the demo uses.
@@ -355,6 +366,14 @@ in descending order. Original payloads are available for new reports. Migrated
 summaries retain their signatures but may have a null report. Preserve the
 provider originals separately. This history is stored in SQLite and depends
 on operator access controls.
+
+In the partner portal, sign in as the advertiser and choose **Inspect
+measurements** on an invoice. Compare the original callback with the signed
+invoice report. The table puts discrepancies first and displays visible and
+played time separately, down to milliseconds. An absent event has no timing
+value. Use **Previous report** and **Next report** to inspect corrections.
+The view is read only. An earlier revision never changes the current decision.
+The portal checks invoice ownership on every request and omits the signature.
 
 The Chrome rehearsal observes native video played ranges and subtracts
 playback while the tab is hidden or less than half the card is in view.

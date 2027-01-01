@@ -1,3 +1,4 @@
+import { rewrites } from "./examples/rewrites.mjs";
 import { stillAd } from "./examples/still-ad.mjs";
 import { showSponsorReport } from "./sponsor.mjs";
 import { registerMatinee } from "./src/element.mjs";
@@ -19,11 +20,16 @@ import {
 
 registerMatinee();
 
-const partner = new URLSearchParams(location.search).has("partner");
+const params = new URLSearchParams(location.search);
+const partner = params.has("partner");
+const writing = partner && params.get("task") === "rewrite";
+const INITIAL_OFFER =
+  !partner && params.get("placement") === "limit" ? "waiting" : "visible";
 const START_BALANCE = partner ? 0 : 10;
 document.body.classList.toggle("partner", partner);
 const MESSAGE_COST = 10;
-const MAX_ADS = 3;
+const MAX_ADS = writing ? 1 : 3;
+const actions = writing ? "rewrites" : "replies";
 
 const MODEL = "Sage Mini";
 const AD = { ...stillAd, model: MODEL };
@@ -40,15 +46,11 @@ const CREATIVES = {
 </div>`,
   image: `<div class="mt-creative mt-creative-image" role="img" aria-label="Still campaign frame"></div>`,
   text: `<div class="mt-creative mt-creative-text">
-  <span class="mt-creative-sponsor">Still</span>
   <span class="mt-creative-copy">A quieter way to start.</span>
-
 </div>`,
 };
 
 const COPY = {
-  earn: "Earn 40 credits",
-  restore: "Show sponsored placement",
   replies: {
     cost: "10 credits per reply. A film earns 40.",
     why: "A sponsor covers the model. You watch. The ledger moves.",
@@ -63,6 +65,7 @@ const $ = (selector) => document.querySelector(selector);
 
 const el = {
   messages: $("#messages"),
+  earlier: $("#earlier"),
   thread: $("#thread"),
   announcer: $("#announcer"),
   composer: $("#composer"),
@@ -75,6 +78,9 @@ const el = {
   placement: $(".mt-ad"),
   toolbar: $(".mt-toolbar"),
   dismiss: $("#dismiss"),
+  discard: $("#discard"),
+  recovery: $("#recovery"),
+  placementState: $("#placement-state"),
   restore: $("#restore"),
   trace: $("#trace"),
   receipt: $("#receipt"),
@@ -91,9 +97,11 @@ const el = {
 
 let ledger = createWallet({ [MODEL]: START_BALANCE });
 let messages = [];
+let placementIndex = 0;
+let offer = INITIAL_OFFER;
+let inView = true;
 let trace = [];
 let receipt = null;
-let replayNote = "";
 let busy = false;
 let generation = 0;
 let copied = false;
@@ -184,8 +192,10 @@ function createMessageRow(message) {
 }
 
 function renderThread({ scroll = false } = {}) {
+  el.earlier.textContent = "";
   el.thread.textContent = "";
-  for (const message of messages) {
+  for (const [index, message] of messages.entries()) {
+    const target = index < placementIndex ? el.earlier : el.thread;
     if (message.role === "system") {
       const row = document.createElement("div");
       row.className = "mt-system";
@@ -193,39 +203,137 @@ function renderThread({ scroll = false } = {}) {
       row.textContent = message.body;
       if (message.filmReceipt) {
         row.classList.add("mt-grant");
+        const grant = document.createElement("span");
+        grant.textContent = writing && finished.size ? AD.sponsor : message.body;
         const report = document.createElement("button");
         report.type = "button";
         report.setAttribute("aria-haspopup", "dialog");
         report.textContent = "View sponsor report";
         report.onclick = () => {
           if (el.player.status === "playing") el.player.pause("user");
-          showSponsorReport(message.filmReceipt);
+          showSponsorReport(message.filmReceipt, modelBalance(ledger, MODEL));
         };
-        row.append(report);
+        row.replaceChildren(grant, report);
       } else {
         row.setAttribute("aria-label", message.body);
         row.title = message.body;
       }
-      el.thread.append(row);
+      target.append(row);
       continue;
     }
-    el.thread.append(createMessageRow(message));
+    target.append(createMessageRow(message));
   }
   if (scroll) scrollChat();
 }
 
-function updateSend() {
-  const locked = modelBalance(ledger, MODEL) < MESSAGE_COST;
-  const canEarn = remainingAds(ledger, MAX_ADS) > 0;
-  let label = "Send";
-  if (locked) {
-    label = el.placement.hidden ? COPY.restore : COPY.earn;
-    if (!canEarn) label = "Session limit reached";
+// The writing walkthrough spends the host wallet. Revisiting a finished
+// example is free. The sample text never enters the receipt or the invoice.
+const finished = new Set();
+const example = $("#example");
+const rewrite = $("#rewrite");
+const wordCount = (line) => line.trim().split(/\s+/).length + " words";
+const useUnit = (count) =>
+  count === 1 ? (writing ? "rewrite" : "reply") : actions;
+const availableUses = (balance) => {
+  const count = Math.floor(balance / MESSAGE_COST);
+  return `${count} ${useUnit(count)}`;
+};
+
+let editCopyTimer;
+function clearEditCopy() {
+  clearTimeout(editCopyTimer);
+  $("#copy-edit span").textContent = "Copy";
+  $("#copy-help").hidden = true;
+}
+
+async function copyEdit() {
+  const result = $("#after");
+  const line = result.textContent;
+  if (!line) return;
+  clearEditCopy();
+  try {
+    await navigator.clipboard.writeText(line);
+    if (line !== result.textContent) return;
+    $("#copy-edit span").textContent = "Copied";
+    el.announcer.textContent = "Rewrite copied.";
+    editCopyTimer = setTimeout(clearEditCopy, 1800);
+  } catch {
+    if (line !== result.textContent) return;
+    window.getSelection()?.selectAllChildren(result);
+    $("#copy-help").textContent = "Copy unavailable. Use Copy on the selected text.";
+    $("#copy-help").hidden = false;
   }
-  el.send.setAttribute("aria-label", label);
-  el.send.setAttribute("title", label);
-  el.send.disabled =
-    (!locked && !el.message.value.trim()) || (locked && !canEarn);
+}
+
+function renderWriting(balance) {
+  const index = example.selectedIndex;
+  const done = finished.has(index);
+  const allDone = finished.size === rewrites.length;
+  const locked = !done && balance < MESSAGE_COST;
+  const { before, after } = rewrites[index];
+  if ($("#before").textContent !== before || !done) clearEditCopy();
+  $("#before").textContent = before;
+  $("#before-count").textContent = wordCount(before);
+  $("#result").hidden = !done;
+  $("#after").textContent = done ? after : "";
+  $("#after-count").textContent = done ? wordCount(after) : "";
+  $("#rewrite-price").textContent = allDone
+    ? "All four rewrites complete"
+    : locked
+      ? `${MESSAGE_COST} credits needed`
+      : `${availableUses(balance)} left · ${MESSAGE_COST} credits each`;
+  rewrite.disabled = locked;
+  rewrite.textContent = allDone
+    ? "Start over"
+    : done
+      ? "Next example"
+      : "Rewrite";
+}
+
+if (writing) {
+  document.body.classList.add("writing");
+  document.querySelectorAll("#log > .mt-msg").forEach((row) => row.remove());
+  $(".mt-composer-row").hidden = true;
+  $("#writing").hidden = $("#rewrite-bar").hidden = false;
+  $("#log").setAttribute("aria-label", "Writing demo");
+  el.adTools.hidden = true;
+  $("#wallet-label").textContent = "Rewrites";
+  $("#snippet-cap").textContent = MAX_ADS;
+  $("#exchange").textContent =
+    "One watch adds 40 Sage Mini credits. Each scripted rewrite costs 10. A receipt is single use.";
+  for (const item of rewrites) {
+    example.add(new Option(item.name));
+  }
+  $("#copy-edit").onclick = copyEdit;
+  example.onchange = () => renderWriting(modelBalance(ledger, MODEL));
+  rewrite.onclick = () => {
+    const index = example.selectedIndex;
+    if (finished.size === rewrites.length) {
+      reset();
+      example.focus();
+      return;
+    }
+    if (finished.has(index)) {
+      example.selectedIndex = rewrites.findIndex((_, i) => !finished.has(i));
+      renderWriting(modelBalance(ledger, MODEL));
+      el.announcer.textContent = $("#before").textContent;
+      return;
+    }
+    if (modelBalance(ledger, MODEL) < MESSAGE_COST) return;
+    ledger = spendWallet(ledger, MODEL, MESSAGE_COST, "Rewrite").state;
+    addTrace("ledger:spent", `-${MESSAGE_COST} · rewrite`);
+    finished.add(index);
+    offer = "finished";
+    // Once the writer spends, the balance is current and the grant is history.
+    if (finished.size === 1) renderThread();
+    renderBalance();
+    el.messages.scrollTop = 0;
+    el.announcer.textContent = `${rewrites[index].after} ${el.balance.textContent} credits left.`;
+  };
+}
+
+function updateSend() {
+  el.send.disabled = el.message.disabled || !el.message.value.trim();
 }
 
 function renderBalance() {
@@ -234,44 +342,84 @@ function renderBalance() {
   const left = remainingAds(ledger, MAX_ADS);
   el.player.disabled = left === 0;
   el.balance.textContent = formatCredits(balance);
+  $("#developer-balance").textContent = `${MODEL} · ${el.balance.textContent} credits`;
+  const uses = partner && !writing && !locked ? availableUses(balance) : "";
+  $("#available").hidden = !uses;
+  $("#available").textContent = uses;
   el.credits.setAttribute(
     "aria-label",
-    `${MODEL} · ${balance} credits. View credit activity`,
+    `${MODEL} · ${balance} credits. ${uses ? uses + " available. " : ""}View credit activity`,
   );
   el.restart.hidden = !(locked && left === 0);
-  el.send.hidden = !el.restart.hidden;
+  el.send.hidden = locked;
+  $("#price").hidden = locked;
   $("#remaining").textContent =
     `${left} of ${MAX_ADS} sponsored watches remaining this session.`;
-  el.message.placeholder = "Message Sage · 10 credits";
-  if (locked) {
-    el.message.placeholder = el.placement.hidden
-      ? COPY.restore
-      : "Watch to earn 40 credits";
-    if (partner && !el.placement.hidden)
-      el.message.placeholder = "10 credits needed for a reply";
-    if (!left) el.message.placeholder = "Session limit reached";
-  }
+  el.message.placeholder = "Message Sage";
+  if (locked)
+    el.message.placeholder = left
+      ? `${MESSAGE_COST} credits needed for a reply`
+      : "Session limit reached";
   el.message.disabled = locked;
-  el.send.classList.toggle("is-earn", locked && left > 0);
+  el.message.parentElement.dataset.lock = locked ? el.message.placeholder : "";
+  el.message.setAttribute("aria-label", locked
+    ? "Message Sage. " + el.message.placeholder
+    : "Message Sage");
+  if (locked) el.message.removeAttribute("aria-describedby");
+  else el.message.setAttribute("aria-describedby", "price");
+  el.toolbar.hidden = el.placement.hidden = offer !== "visible";
+  if (writing) {
+    $("#remaining").textContent = left
+      ? "One sponsored film available."
+      : "Sponsored film completed.";
+    renderWriting(balance);
+  }
+  renderRecovery();
   updateSend();
   if ($("#credits-dialog").open) renderCredits();
 }
 
+function signedCredits(amount) {
+  const sign = amount < 0 ? "−" : amount > 0 ? "+" : "";
+  return sign + formatCredits(Math.abs(amount));
+}
+
 function renderCredits() {
   const balance = modelBalance(ledger, MODEL);
-  const replies = Math.floor(balance / MESSAGE_COST);
-  const total = (kind) =>
-    ledger.entries
-      .filter((entry) => entry.model === MODEL && entry.kind === kind)
-      .reduce((sum, entry) => sum + entry.amount, 0);
-  const earned = total("grant");
-  const spent = total("spend");
+  const count = Math.floor(balance / MESSAGE_COST);
+  // Only successful movements in this model belong on the statement.
+  // Build the history in posting order and never render message labels.
+  const entries = ledger.entries.filter(
+    (entry) => entry.model === MODEL && entry.amount !== 0,
+  );
+  const history = $("#wallet-entries");
+  history.replaceChildren();
+  let running = START_BALANCE;
+  let earned = 0;
+  let spent = 0;
+  for (const { kind, amount } of entries.reverse()) {
+    const grant = kind === "grant";
+    if (grant) earned += amount;
+    else spent += amount;
+    running += amount;
+    const row = history.insertRow();
+    row.insertCell().textContent = grant
+      ? `Sponsored · ${AD.sponsor}`
+      : writing
+        ? "Rewrite"
+        : "Reply";
+    row.insertCell().textContent = signedCredits(amount);
+    row.insertCell().textContent = formatCredits(running);
+  }
+  $("#wallet-history").hidden = entries.length === 0;
   $("#wallet-total").textContent = formatCredits(balance);
-  $("#wallet-replies").textContent =
-    `${replies} ${replies === 1 ? "reply" : "replies"} available · ${MESSAGE_COST} credits each`;
+  $("#wallet-count").textContent = count;
+  $("#wallet-unit").textContent = useUnit(count);
   $("#wallet-start").textContent = formatCredits(START_BALANCE);
-  $("#wallet-earned").textContent = earned ? `+${formatCredits(earned)}` : "0";
-  $("#wallet-spent").textContent = spent ? `−${formatCredits(-spent)}` : "0";
+  $("#wallet-watches").textContent = `${earned / AD.reward} × ${AD.reward}`;
+  $("#wallet-uses").textContent = `${-spent / MESSAGE_COST} × ${MESSAGE_COST}`;
+  $("#wallet-earned").textContent = signedCredits(earned);
+  $("#wallet-spent").textContent = signedCredits(spent);
   $("#wallet-remaining").textContent = $("#remaining").textContent;
 }
 
@@ -310,6 +458,12 @@ function renderReceipt() {
   el.copy.textContent = copied ? "Copied" : "Copy";
   el.copy.disabled = !receipt;
   el.replay.disabled = !receipt;
+  el.receipt.tabIndex = receipt ? 0 : -1;
+}
+
+function showReceiptStatus(state, message) {
+  el.replayNote.dataset.state = state;
+  el.replayNote.textContent = message;
 }
 
 function renderChrome() {
@@ -334,47 +488,99 @@ function setFormat(next) {
     el.player.removeAttribute("src");
     el.player.removeAttribute("poster");
   }
-  for (const button of el.adTools.querySelectorAll("[data-format]"))
-    button.setAttribute(
-      "aria-pressed",
-      String(button.dataset.format === format),
-    );
+  $("#format").value = format;
   addTrace("format:changed", format);
 }
 
-function setDismissed(dismissed) {
-  el.toolbar.hidden = dismissed;
-  el.placement.hidden = dismissed;
-  el.restore.hidden = !dismissed;
+function renderRecovery() {
+  const dismissed = offer === "dismissed";
+  const offscreen = offer === "visible" && !inView && el.message.disabled;
+  if ((!dismissed && !offscreen) || el.player.disabled) {
+    el.recovery.hidden = true;
+    return;
+  }
+  if (el.recovery.hidden) {
+    // Keep the latest answer in view when the shortcut takes up space.
+    const { scrollHeight, scrollTop, clientHeight } = el.messages;
+    el.recovery.hidden = false;
+    if (scrollHeight - scrollTop - clientHeight < 2)
+      el.messages.scrollTop = scrollHeight;
+  }
+  if (!dismissed) el.placementState.textContent = `Sponsored · ${AD.sponsor}`;
+  el.restore.querySelector("span").textContent =
+    dismissed || el.player.status === "completed"
+      ? "Show offer"
+      : "Back to offer";
 }
 
-function restorePlacement() {
-  setDismissed(false);
+// A long conversation can push the only play control out of reach.
+// Check the center button within the chat independently of the watch clock.
+if ("IntersectionObserver" in window) {
+  const observer = new IntersectionObserver(
+    (entries) => {
+      inView = entries.at(-1).intersectionRatio >= 0.6;
+      renderRecovery();
+      if (!el.recovery.hidden && document.activeElement === el.placement)
+        el.restore.focus({ preventScroll: true });
+    },
+    { root: el.messages, threshold: 0.6 },
+  );
+  observer.observe(el.placement);
+}
+
+function showOffer() {
+  const restored = offer === "dismissed";
+  offer = "visible";
+  inView = true;
+  // Keep the end card beside its receipt. A fresh offer follows the latest turn.
+  if (el.player.status !== "completed") placementIndex = messages.length;
+  renderThread();
   renderBalance();
-  addTrace("placement:restored", format);
-  el.placement.focus({ preventScroll: true });
-  el.placement.scrollIntoView({ block: "center", behavior: "instant" });
+  addTrace(restored ? "placement:restored" : "placement:shown", format);
+}
+
+function updateDismiss() {
+  const unfinished = ["playing", "paused"].includes(el.player.status);
+  const label = unfinished
+    ? "Dismiss and clear watch progress"
+    : "Dismiss sponsored placement";
+  el.discard.hidden = !unfinished;
+  for (const option of $("#format").options) {
+    const name = option.value[0].toUpperCase() + option.value.slice(1);
+    option.textContent = unfinished && option.value !== format
+      ? name + " · clears watch progress"
+      : name;
+  }
+  el.dismiss.title = label;
+  el.dismiss.setAttribute("aria-label", label);
 }
 
 el.dismiss.addEventListener("click", () => {
   if (el.player.status === "playing") el.player.pause("user");
+  const unfinished = el.player.status === "paused";
   // A completed claim may still be awaiting verification.
   if (el.player.status !== "completed") el.player.reset();
-  setDismissed(true);
+  offer = "dismissed";
+  el.placementState.textContent = unfinished
+    ? "Watch progress cleared"
+    : "Sponsored offer hidden";
   renderBalance();
   addTrace("placement:dismissed", format);
-  el.announcer.textContent = "Sponsored placement dismissed.";
-  el.restore.focus();
+  el.announcer.textContent = el.placementState.textContent + ".";
+  if (!el.recovery.hidden) el.restore.focus();
+  else if (writing) rewrite.focus();
+  else (el.message.disabled ? el.restart : el.message).focus();
 });
-el.restore.addEventListener("click", restorePlacement);
-
-function startPlayer(source) {
-  if (remainingAds(ledger, MAX_ADS) === 0) return;
-  if (el.placement.hidden) return restorePlacement();
-  addTrace("player:start", source);
-  el.player.scrollIntoView({ block: "center", behavior: "instant" });
-  el.player.start();
-}
+el.restore.addEventListener("click", () => {
+  if (el.player.status === "completed" && el.message.disabled && !busy) {
+    // The previous grant stays in the conversation. Show the next price and
+    // reward before the person decides whether to watch again.
+    el.player.reset();
+    showOffer();
+  } else if (offer === "dismissed") showOffer();
+  el.placement.focus({ preventScroll: true });
+  el.placement.scrollIntoView({ block: "center", behavior: "instant" });
+});
 
 function send(value) {
   const text = value.trim();
@@ -393,8 +599,23 @@ function send(value) {
     appendMessage("assistant", reply);
     el.announcer.textContent = reply;
     el.message.value = "";
-    renderThread({ scroll: true });
-    renderChrome();
+    if (offer === "waiting" && modelBalance(ledger, MODEL) < MESSAGE_COST) {
+      showOffer();
+      el.announcer.textContent +=
+        " Sponsored offer available. Playback is optional.";
+    } else {
+      renderThread();
+      renderBalance();
+    }
+    scrollChat();
+    if (el.message.disabled) {
+      const target = !el.restart.hidden
+        ? el.restart
+        : !el.recovery.hidden
+          ? el.restore
+          : el.placement;
+      target.focus({ preventScroll: true });
+    }
   } catch (error) {
     addTrace("ledger:spend:rejected", error?.code ?? "unknown");
   }
@@ -417,6 +638,7 @@ async function onClaim(claim) {
     const result = creditWallet(ledger, nextReceipt, AD, { maxAds: MAX_ADS });
     ledger = result.state;
     receipt = nextReceipt;
+    showReceiptStatus("verified", `Verified · ${AD.sponsor} · +${receipt.reward} credits`);
     addTrace(
       "ledger:credited",
       `+${nextReceipt.reward} · ${nextReceipt.receiptId}`,
@@ -431,28 +653,27 @@ async function onClaim(claim) {
       );
     const filmReceipt = partner && format === "film" ? nextReceipt : null;
     const resultText = filmReceipt
-      ? "+" +
-        nextReceipt.reward +
-        " credits · " +
-        nextReceipt.reward / MESSAGE_COST +
-        " replies"
+      ? `+${nextReceipt.reward} credits earned`
       : COPY.credited;
     el.announcer.textContent = filmReceipt
-      ? COPY.credited + " Four replies added."
+      ? COPY.credited + ` Four ${actions} added.`
       : COPY.credited;
     appendMessage("system", resultText, { tone: "credit", filmReceipt });
-    if (remainingAds(ledger, MAX_ADS) === 0) {
+    if (!writing && remainingAds(ledger, MAX_ADS) === 0) {
       addTrace("session:cap", `${MAX_ADS} of ${MAX_ADS}`);
       appendMessage("system", COPY.cap);
     }
     renderThread({ scroll: true });
     renderChrome();
+    if (writing && !document.querySelector("dialog[open]"))
+      rewrite.focus({ preventScroll: true });
   } catch (error) {
     if (generation !== current || claim !== el.player.claim) return;
     const code = error?.code ? String(error.code) : "claim_invalid";
     ledger = rejectReceipt(ledger, error);
     addTrace("ledger:rejected", code);
     const message = `Receipt rejected. ${code}. The balance did not move.`;
+    showReceiptStatus("error", message);
     el.announcer.textContent = message;
     appendMessage("system", message, { tone: "reject" });
     renderThread({ scroll: true });
@@ -468,17 +689,13 @@ function replayReceipt() {
   try {
     const result = creditWallet(ledger, receipt, AD, { maxAds: MAX_ADS });
     ledger = result.state;
-    replayNote = "Credited twice. This is a failure.";
-    el.replayNote.dataset.state = "error";
-    el.replayNote.textContent = replayNote;
+    showReceiptStatus("error", "Credited twice. This is a failure.");
     addTrace("replay:accepted", "duplicate credited");
     renderChrome();
   } catch (error) {
     const code = error?.code ? String(error.code) : "receipt_used";
     ledger = rejectReceipt(ledger, error);
-    replayNote = `Rejected · ${code}. The balance did not move.`;
-    el.replayNote.dataset.state = "error";
-    el.replayNote.textContent = replayNote;
+    showReceiptStatus("rejected", `Replay rejected · ${code}. Balance unchanged.`);
     addTrace("replay:rejected", code);
     const message = `Replay rejected. ${code}. The balance did not move.`;
     el.announcer.textContent = message;
@@ -490,24 +707,28 @@ function replayReceipt() {
 
 function reset() {
   generation += 1;
+  if (writing) {
+    finished.clear();
+    example.selectedIndex = 0;
+  }
   busy = false;
   ledger = createWallet({ [MODEL]: START_BALANCE });
   messages = [];
   trace = [];
   traceId = 0;
   receipt = null;
-  replayNote = "The ledger must refuse a replayed receipt.";
   copied = false;
   startedAtEpoch = Date.now();
   startedAtMono = performance.now();
   milestone = -1;
   el.message.value = "";
   el.announcer.textContent = "";
-  setDismissed(false);
+  offer = INITIAL_OFFER;
+  placementIndex = 0;
+  inView = true;
   if (format === "film") el.player.reset();
   else setFormat("film");
-  el.replayNote.dataset.state = "idle";
-  el.replayNote.textContent = replayNote;
+  showReceiptStatus("idle", "Session reset. Complete a watch to test receipt replay.");
   addTrace("demo:reset", "balance restored");
   renderThread();
   renderChrome();
@@ -543,19 +764,21 @@ function openDialog(dialog) {
 
 el.composer.addEventListener("submit", (event) => {
   event.preventDefault();
-  if (modelBalance(ledger, MODEL) < MESSAGE_COST) {
-    startPlayer("composer");
-    return;
-  }
-  send(el.message.value);
+  if (!writing && !el.message.disabled) send(el.message.value);
 });
 
 el.message.addEventListener("input", updateSend);
 el.replay.addEventListener("click", replayReceipt);
 el.reset.addEventListener("click", reset);
 el.credits.addEventListener("click", () => {
+  $("#wallet-history").open = false;
   renderCredits();
   openDialog($("#credits-dialog"));
+  $("#credits-dialog").scrollTop = 0;
+});
+$("#wallet-history").addEventListener("toggle", ({ currentTarget }) => {
+  if (currentTarget.open)
+    currentTarget.scrollIntoView({ block: "nearest", behavior: "instant" });
 });
 el.restart.addEventListener("click", () => {
   reset();
@@ -564,7 +787,11 @@ el.restart.addEventListener("click", () => {
 });
 el.copy.addEventListener("click", copyReceipt);
 el.how.addEventListener("click", () => openDialog(el.howDialog));
-el.developer.addEventListener("click", () => openDialog(el.developerDialog));
+el.developer.addEventListener("click", () => {
+  openDialog(el.developerDialog);
+  el.developerDialog.scrollTop = 0;
+  el.trace.scrollTop = 0;
+});
 
 for (const button of document.querySelectorAll("[data-close]")) {
   button.addEventListener("click", () => button.closest("dialog")?.close());
@@ -580,11 +807,14 @@ for (const dialog of document.querySelectorAll("dialog")) {
   });
 }
 
-for (const button of el.adTools.querySelectorAll("[data-format]")) {
-  button.addEventListener("click", () => setFormat(button.dataset.format));
-}
+$("#format").addEventListener("change", (event) => {
+  setFormat(event.target.value);
+  event.target.value = format;
+  updateDismiss();
+});
 
 el.player.addEventListener("matinee:started", (event) => {
+  updateDismiss();
   milestone = -1;
   addTrace(
     "matinee:started",
@@ -606,6 +836,7 @@ el.player.addEventListener("matinee:resumed", () => {
   addTrace("matinee:resumed");
 });
 el.player.addEventListener("matinee:completed", (event) => {
+  updateDismiss();
   addTrace(
     "matinee:completed",
     `${event.detail.claim.elapsedMs}ms · nonce ${event.detail.claim.nonce.slice(0, 8)}`,
@@ -613,10 +844,14 @@ el.player.addEventListener("matinee:completed", (event) => {
   void onClaim(event.detail.claim);
 });
 el.player.addEventListener("matinee:reset", () => {
+  updateDismiss();
   addTrace("matinee:reset", "film returned to start");
 });
 
-el.player.setAttribute("reward-detail", `${AD.reward / MESSAGE_COST} replies`);
+el.player.setAttribute(
+  "reward-detail",
+  `${AD.reward / MESSAGE_COST} ${actions}`,
+);
 addTrace("component:mounted", `${START_BALANCE} credits · ${MAX_ADS} watches`);
 renderThread();
 renderChrome();

@@ -53,6 +53,9 @@ const template = `
   }
   .stage {
     position: relative;
+    --inset: clamp(13px, 3.5cqw, 26px);
+    /* A minimum height on a wide creative must never widen its stage. */
+    width: 100%;
     aspect-ratio: var(--mt-stage-ratio);
     overflow: hidden;
     background: #0d0d0c;
@@ -113,41 +116,71 @@ const template = `
       180deg,
       #00000080 0%,
       transparent 24%,
-      transparent 58%,
-      #080807cc 100%
+      transparent 50%,
+      #080807e6 100%
     );
   }
-  :host([data-status="playing"]) .shade {
+  :host([data-status="playing"]) .shade,
+  :host([data-status="paused"]) .shade {
     background: linear-gradient(#0009, transparent 22%);
   }
   .chrome {
     position: absolute;
+    z-index: 1;
     inset: 0 0 auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 14px 16px;
+    padding: clamp(11px, 2.8cqw, 20px) var(--inset);
     pointer-events: none;
     color: #f7f1e3;
-    font: 500 clamp(11px, 2.1cqw, 13px)/1.3 var(--mt-font);
+    font: 500 clamp(min(.75rem, 5.7cqw), 2.1cqw, .875rem)/1.3 var(--mt-font);
     text-shadow: 0 1px 5px #000;
   }
-  .tag { font-variant-numeric: tabular-nums; }
-  .reward, .notice, .limit {
+  .tag {
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  :host(:is([data-status="playing"], [data-status="paused"])) .tag::after {
+    content: "left";
+    margin-left: -3px;
+  }
+  .tag::before {
+    content: "";
+    width: 1em;
+    height: 1em;
+    background: center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='1.4' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.6'/%3E%3Cpath d='M8 4v4l2.5 1.5'/%3E%3C/svg%3E");
+  }
+  .caption, .notice, .limit {
     position: absolute;
-    bottom: 14px;
-    left: 16px;
-    font: 500 13px/1.3 var(--mt-font);
+    bottom: clamp(11px, 3cqw, 22px);
+    inset-inline: var(--inset);
+    font: 500 clamp(min(.75rem, 6cqw), 2cqw, .875rem)/1.3 var(--mt-font);
     text-shadow: 0 1px 5px #000;
   }
+  .poster-title {
+    display: block;
+    margin-bottom: clamp(2px, 1cqw, 7px);
+    font: 400 clamp(18px, 5.8cqw, 42px)/1.15 var(--mt-display, Georgia, serif);
+    letter-spacing: -.035em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .poster-title:empty, .notice:not([hidden]) ~ .idle .caption { display: none; }
+  @container (max-height: 169px) {
+    .poster-title { display: none; }
+  }
+  .reward { display: flex; align-items: center; gap: 7px; }
   .reward::before {
     content: "";
-    display: inline-block;
-    width: 9px;
-    height: 9px;
-    margin-right: 7px;
-    background: radial-gradient(circle at 35% 30%, #fff2cf, #cba45b);
+    width: .9em;
+    height: .9em;
+    background: linear-gradient(135deg, #fff2cf, #d6ad5c);
+    box-shadow: inset 0 0 0 1px #fff3cc, inset 0 0 0 2px #b58b3d;
     border-radius: 50%;
   }
   .notice {
@@ -160,7 +193,7 @@ const template = `
   }
   :host([data-status="playing"]) .notice { bottom: 50px; }
   .limit { margin: 0; }
-  :host([disabled]) .reward, :host([disabled]) button,
+  :host([disabled]) .caption, :host([disabled]) button,
   :host([data-status="completed"]) .shade { display: none; }
   :host([data-status="completed"]) .chrome {
     inset: auto auto 10px 12px;
@@ -174,6 +207,7 @@ const template = `
   .idle {
     position: absolute;
     inset: 0;
+    container-type: size;
     display: grid;
     place-items: center;
     pointer-events: none;
@@ -188,7 +222,7 @@ const template = `
     border-radius: 50%;
     background: #fffdf8;
     color: #17150f;
-    box-shadow: 0 0 0 5px #fff2, 0 0 0 6px #fff4, 0 10px 28px #0005;
+    box-shadow: 0 0 0 5px #fff3, 0 0 0 6px #fff5, 0 10px 28px #0005;
     cursor: pointer;
     pointer-events: auto;
     transition: transform .2s ease, background .2s ease;
@@ -208,29 +242,28 @@ const template = `
     inset: 0;
     display: grid;
     place-items: center;
-    align-content: center;
-    gap: 10px;
-    background: #08080766;
-    backdrop-filter: blur(2px);
+    background: #08080740;
     pointer-events: none;
   }
   .paused-play {
-    display: grid;
-    place-items: center;
-    width: 54px;
-    height: 54px;
-    padding: 0;
-    border: 1px solid #ffffff33;
-    border-radius: 50%;
-    background: #f7f1e3;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: clamp(40px, 8cqw, 48px);
+    padding: 0 20px;
+    border: 0;
+    border-radius: 32px;
+    background: #fffdf8;
     color: #17150f;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 4px 18px #0004;
     cursor: pointer;
     pointer-events: auto;
   }
   .paused-play .play-icon {
-    border-top-width: 9px;
-    border-bottom-width: 9px;
-    border-left-width: 14px;
+    margin: 0;
+    border-width: 7px 0 7px 11px;
   }
   .complete {
     position: absolute;
@@ -267,6 +300,7 @@ const template = `
   .controls {
     position: absolute;
     inset: auto 0 0;
+    min-height: 40px;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -322,17 +356,18 @@ const template = `
     transform: rotate(45deg);
   }
   @container (max-width: 460px) {
-    .chrome { padding: 10px 12px; }
-    .reward { bottom: 10px; left: 12px; font-size: 12px; }
-    .play, .paused-play { width: 48px; height: 48px; }
+    .play { width: 46px; height: 46px; }
     .play-icon { border-width: 8px 0 8px 13px; }
     .controls { padding: 4px 6px 0; }
     .complete { right: 6px; bottom: 6px; }
   }
   :host([data-format="logo"]) .stage,
   :host([data-format="text"]) .stage { min-height: 164px; }
-  :host([data-format="logo"]) .idle,
-  :host([data-format="text"]) .idle { justify-items: end; padding-right: 5%; }
+  :host([data-format="logo"]) :is(.idle, .paused),
+  :host([data-format="text"]) :is(.idle, .paused) {
+    justify-items: end;
+    padding-right: var(--inset);
+  }
   :host([data-format="logo"]) .play,
   :host([data-format="text"]) .play { width: 46px; height: 46px; }
   .sr-only {
@@ -348,6 +383,11 @@ const template = `
   }
   [hidden], .hidden { display: none !important; }
   button:focus-visible { outline: 2px solid var(--mt-accent); outline-offset: 3px; }
+  .control:focus-visible, .complete-replay:focus-visible {
+    outline: 2px solid #fffdf8;
+    outline-offset: -3px;
+    background: #191816cc;
+  }
   @media (prefers-reduced-motion: reduce) {
     .play, .paused-play, .complete-replay, .meter span { transition: none; }
     .play:hover, .play:active { transform: none; }
@@ -369,7 +409,10 @@ const template = `
     </div>
     <div class="notice" role="status" hidden></div>
     <div class="idle">
-      <span class="reward"></span>
+      <div class="caption">
+        <span class="poster-title"></span>
+        <span class="reward"></span>
+      </div>
       <button class="play" type="button" data-action="start" aria-label="Play sponsored film">
         <span class="play-icon" aria-hidden="true"></span>
       </button>
@@ -377,7 +420,7 @@ const template = `
     </div>
     <div class="paused hidden">
       <button class="paused-play" type="button" data-action="resume" aria-label="Resume sponsored film">
-        <span class="play-icon" aria-hidden="true"></span>
+        <span class="play-icon" aria-hidden="true"></span>Resume
       </button>
 
     </div>
@@ -484,6 +527,7 @@ export class MatineeElement extends HTMLElementBase {
     this.#refs = {
       notice: query(".notice"),
       sponsor: query(".sponsor"),
+      posterTitle: query(".poster-title"),
       reward: query(".reward"),
       frame: query(".frame"),
       stage: query(".stage"),
@@ -1007,6 +1051,10 @@ export class MatineeElement extends HTMLElementBase {
     const detail = this.getAttribute("reward-detail")?.trim();
     const reward = `${this.reward} credits${detail ? ` · ${detail}` : ""}`;
     this.#refs.reward.textContent = `+${reward}`;
+    this.#refs.posterTitle.textContent =
+      this.getAttribute("src") && this.getAttribute("poster")
+        ? this.getAttribute("title")
+        : "";
     this.#refs.mute.hidden = !this.getAttribute("src");
     this.#refs.fallbackTitle.textContent = this.#title;
     this.#refs.pausedPlay.disabled = this.disabled;
@@ -1020,14 +1068,11 @@ export class MatineeElement extends HTMLElementBase {
     );
     this.#refs.play.setAttribute(
       "aria-label",
-      `Play ${this.sponsor} ${this.getAttribute("src") ? "film" : "placement"}. Earn ${reward}.`,
+      `Play sponsored ${this.getAttribute("src") ? "film" : "placement"} from ${this.sponsor}. ${seconds} seconds. Earn ${reward}.`,
     );
     this.#refs.play.setAttribute("title", "Play");
     this.#refs.pause.setAttribute("aria-label", "Pause sponsored placement");
-    this.#refs.pausedPlay.setAttribute(
-      "aria-label",
-      "Resume sponsored placement",
-    );
+    this.#refs.replay.setAttribute("aria-label", `Watch ${this.sponsor} again`);
     this.#paintSound();
     this.#paintProgress();
   }
@@ -1052,10 +1097,9 @@ export class MatineeElement extends HTMLElementBase {
     const clock = formatClock(remaining);
     if (this.#refs.tag.textContent !== clock) {
       this.#refs.tag.textContent = clock;
-      this.#refs.meter.setAttribute(
-        "aria-valuetext",
-        `${remaining} ${remaining === 1 ? "second" : "seconds"} remaining`,
-      );
+      const time = `${remaining} ${remaining === 1 ? "second" : "seconds"} remaining`;
+      this.#refs.meter.setAttribute("aria-valuetext", time);
+      this.#refs.pausedPlay.setAttribute("aria-label", `Resume sponsored placement. ${time}.`);
     }
     this.#refs.meterFill.style.width = `${percent}%`;
     this.#refs.meter.setAttribute("aria-valuenow", String(Math.round(percent)));

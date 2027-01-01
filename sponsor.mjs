@@ -2,7 +2,7 @@
 // Each receipt keeps its place across dialog visits. Nothing crosses pages.
 import { invoiceSummary } from "./src/pilot.mjs";
 import { collectionPlan } from "./src/collection.mjs";
-import { screeningCampaign } from "./examples/campaign.mjs";
+import { film, screeningCampaign } from "./examples/campaign.mjs";
 
 const reports = new WeakMap();
 const money = (cents) => "$" + (cents / 100).toFixed(2);
@@ -16,6 +16,62 @@ export function downloadJSON(filename, data) {
   );
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+// This is an inspection of the local creative. Seeking here is independent
+// of the player that issued the original claim.
+function frameInspector(dialog, duration, cutoff) {
+  const preview = dialog.querySelector("video");
+  const slider = dialog.querySelector(".sr-scrub");
+  const time = dialog.querySelector(".sr-time");
+  const caption = dialog.querySelector(".sr-position");
+  slider.max = duration;
+  slider.value = cutoff;
+  preview.poster = film.poster;
+  preview.src = film.src;
+  function inspect() {
+    const position = slider.valueAsNumber;
+    const limit = dialog.hasAttribute("data-short") ? cutoff : duration;
+    time.textContent = seconds(position) + " / " + seconds(duration);
+    caption.textContent =
+      position === limit
+        ? "End of reported visibility"
+        : position > limit
+          ? "Outside reported time"
+          : "Within reported time";
+    slider.setAttribute(
+      "aria-valuetext",
+      seconds(position) +
+        " of " +
+        seconds(duration) +
+        ". " +
+        caption.textContent,
+    );
+    dialog.style.setProperty("--position", (100 * position) / duration + "%");
+    if (preview.readyState >= 1)
+      preview.currentTime = Math.min(position / 1000, preview.duration - 0.001);
+  }
+  slider.addEventListener("input", inspect);
+  preview.addEventListener("loadedmetadata", inspect);
+  function unavailable() {
+    preview.hidden = true;
+    caption.textContent = "Frame preview unavailable";
+    slider.disabled = true;
+  }
+  preview.addEventListener("error", unavailable);
+  preview.addEventListener("seeked", () => {
+    if (
+      !preview.seeking &&
+      Math.abs(preview.currentTime * 1000 - slider.valueAsNumber) > 100
+    )
+      unavailable();
+  });
+  return () => {
+    if (slider.disabled) return;
+    if (["closing", "review"].includes(dialog.dataset.state))
+      slider.value = duration;
+    inspect();
+  };
 }
 
 function createReport(receipt) {
@@ -39,28 +95,36 @@ function createReport(receipt) {
   dialog.innerHTML = `
     <div class="sr-mast">
       <img src="assets/mark.svg" width="21" height="21" alt="Matinee">
-      <span id="sponsor-name">Sponsor report</span>
+      <span id="sponsor-name">Sponsor report<span class="sr-brand"> · Still</span></span>
       <button class="sr-close" type="button" aria-label="Close sponsor report">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>
       </button>
     </div>
+    <figure class="sr-screen">
+      <figcaption><span>Still · Sponsored film</span><em>A quieter morning</em></figcaption>
+      <video muted playsinline preload="auto" aria-hidden="true"></video>
+      <div class="sr-track">
+        <div class="sr-frames" aria-hidden="true"></div>
+        <input class="sr-scrub" type="range" min="0" step="100" aria-label="Inspect film frames">
+      </div>
+      <div class="sr-meta"><span class="sr-position"></span><span class="sr-time"></span></div>
+    </figure>
     <div class="sr-body">
-      <p class="sr-kicker">Still &nbsp; / &nbsp; A quieter morning</p>
       <h2 id="sponsor-title"></h2>
       <div class="sr-readings">
         <div class="sr-label">Sage playback <span class="sr-watch"></span></div>
-        <div class="sr-frames" aria-hidden="true"></div>
-        <div class="sr-label">Provider visibility <span class="sr-observed"></span></div>
-        <div class="sr-frames sr-measured" aria-hidden="true"></div>
+        <div class="sr-meter" aria-hidden="true"></div>
+        <div class="sr-label">Simulated visibility <span class="sr-observed"></span></div>
+        <div class="sr-meter sr-measured" aria-hidden="true"></div>
       </div>
       <div class="sr-receipt" hidden>
-        <div class="sr-frames" aria-hidden="true"></div>
         <div class="sr-label">Still · Sponsor <b class="sr-total"></b></div>
         <div class="sr-split" aria-hidden="true"></div>
         <div class="sr-label">Sage · Publisher <b class="sr-publisher"></b></div>
         <div class="sr-label">Matinee · Platform <b class="sr-fee"></b></div>
       </div>
       <p id="sponsor-note" role="status"></p>
+      <div class="sr-balance"><span>Sage Mini balance</span><strong></strong></div>
       <button class="sr-next" type="button" autofocus></button>
       <details class="sr-cases" hidden>
         <summary>Explore a refund or dispute</summary>
@@ -70,10 +134,12 @@ function createReport(receipt) {
       </details>
       <div class="sr-foot">
         <span>Simulation · No money moves</span>
+        <button class="sr-early" type="button">Test early payment</button>
         <button class="sr-invoice" type="button">Test invoice ↓</button>
       </div>
     </div>`;
   const find = (selector) => dialog.querySelector(selector);
+  const updatePreview = frameInspector(dialog, receipt.elapsedMs, short);
   find(".sr-watch").textContent = seconds(receipt.elapsedMs);
   find(".sr-total").textContent = gross;
   find(".sr-publisher").textContent = publisher;
@@ -89,47 +155,71 @@ function createReport(receipt) {
 
   // A revised test report arrives after the original link has been shared.
   // Matching evidence and confirmed expiry are distinct requirements.
-  const steps = [
-    [
-      "hold",
-      "Payment on hold",
-      "The provider could not confirm the last 1.8 seconds. We’re closing the payment link. Your 40 credits stay available.",
-      "Load corrected report",
-    ],
-    [
-      "closing",
-      "Watch times match",
-      "The corrected report confirms all eight seconds. We can issue a new link once the first one expires.",
-      "Confirm test link expiry",
-    ],
-    [
-      "ready",
-      "Ready for payment",
-      "The first link expired without payment. A new link covers this watch once.",
-      "Simulate payment · " + gross,
-    ],
-    [
-      "paid",
-      "Still paid " + gross,
-      "One payment covers one watch. Sage’s share is ready for payout.",
-      "Simulate payout · " + publisher,
-    ],
-    [
-      "sent",
-      "Sage received " + publisher,
-      "One watch funded four Sage Mini replies. The platform share is shown before processing fees.",
-      "Done",
-    ],
-  ];
-  let step = 0;
+  const steps = {
+    hold: {
+      title: "Payment on hold",
+      note: "The last 1.8 seconds are missing. We’re closing the payment link. Your credit grant still stands.",
+      action: "Load corrected report",
+      next: "closing",
+    },
+    closing: {
+      title: "Watch times match",
+      note: "The corrected report confirms all eight seconds. Payment waits for the first link to expire.",
+      action: "Confirm test link expiry",
+      next: "ready",
+    },
+    ready: {
+      title: "Ready for payment",
+      note:
+        "The first link expired unpaid. The new link covers one watch at a fictional " +
+        gross +
+        " price.",
+      action: "Simulate payment · " + gross,
+      next: "paid",
+    },
+    early: {
+      title: "Payment in review",
+      note:
+        "Still paid " +
+        gross +
+        " before the link closed. The invoice stays paid while we check the missing 1.8 seconds.",
+      action: "Load corrected report",
+      next: "review",
+    },
+    review: {
+      title: "One payment found",
+      note:
+        "All eight seconds now match. The operator can confirm the original " +
+        gross +
+        " payment and close the review.",
+      action: "Simulate operator approval",
+      next: "paid",
+    },
+    paid: {
+      title: "Still paid " + gross,
+      note: "One payment covers this watch. Sage’s share is ready for payout.",
+      action: "Simulate payout · " + publisher,
+      next: "sent",
+    },
+    sent: {
+      title: "Sage received " + publisher,
+      note: "Sage’s payout and Matinee’s share add up to the invoice total before processing fees.",
+      action: "Done",
+    },
+  };
   const next = find(".sr-next");
-  function render() {
-    const [state, title, note, action] = steps[step];
+  const early = find(".sr-early");
+  function render(state) {
+    const { title, note, action } = steps[state];
+    const missing = state === "hold" || state === "early";
     dialog.dataset.state = state;
+    dialog.toggleAttribute("data-short", missing);
+    early.hidden = state !== "hold" && state !== "closing";
+    updatePreview();
     find("#sponsor-title").textContent = title;
     find("#sponsor-note").textContent = note;
     find(".sr-observed").textContent = seconds(
-      state === "hold" ? short : receipt.elapsedMs,
+      missing ? short : receipt.elapsedMs,
     );
     const showSplit = state === "paid" || state === "sent";
     find(".sr-readings").hidden = showSplit;
@@ -139,9 +229,13 @@ function createReport(receipt) {
     next.textContent = action;
   }
   next.onclick = () => {
-    if (step === steps.length - 1) return dialog.close();
-    step++;
-    render();
+    const target = steps[dialog.dataset.state].next;
+    if (!target) return dialog.close();
+    render(target);
+  };
+  early.onclick = () => {
+    render(dialog.dataset.state === "hold" ? "early" : "review");
+    next.focus();
   };
   find(".sr-invoice").onclick = () => downloadJSON(invoice.id, invoice);
   find(".sr-refund").onclick = () => {
@@ -152,7 +246,7 @@ function createReport(receipt) {
       publisher +
       " from Sage and " +
       fee +
-      " from Matinee. Credits stay available.";
+      " from Matinee. The credit grant stays in place.";
   };
   find(".sr-dispute").onclick = () => {
     find(".sr-cases p").textContent =
@@ -167,14 +261,16 @@ function createReport(receipt) {
   dialog.addEventListener("close", () => {
     if (!dialog.open) dialog.remove();
   });
-  render();
+  render("hold");
   return dialog;
 }
 
-export function showSponsorReport(receipt) {
+export function showSponsorReport(receipt, balance) {
   if (!reports.has(receipt)) reports.set(receipt, createReport(receipt));
   const dialog = reports.get(receipt);
+  dialog.querySelector(".sr-balance strong").textContent = balance + " credits";
   document.body.append(dialog);
   dialog.showModal();
   dialog.scrollTop = 0;
+  return dialog;
 }

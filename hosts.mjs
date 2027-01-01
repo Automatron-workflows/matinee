@@ -56,7 +56,7 @@ function nativeCard() {
       <div class="host-native-shade"></div>
       <div class="host-native-top"><span>Sponsored · Still</span><span>0:08</span></div>
       <span class="host-film-reward">+40 credits</span>
-      <a class="host-native-play" href="./" aria-label="Play the working film on the demo"><span></span></a>
+      <a class="host-native-play" href="./" aria-label="Open the working film demo"><span></span></a>
     </div>
   </div>`;
 }
@@ -94,7 +94,6 @@ function render() {
       <div class="host-main">
         <header class="host-chat-head">
           <div class="host-chat-title"><b>${host.name}</b><span>${host.model}</span></div>
-          <span class="host-chat-tag">Illustrative</span>
         </header>
         <div class="host-chat">
           <div class="host-msg host-user"><div class="host-bubble">${SAMPLE.question}</div></div>

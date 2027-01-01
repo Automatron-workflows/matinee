@@ -24,32 +24,82 @@ in context.
 
 - There is no hero, no site header and no site footer. The app shell is the page.
 - The sidebar is a decorative rail with abstract bars, not a list of chats.
-- The chat header keeps the model name and balance in the credit chip and
-  four icon controls.
+- The chat header keeps the model and balance in one chip. Two icons open
+  How it works and Developer. Project links live in Examples and source.
 - The conversation shows one short exchange, then the sponsored placement.
-- A small format switcher above the card swaps the same contract between film,
-  logo, image and text creatives.
+- One native picker above the card switches between film, logo, image and
+  text. The current icon stays visible. During a watch, each alternative
+  warns that switching clears unfinished progress.
 - One primary action at each stage: watch the film, resume it, or send a reply.
 - The receipt, event trace, embed and host verification live behind the
   Developer icon in the chat header.
 - The placement, exchange and boundary live behind the How it works icon.
 
+## Scripted writing example
+
+The partner link with `task=rewrite` replaces abstract messages with four
+local drafts. The user can choose a draft before playback. The cost and
+model stay visible. A verified watch unlocks the edit. The comparison
+replaces the completed film after the first spend, leaving the associated
+sponsor report accessible. Selecting an edited draft reveals its result
+without another spend. Word counts let a writer compare both versions.
+Copy takes only the revised sentence. If the clipboard is unavailable,
+the app selects that sentence for manual copying.
+
+The grant shows what the film earned. After spending, a quiet sponsor report
+link takes its place. The chip shows the current balance. The action bar
+shows the price and the remaining number of rewrites. The completed set
+resets with the wallet.
+The abstract chat stays available through the ordinary and partner links.
+
+## Placement and recovery
+
+The ordinary chat shows the offer immediately. The comparison link
+`?placement=limit` waits until Sage Mini spends the starting 10 credits.
+The price stays beside Send while typing. At zero, a lock replaces Send and
+the film has the only play control. The partner walkthrough starts at zero
+regardless of placement timing.
+
+Pause holds the countdown and puts **Resume** on the frame. The clock labels
+the time left during playback and pause. **Dismiss & clear** clears an
+unfinished watch. At 320 pixels the label wraps inside the toolbar so
+the consequence stays visible and the frame stays in place. One
+**Show offer** action stays above the composer even after a reply. Restoring
+the offer waits for explicit play. Earlier receipts stay in the conversation.
+
 ## Credit activity
 
-The chip opens a compact statement for Sage Mini. A single large balance
-anchors the view. The opening balance, grants and reply costs explain the
-total without exposing conversation text. The remaining watch count and
-number of affordable replies give the balance context. The film pauses
-while this view is open. Once both allowances are exhausted, the composer
-offers Start over and restores keyboard focus to the fresh input.
+Opening the chip pauses playback. The ticket pairs the Sage Mini balance
+with the number of rewrites or replies it buys. Below it, the statement
+shows the starting balance, watch count, unit prices and totals.
+
+**Balance history** appears after the first credit change. Each row shows
+the action, signed change and resulting balance in posting order. Revisiting
+a draft, replaying a receipt or inspecting a sponsor report adds no row.
+The host reads only amounts and movement types for Sage Mini. Drafts, chat
+text and receipt identifiers stay out of the statement. **Start over** clears
+the history.
+
+In the next comprehension study, ask a visitor to explain why the first
+rewrite leaves 30 credits and how many rewrites remain. Check whether they
+can identify the original grant after revisiting the same draft.
 
 ## Partner walkthrough
 
 The partner chat starts at zero so the first credited film buys exactly four
 replies. The grant opens a sponsor report for that same watch. A short
-filmstrip shows the 1.8 seconds missing from the provider account. A corrected
-report fills the gap. The payment action waits until the first link expires.
-The split appears after payment. Returning to chat preserves the balance.
+filmstrip marks the 1.8 seconds missing from a simulated report. Its paused
+preview opens on the frame at 6.2 seconds. It uses a separate video element
+so inspecting a frame cannot change the completed watch. The range input
+accepts touch, mouse, arrow keys, Home and End. The text below the strip
+describes the selected position even when motion is reduced.
+
+The report keeps the current model balance in view during a payment hold.
+A corrected report fills the gap. A replacement payment waits until the
+first link expires. If the original link is paid in time, an operator confirms
+the evidence and the walkthrough keeps that single payment.
+The fictional $1 price shows the split for one payment. The separate pilot
+scenario uses $0.02 per completion. Returning to chat preserves the balance.
 The studio opens the same report from cinema view after its own watch.
 
 ## The film
@@ -60,8 +110,9 @@ designed end card. The cut is graded warm and neutral, with a quiet ambient bed.
 The source clips are licensed Coverr footage; see
 [assets/film/SOURCES.md](../assets/film/SOURCES.md).
 
-The poster is a clean frame, not a screenshot of the film's titles. That keeps
-the player chrome, the film copy and the card copy from colliding.
+The poster is a clean frame. The component sets the title above the reward
+only while idle and hides it on short frames. The title uses `--mt-display`.
+The film carries its own titles during playback.
 
 The player is a real `<video>` element with:
 
@@ -146,7 +197,9 @@ paragraph, feature pills or numbered contract section.
 
 ## Accessibility
 
-- The site uses a skip link, visible focus outlines and native buttons.
+- The site uses a skip link, visible focus outlines and native controls.
+  At large text sizes, the chip can stack and the price moves below the
+  message field. The model and price remain visible together.
 - The player's play, pause, resume, replay and mute controls are
   native buttons with labels.
 - The progress bar exposes `role="progressbar"` and `aria-valuenow`.

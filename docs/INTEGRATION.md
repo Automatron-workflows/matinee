@@ -5,13 +5,30 @@ and the watch. The host owns verification and credits.
 
 ## Publisher SDK
 
-Run `npm run build:sdk` to create a versioned ES module in `output/sdk/`.
-Copy the module and approved media into the publisher site. The example
-below uses the package export from this checkout. Place an empty container
-between turns, retain its position while playing and show the model in the host.
+Run `npm run dev` and open the printed [Publisher example](http://127.0.0.1:4173/publisher.html).
+The [page](../publisher.html) loads one [host module](../examples/publisher.mjs).
+Play the film and expect a single grant of 40 credits. Opening the transcript
+pauses the watch. Closing it leaves the choice to resume with the viewer.
+When the focused player becomes unavailable, focus moves to the model
+balance. Dismissing releases
+the card and keeps the earned balance. Dismiss during playback to try a
+cancellation. Reload to reset the local wallet. This is a public issuer.
+Keep real signing and wallet updates on your backend.
+
+For a host that manages several campaigns, open [Campaign studio](http://127.0.0.1:4173/studio.html).
+Follow the `mountPublisher` call in [studio.mjs](../studio.mjs). Its callback
+uses the local demo issuer. Run `npm run test:publisher` for a Chrome watch
+with a local Node backend and synthetic provider.
+
+The package is private. The examples below use source paths relative to a
+module at the checkout root. To embed the SDK elsewhere, run `npm run build:sdk`,
+copy the versioned ES module in `output/sdk/` and approved media to the host,
+then import from the copied module and supply your own approved terms.
+Place an empty container between turns, retain its position during playback
+and show the model in the host.
 
 ```js
-import { mountPublisher } from "@automatron/matinee/publisher";
+import { mountPublisher } from "./src/publisher.mjs";
 import { film, sampleCampaign } from "./examples/campaign.mjs";
 
 const player = mountPublisher(document.querySelector("#placement"), {
@@ -53,7 +70,7 @@ creative ID to approved media. Mount only after a successful reservation.
 On `no_inventory` or `session_cap`, continue the normal conversation.
 
 ```js
-import { mountReserved } from "@automatron/matinee/publisher";
+import { mountReserved } from "./src/publisher.mjs";
 
 const reservation = await host.reserve({ model: "Sage Mini" });
 if (reservation.ok) {
@@ -168,27 +185,38 @@ Keep untrusted HTML out of the slot.
 
 ## Listen for completion
 
+When using the element directly, let one host handler submit the claim.
+The SDK already attaches this handler for its own placements. The following
+example assumes that the host provides `completeWatch`, `refreshCredits`
+and `showError` and binds the placement to an authenticated session.
+
 ```js
 const player = document.querySelector("matinee-card");
 
 player.addEventListener("matinee:completed", async (event) => {
-  const claim = event.detail.claim;
-
-  // Production: send the claim to your server. Do not verify on the client.
-  const response = await fetch("/api/matinee/redeem", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ claim, sessionId: currentSession() }),
-  });
-  const receipt = await response.json();
-
-  ledger = creditReceipt(ledger, receipt, ad, { maxAds: 3 }).state;
-  render();
+  const claim = event.detail?.claim;
+  if (!claim || claim !== player.claim || player.disabled) return;
+  player.disabled = true;
+  try {
+    const grant = await host.completeWatch(claim);
+    if (!grant.ok) return host.showError(grant.message);
+    await host.refreshCredits(grant.model);
+  } catch {
+    host.showError("Check credit activity before trying another watch.");
+  }
 });
 ```
 
-The demo does not use `fetch`; it calls the issuer locally so the whole contract
-is inspectable. That is a demo choice, not the production recommendation.
+This placement closes after submission. The host can allow a new placement
+after reconciling the previous result and checking the cap. A lost response
+can follow a successful grant. Recover the result before retrying.
+
+For the separate [HTTP verifier](VERIFIER.md#endpoints), send `{ claim, proof }`
+to `POST /matinee/verify`, then send `{ receipt }` from a successful response
+to `POST /matinee/redeem`. Redemption already credits the server session.
+Use the returned balance. The standalone verifier has a single balance and
+does not supply the campaign SDK's model binding. See the runnable
+[Node example](../examples/verifier.mjs). The static chat uses no transport.
 
 ## Host checklist
 

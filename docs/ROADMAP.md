@@ -1,7 +1,13 @@
 # Roadmap
 
+For a local review, use the [cofounder walkthrough](PITCH.md) and
+[developer onboarding](../CONTRIBUTING.md). The next product decision
+depends on the placement study, publisher costs and sponsor demand.
+
 ## v0.6, review branch
 
+- Added a [placement study](PLACEMENTS.md#placement-study) with two local
+  starting views. The offer appears on arrival or after the first reply.
 - Added service accounts, scheduled inventory, expiring holds and advertiser usage invoices.
 
 - Added provider event binding, pilot reconciliation, pricing and cohort comparisons.
@@ -81,14 +87,16 @@ a refund and a dispute before considering real funds.
 
 ## Next, in order
 
-1. **Placement study.** Ask five first time visitors to decline a watch, send
-   their first reply, recover the offer and explain the reward before playing.
-   Record confusion between pause and dismiss. Compare the current first view
-   with an offer shown only at the free limit. Keep the demo free of tracking.
+1. **Placement study.** Run the [two starting views](PLACEMENTS.md#placement-study)
+   with five first time visitors. Record recovery and reward comprehension
+   before choosing a default. Keep the demo free of tracking.
 2. **Provider pilot.** Agree on evidence binding with a pilot publisher and
    measurement provider. Run the same event reconciliation with provider
    fixtures, including reservation signatures, session rotation and invoice
    line reconciliation. Agree on missing event handling before live delivery.
+   Have an advertiser locate a shorter visibility reading in the portal,
+   inspect the signed correction and verify that the original payment still
+   appears exactly once in the statement.
 3. **Consent record.** Define what the person agreed to, when, and how to
    withdraw. Do not infer consent from a watch.
 4. **Comprehension study.** Test whether a first time visitor can explain the

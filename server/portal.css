@@ -98,6 +98,8 @@ button:hover {
   background: #345345;
 }
 button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
 input:focus-visible {
   outline: 3px solid #c64631;
   outline-offset: 3px;
@@ -113,7 +115,52 @@ aside {
   color: #90432a;
 }
 a {
-  color: inherit;
+  color: #224537;
+  text-underline-offset: 4px;
+}
+a:hover {
+  color: #a53424;
+}
+.measurements code {
+  color: #635f54;
+  font-size: 13px;
+}
+.measurements table {
+  table-layout: fixed;
+  border-collapse: collapse;
+  width: 100%;
+  margin: 14px 0 24px;
+  font-variant-numeric: tabular-nums;
+  background: #fffcf6;
+}
+.measurements :is(th, td) {
+  text-align: right;
+  padding: clamp(8px, 2vw, 16px);
+  border-bottom: 1px solid #ded9ce;
+}
+.measurements th:first-child {
+  text-align: left;
+  width: 24%;
+}
+.measurements thead {
+  color: #635f54;
+  font-size: 14px;
+}
+.measurements .difference {
+  background: #f9e6d9;
+  color: #8d291c;
+  font-weight: 600;
+}
+@media (max-width: 560px) {
+  .history b {
+    flex-basis: 100%;
+  }
+  .history a {
+    padding-block: 6px;
+  }
+  .history {
+    gap: 4px 24px;
+  }
 }
 details {
   margin-block: 14px;

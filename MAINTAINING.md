@@ -15,6 +15,10 @@
 A passing source test is not browser verification. A browser check is not a
 comprehension study. Keep the evidence labels accurate.
 
+For one local handoff check, run `npm run check:poc`. This includes the
+verifier and campaign rehearsals and the complete Chrome suite. See the
+[developer guide](CONTRIBUTING.md) and [pitch script](docs/PITCH.md).
+
 ## Browser check
 
 ```sh
@@ -40,7 +44,8 @@ default location. Do not replace it with a mocked DOM test.
 npm run build:site
 ```
 
-`scripts/build-site.mjs` is an explicit allowlist. The site contains only
+`scripts/build-site.mjs` exports the file allowlist shared by `npm run dev`
+and the site build. The site contains only
 the chat, Studio, sponsor report, host illustrations, their browser modules,
 the license and local assets. The recordings stay in the repository.
 It does not copy the tests, docs, node modules or private data. Keep the
@@ -84,10 +89,13 @@ receipt shape needs a new `MATINEE_VERSION`.
 ## Open verification gaps
 
 - No real ad network proof.
-- No server store or transactional cap.
+- The standalone session store is in memory. The transactional SQLite
+  campaign store still needs operational validation with a publisher.
 - No independent security review.
 - No comprehension study.
-- No screen reader or 200 percent zoom review.
+- Screen reader and cross browser reviews remain open. The
+  [recorded Chrome review](docs/FUNCTIONAL-MINIMALISM.md#evidence-and-limits)
+  includes a 200 percent zoom check.
 - The demo browser check is Chrome only.
 
 Leave these visible in the README, the roadmap and the pull request until they

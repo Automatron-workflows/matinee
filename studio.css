@@ -288,7 +288,7 @@ h2 {
   color: var(--muted);
   margin: 13px 0;
 }
-strong {
+.count strong {
   font-weight: 400;
   font:
     400 clamp(55px, 5vw, 76px)/1 "Times New Roman",
@@ -429,7 +429,7 @@ pre {
   .count {
     margin: 8px 0;
   }
-  strong {
+  .count strong {
     font-size: 40px;
   }
   dl {
@@ -683,7 +683,7 @@ summary {
   gap: 0;
 }
 .cinema .preview {
-  width: min(100%, max(260px, calc((100svh - 150px) * 1.55)));
+  width: min(100%, max(290px, calc((100svh - 157px) * 1.55)));
   margin: auto;
   padding: 18px 0;
 }
@@ -705,23 +705,38 @@ summary {
   letter-spacing: -0.035em;
   text-align: center;
 }
-.slate span:first-child,
-.slate span:last-child {
+.slate-name,
+.slate-wallet {
   font:
     500 14px/1.4 "Helvetica Neue",
     Arial,
     sans-serif;
   letter-spacing: -0.015em;
-  min-width: 15%;
+  min-width: 22%;
   text-align: right;
   color: #bdb9ad;
 }
-.slate span:first-child {
+.slate-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 650;
   letter-spacing: -0.06em;
   font-size: 20px;
   text-align: left;
   color: #f6f1e6;
+}
+.slate-name small {
+  color: #bdb9ad;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 400;
+}
+.slate-wallet {
+  font-variant-numeric: tabular-nums;
+}
+.cinema:has([data-status="completed"]) .slate-wallet {
+  color: #ffda93;
 }
 #film-name {
   overflow-wrap: anywhere;
@@ -743,7 +758,21 @@ summary {
   text-decoration: underline;
 }
 .cinema:has([data-status="completed"]) #cinema {
-  color: #f5d29d;
+  padding: 9px 16px;
+  color: #211f18;
+  background: #f7eedc;
+  font-weight: 550;
+  border-radius: 6px;
+}
+.cinema:has([data-status="completed"]) #cinema:hover {
+  text-decoration: none;
+  background: white;
+}
+.cinema :focus-visible {
+  outline-color: #ffce75;
+}
+.cinema .caption {
+  min-height: 40px;
 }
 @media (prefers-reduced-motion: no-preference) {
   .cinema .slate,
@@ -772,8 +801,8 @@ summary {
   .cinema .slate {
     align-items: center;
   }
-  .slate span:first-child {
-    font-size: 16px;
+  .slate-name {
+    font-size: 18px;
   }
 }
 @media (max-width: 370px) {
@@ -800,7 +829,7 @@ summary {
     row-gap: 32px;
     margin: 0 5% 25px;
   }
-  .cinema .slate span:last-child {
+  .cinema .slate-wallet {
     grid-row: 1;
     grid-column: 2;
     font-size: 12px;
@@ -816,6 +845,16 @@ summary {
   }
   .cinema .caption {
     margin-top: 12px;
+  }
+}
+@media (max-width: 420px) {
+  .cinema:has([data-status="completed"]) .caption {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .cinema:has([data-status="completed"]) #cinema {
+    padding-inline: 10px;
+    font-size: 12px;
   }
 }
 

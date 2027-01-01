@@ -1,7 +1,20 @@
 import { readFile, stat } from "node:fs/promises";
 
 const required = [
+  ".agents/skills/matinee-placement/SKILL.md",
+  ".agents/skills/matinee-placement/agents/openai.yaml",
+  "scripts/placement-check.mjs",
+  "scripts/placements.html",
+  "README.md",
+  "CONTRIBUTING.md",
+  "docs/PITCH.md",
+  "docs/PILOT.md",
+  "docs/ARCHITECTURE.md",
+  "scripts/check-poc.mjs",
+  "examples/verifier.mjs",
+  "server/rehearse.mjs",
   "index.html",
+  "publisher.html",
   "studio.html",
   "studio.css",
   "hosts.html",
@@ -28,12 +41,16 @@ const required = [
   "assets/matinee-demo.mp4",
   "assets/matinee-studio.mp4",
   "assets/matinee-partner.mp4",
+  "assets/matinee-writing.mp4",
+  "assets/writing-demo.png",
   "assets/partner.png",
   "assets/partner-mobile.png",
   "assets/hosts.png",
 ];
 
 const campaignFiles = [
+  "examples/rewrites.mjs",
+  "examples/publisher.mjs",
   "studio.mjs",
   "sponsor.mjs",
   "sponsor.css",
@@ -122,6 +139,14 @@ try {
 } catch {
   failures.push("Missing required film: assets/still-matinee.mp4");
 }
+
+const publisher = await readFile("publisher.html", "utf8");
+if (
+  !publisher.includes("connect-src 'none'") ||
+  !publisher.includes("media-src 'self'") ||
+  !publisher.includes("Content-Security-Policy")
+)
+  failures.push("The publisher example must keep the local demo policy.");
 
 const studio = await readFile("studio.html", "utf8");
 if (

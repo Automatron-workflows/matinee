@@ -284,7 +284,8 @@ if (
     maxAds: Number(process.env.MATINEE_MAX_ADS ?? 3),
   });
   server.listen(port, "127.0.0.1", () => {
-    process.stdout.write(`Matinee verifier: http://127.0.0.1:${port}/\n`);
+    const url = `http://127.0.0.1:${server.address().port}/`;
+    process.stdout.write(`Matinee verifier: ${url}\n`);
     process.stdout.write("Press Ctrl+C to stop.\n");
   });
 }

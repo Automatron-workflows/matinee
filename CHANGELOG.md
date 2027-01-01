@@ -1,7 +1,36 @@
 # Changelog
 
+## Local founder walkthrough
+
+* Simplified the header and format picker. The action bar shows remaining
+  rewrites. The balance and reply price reflow with larger text.
+* Added receipt replay to the placement review. Developer keeps the result
+  beside the button. The publisher returns focus to the balance after a
+  grant or dismissal and pauses while the transcript is opened.
+* Added a repository skill and a local Chrome review for placement timing,
+  keyboard recovery and the writing example. The 320 pixel toolbar keeps
+  **Dismiss & clear** visible and the player labels the remaining time.
+* Added a separate scripted writing example with four drafts and one sponsor report.
+* Added a minimal publisher host and prerequisite checks with a dated local report.
+* Added an architecture guide, starter contributions and a 30 day pilot decision guide.
+
 ## Closed beta preview
 
+* Added a cinema walkthrough with a keyboard accessible filmstrip, the current
+  model balance and a simulated payment during link closure. The local server
+  supports precise video seeking.
+* Advertisers can inspect watch times and signed report history on the invoice.
+  The portal calls out missing events and the size of timing differences.
+* Added developer onboarding, a cofounder walkthrough, an updated recording
+  and `npm run check:poc`.
+  The new verifier rehearsal checks missing proof, successful redemption and
+  rejection of a repeated receipt against a temporary local server.
+* Limited the development server to the static site allowlist and added
+  direct links to the walkthrough and placement study. The sponsor report
+  now distinguishes a grant from the remaining balance after spending.
+* Added a local comparison at `?placement=limit`. The chat keeps the price
+  visible while typing, labels Resume and restores a dismissed offer from
+  one action above the composer.
 * Added a partner chat starting at zero. One credited film opens the same
   sponsor report as the cinema demo. The report explains the hold, correction,
   link expiry, simulated payment and publisher payout.

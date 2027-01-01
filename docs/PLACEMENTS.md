@@ -104,7 +104,8 @@ for those.
 
 | State            | What the person sees                                       |
 | ---------------- | ---------------------------------------------------------- |
-| Dismissed        | The host clears partial time and keeps earned credits. Show sponsored placement restores the card without starting it. |
+| Dismissed        | Dismiss & clear removes partial time and keeps earned credits. Show offer restores the card without starting it. |
+| Out of credits   | The composer shows the price. If the card is out of view, Back to offer returns to it. After spending a grant, Show offer brings up the next available watch. |
 | Scrolled away    | The film pauses. The card offers resume.                   |
 | Tab hidden       | The film pauses. It does not auto resume.                  |
 | Film missing     | The watch stops with a retry message and no claim. |
@@ -124,6 +125,48 @@ for those.
 - Reply cost: 10 credits.
 - Session cap: 3 watches.
 - Accounting: the credit chip, the chat receipt and the Developer trace.
+
+## Placement study
+
+Before a session, run the [local placement review](../CONTRIBUTING.md#review-a-placement)
+to check the two starting views and the keyboard recovery path. Show visitors
+only the live demo. The review captions give away the expected outcomes.
+
+This is a plan for five first time visitors. No visitor results have been
+collected. Run `npm run dev` and alternate which link each person sees first.
+Use a fresh page for each round. The demo records no study data.
+
+* [Offer on arrival](http://127.0.0.1:4173/). Ask the person to skip the film
+  and get one reply. Observe whether they can dismiss the card and send a
+  message without starting playback.
+* [Offer at the free limit](http://127.0.0.1:4173/index.html?placement=limit).
+  Ask for one reply, then ask them to put the offer away.
+
+In each round, ask them to find the offer again. Before they press play,
+ask how long it takes, which model gets credits and how many replies it
+covers. Ask them to stop halfway and keep their place. Then ask them to
+discard the watch and bring it back. Check where they expect playback to
+start and whether they expect their balance to change.
+
+With permission, note which tasks needed a hint, any mistaken starts and
+whether the person confused pausing with dismissing. Keep notes anonymous
+and omit message content. Report first attempts separately from the second
+round, since the person has already seen the controls.
+
+### Observation sheet
+
+Copy this blank row into private notes for each round. Mark each task
+**unaided**, **hint** or **missed**. Record any accidental play separately.
+Ask who chose the offer before naming the sponsor. A model endorsement
+answer signals a placement problem.
+
+| Round | First view | Recognizes sponsor and host | Skips and sends | Restores offer | Names 8 seconds, Sage Mini and 4 replies | Pauses and resumes | Dismisses and expects restart | Accidental play |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | | | |
+
+Summarize first attempts by starting view with counts and denominators.
+Use these five sessions to find misunderstandings. They cannot establish
+which timing wins on revenue or retention.
 
 ## Host previews
 

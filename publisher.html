@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Matinee publisher example</title>
+    <link rel="icon" href="assets/mark.svg" />
+    <style>
+      body {
+        display: grid;
+        place-items: center;
+        min-height: 100svh;
+        margin: 0;
+        background: #f3efe6;
+        color: #191816;
+        font: 14px/1.5 "Helvetica Neue", Arial, sans-serif;
+      }
+      main {
+        box-sizing: border-box;
+        width: min(720px, 100% - 24px);
+        margin: 24px 0;
+        padding: clamp(14px, 3vw, 26px);
+        border: 1px solid #ded7c9;
+        border-radius: 20px;
+        background: #fffdf8;
+        box-shadow: 0 16px 42px -24px #44341d38;
+      }
+      header, h1, .actions, footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      header, footer {
+        flex-wrap: wrap;
+      }
+      h1 {
+        margin: 0;
+        font-size: 20px;
+        letter-spacing: -.05em;
+      }
+      h1 span {
+        padding-left: 10px;
+        border-left: 1px solid #ded7c9;
+        color: #675e52;
+        font-size: 13px;
+        font-weight: 400;
+        letter-spacing: 0;
+      }
+      output {
+        padding: 7px 12px;
+        border-radius: 20px;
+        background: #edf2e8;
+        color: #1f3a2f;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+      }
+      #slot:not(:empty) {
+        margin: 20px 0 8px;
+      }
+      .actions {
+        align-items: start;
+        color: #51493e;
+      }
+      button, summary {
+        padding: 10px 0;
+        color: inherit;
+        cursor: pointer;
+      }
+      button {
+        border: 0;
+        background: transparent;
+        font: inherit;
+        white-space: nowrap;
+      }
+      summary {
+        width: fit-content;
+      }
+      #transcript {
+        margin: 4px 0 16px;
+        white-space: pre-line;
+        font: 20px/1.45 Georgia, serif;
+      }
+      footer {
+        margin-top: 12px;
+        padding-top: 16px;
+        border-top: 1px solid #e8dfd1;
+        font-size: 13px;
+        color: #675e52;
+      }
+      footer p {
+        margin: 0;
+        max-width: 46ch;
+      }
+      a, summary:hover, button:hover {
+        color: #1f3a2f;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      a {
+        padding-block: 6px;
+        font-weight: 500;
+      }
+      :focus-visible {
+        outline: 2px solid #a83f30;
+        outline-offset: 3px;
+      }
+    </style>
+    <script type="module" src="examples/publisher.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>
+          <img src="assets/mark.svg" width="28" height="28" alt="" />
+          matinee <span>Publisher example</span>
+        </h1>
+        <output id="balance" tabindex="-1">Sage Mini · 0 credits</output>
+      </header>
+      <div id="slot"></div>
+      <div class="actions">
+        <details>
+          <summary>Film transcript</summary>
+          <p id="transcript"></p>
+        </details>
+        <button id="dismiss" type="button">Dismiss</button>
+      </div>
+      <footer>
+        <p>
+          Still is fictional. This example uses a public demo key and a local
+          wallet.
+        </p>
+        <a href="index.html?partner&amp;task=rewrite">Try the writing demo</a>
+      </footer>
+    </main>
+  </body>
+</html>
