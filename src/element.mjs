@@ -53,6 +53,9 @@ const template = `
   }
   .stage {
     position: relative;
+    --inset: clamp(13px, 3.5cqw, 26px);
+    /* A minimum height on a wide creative must never widen its stage. */
+    width: 100%;
     aspect-ratio: var(--mt-stage-ratio);
     overflow: hidden;
     background: #0d0d0c;
@@ -113,36 +116,98 @@ const template = `
       180deg,
       #00000080 0%,
       transparent 24%,
-      transparent 58%,
-      #080807cc 100%
+      transparent 50%,
+      #080807e6 100%
     );
+  }
+  :host([data-status="playing"]) .shade,
+  :host([data-status="paused"]) .shade {
+    background: linear-gradient(#0009, transparent 22%);
   }
   .chrome {
     position: absolute;
+    z-index: 1;
     inset: 0 0 auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 14px 16px;
+    padding: clamp(11px, 2.8cqw, 20px) var(--inset);
     pointer-events: none;
     color: #f7f1e3;
-    font: 500 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
-    letter-spacing: .11em;
-    text-transform: uppercase;
-    text-shadow: 0 1px 8px #000a;
+    font: 500 clamp(min(.75rem, 5.7cqw), 2.1cqw, .875rem)/1.3 var(--mt-font);
+    text-shadow: 0 1px 5px #000;
   }
-  .sponsor-dot {
-    width: 6px;
-    height: 6px;
+  .tag {
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  :host(:is([data-status="playing"], [data-status="paused"])) .tag::after {
+    content: "left";
+    margin-left: -3px;
+  }
+  .tag::before {
+    content: "";
+    width: 1em;
+    height: 1em;
+    background: center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='1.4' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.6'/%3E%3Cpath d='M8 4v4l2.5 1.5'/%3E%3C/svg%3E");
+  }
+  .caption, .notice, .limit {
+    position: absolute;
+    bottom: clamp(11px, 3cqw, 22px);
+    inset-inline: var(--inset);
+    font: 500 clamp(min(.75rem, 6cqw), 2cqw, .875rem)/1.3 var(--mt-font);
+    text-shadow: 0 1px 5px #000;
+  }
+  .poster-title {
+    display: block;
+    margin-bottom: clamp(2px, 1cqw, 7px);
+    font: 400 clamp(18px, 5.8cqw, 42px)/1.15 var(--mt-display, Georgia, serif);
+    letter-spacing: -.035em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .poster-title:empty, .notice:not([hidden]) ~ .idle .caption { display: none; }
+  @container (max-height: 169px) {
+    .poster-title { display: none; }
+  }
+  .reward { display: flex; align-items: center; gap: 7px; }
+  .reward::before {
+    content: "";
+    width: .9em;
+    height: .9em;
+    background: linear-gradient(135deg, #fff2cf, #d6ad5c);
+    box-shadow: inset 0 0 0 1px #fff3cc, inset 0 0 0 2px #b58b3d;
     border-radius: 50%;
-    background: #f7f1e3;
-    opacity: .82;
   }
-  .tag { color: #dedbd1; white-space: nowrap; }
+  .notice {
+    z-index: 2;
+    inset: auto 0 0;
+    padding: 10px;
+    pointer-events: none;
+    text-align: center;
+    background: #151411ed;
+  }
+  :host([data-status="playing"]) .notice { bottom: 50px; }
+  .limit { margin: 0; }
+  :host([disabled]) .caption, :host([disabled]) button,
+  :host([data-status="completed"]) .shade { display: none; }
+  :host([data-status="completed"]) .chrome {
+    inset: auto auto 10px 12px;
+    background: #17241fdb;
+    border-radius: 20px;
+    padding: 6px 10px;
+    font-size: 11px;
+    text-shadow: none;
+  }
+  :host([data-status="completed"]) .tag { display: none; }
   .idle {
     position: absolute;
     inset: 0;
+    container-type: size;
     display: grid;
     place-items: center;
     pointer-events: none;
@@ -157,7 +222,7 @@ const template = `
     border-radius: 50%;
     background: #fffdf8;
     color: #17150f;
-    box-shadow: 0 12px 34px #0006;
+    box-shadow: 0 0 0 5px #fff3, 0 0 0 6px #fff5, 0 10px 28px #0005;
     cursor: pointer;
     pointer-events: auto;
     transition: transform .2s ease, background .2s ease;
@@ -172,87 +237,54 @@ const template = `
     border-bottom: 10px solid transparent;
     border-left: 16px solid currentColor;
   }
-  .idle-foot {
-    position: absolute;
-    left: 16px;
-    right: 16px;
-    bottom: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .limit {
-    position: absolute;
-    left: 16px;
-    bottom: 54px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #e05252;
-  }
   .paused {
     position: absolute;
     inset: 0;
     display: grid;
     place-items: center;
-    align-content: center;
-    gap: 10px;
-    background: #08080766;
-    backdrop-filter: blur(2px);
+    background: #08080740;
     pointer-events: none;
   }
   .paused-play {
-    display: grid;
-    place-items: center;
-    width: 54px;
-    height: 54px;
-    padding: 0;
-    border: 1px solid #ffffff33;
-    border-radius: 50%;
-    background: #f7f1e3;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: clamp(40px, 8cqw, 48px);
+    padding: 0 20px;
+    border: 0;
+    border-radius: 32px;
+    background: #fffdf8;
     color: #17150f;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 4px 18px #0004;
     cursor: pointer;
     pointer-events: auto;
   }
   .paused-play .play-icon {
-    border-top-width: 9px;
-    border-bottom-width: 9px;
-    border-left-width: 14px;
+    margin: 0;
+    border-width: 7px 0 7px 11px;
   }
   .complete {
     position: absolute;
-    left: 14px;
-    right: 14px;
-    top: 38px;
+    right: 12px;
+    bottom: 12px;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
-    border: 1px solid #ffffff26;
-    border-radius: 12px;
-    background: #0b0b09cc;
-    color: #f7f1e3;
-    backdrop-filter: blur(8px);
-    pointer-events: none;
+    gap: 6px;
+    padding: 3px 3px 3px 10px;
+    border-radius: 24px;
+    background: #152520dc;
+    color: #fffdf8;
+    font-size: 14px;
   }
-  .complete-check {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: #e9d5a7;
-    color: #17150f;
-    font-size: 13px;
-  }
+  :host([disabled]) .complete { padding: 7px 10px; }
   .complete-replay {
     display: grid;
     place-items: center;
     margin-left: auto;
-    width: 30px;
-    height: 30px;
+    width: 34px;
+    height: 34px;
     padding: 0;
     border: 1px solid #ffffff33;
     border-radius: 50%;
@@ -268,6 +300,7 @@ const template = `
   .controls {
     position: absolute;
     inset: auto 0 0;
+    min-height: 40px;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -279,8 +312,8 @@ const template = `
   .control {
     display: grid;
     place-items: center;
-    min-width: 28px;
-    min-height: 28px;
+    min-width: 34px;
+    min-height: 34px;
     padding: 0;
     border: 0;
     background: transparent;
@@ -307,11 +340,36 @@ const template = `
     width: 0;
     height: 100%;
     background: #f3e7c8;
+    transition: width 100ms linear;
   }
+  :host(:not([data-status="playing"])) .meter span { transition: none; }
   .sound svg {
     width: 15px;
     height: 15px;
   }
+  .sound[aria-pressed="false"] svg path:last-child { display: none; }
+  .sound[aria-pressed="false"]::after {
+    content: "";
+    position: absolute;
+    width: 18px;
+    border-top: 1.5px solid;
+    transform: rotate(45deg);
+  }
+  @container (max-width: 460px) {
+    .play { width: 46px; height: 46px; }
+    .play-icon { border-width: 8px 0 8px 13px; }
+    .controls { padding: 4px 6px 0; }
+    .complete { right: 6px; bottom: 6px; }
+  }
+  :host([data-format="logo"]) .stage,
+  :host([data-format="text"]) .stage { min-height: 164px; }
+  :host([data-format="logo"]) :is(.idle, .paused),
+  :host([data-format="text"]) :is(.idle, .paused) {
+    justify-items: end;
+    padding-right: var(--inset);
+  }
+  :host([data-format="logo"]) .play,
+  :host([data-format="text"]) .play { width: 46px; height: 46px; }
   .sr-only {
     position: absolute;
     width: 1px;
@@ -323,10 +381,16 @@ const template = `
     white-space: nowrap;
     border: 0;
   }
-  .hidden { display: none !important; }
+  [hidden], .hidden { display: none !important; }
   button:focus-visible { outline: 2px solid var(--mt-accent); outline-offset: 3px; }
+  .control:focus-visible, .complete-replay:focus-visible {
+    outline: 2px solid #fffdf8;
+    outline-offset: -3px;
+    background: #191816cc;
+  }
   @media (prefers-reduced-motion: reduce) {
-    .play, .paused-play, .complete-replay { transition: none; }
+    .play, .paused-play, .complete-replay, .meter span { transition: none; }
+    .play:hover, .play:active { transform: none; }
   }
 </style>
 <div class="frame" part="frame">
@@ -340,18 +404,23 @@ const template = `
     </div>
     <div class="shade"></div>
     <div class="chrome" part="chrome">
-      <span class="sponsor-dot" role="img" aria-label="Sponsored" title="Sponsored"></span>
+      <span class="sponsor"></span>
       <span class="tag"></span>
     </div>
+    <div class="notice" role="status" hidden></div>
     <div class="idle">
+      <div class="caption">
+        <span class="poster-title"></span>
+        <span class="reward"></span>
+      </div>
       <button class="play" type="button" data-action="start" aria-label="Play sponsored film">
         <span class="play-icon" aria-hidden="true"></span>
       </button>
-      <p class="limit" role="img" aria-label="Session limit reached" title="Session limit reached" hidden></p>
+      <p class="limit" role="img" aria-label="Session limit reached" title="Session limit reached" hidden>Session limit reached</p>
     </div>
     <div class="paused hidden">
       <button class="paused-play" type="button" data-action="resume" aria-label="Resume sponsored film">
-        <span class="play-icon" aria-hidden="true"></span>
+        <span class="play-icon" aria-hidden="true"></span>Resume
       </button>
 
     </div>
@@ -430,6 +499,10 @@ export class MatineeElement extends HTMLElementBase {
   #lastEmit = 0;
   #observer;
   #muted = true;
+  #visible = false;
+  #playRequest = 0;
+  #running = false;
+  #activeMs = 0;
 
   /** @type {ShadowRoot} */
   #root;
@@ -452,6 +525,10 @@ export class MatineeElement extends HTMLElementBase {
       return /** @type {T} */ (found);
     };
     this.#refs = {
+      notice: query(".notice"),
+      sponsor: query(".sponsor"),
+      posterTitle: query(".poster-title"),
+      reward: query(".reward"),
       frame: query(".frame"),
       stage: query(".stage"),
       video: query("video"),
@@ -479,7 +556,31 @@ export class MatineeElement extends HTMLElementBase {
     this.#refs.replay.addEventListener("click", () => this.start());
     this.#refs.pause.addEventListener("click", () => this.pause("user"));
     this.#refs.mute.addEventListener("click", () => this.toggleMute());
-    this.#refs.video.addEventListener("error", this.#onVideoError);
+    const video = this.#refs.video;
+    video.addEventListener("error", () => {
+      if (video.error && this.getAttribute("src")) this.#mediaFailure();
+    });
+    video.addEventListener("playing", () => {
+      if (this.#status !== "playing" || video.paused) return;
+      this.#running = true;
+      this.#lastFrame = performance.now();
+      this.#refs.notice.hidden = true;
+    });
+    video.addEventListener("waiting", () => {
+      if (this.#status !== "playing" || !this.#running) return;
+      this.#advance();
+      this.#running = false;
+      this.#notice("Buffering…");
+    });
+    video.addEventListener("pause", () => {
+      if (
+        this.#status === "playing" &&
+        video.paused &&
+        !video.ended &&
+        !video.error
+      )
+        this.pause("media");
+    });
   }
 
   static observedAttributes = [
@@ -488,6 +589,7 @@ export class MatineeElement extends HTMLElementBase {
     "title",
     "duration",
     "reward",
+    "reward-detail",
     "src",
     "poster",
     "disabled",
@@ -596,6 +698,7 @@ export class MatineeElement extends HTMLElementBase {
     this.#setStatus(this.#status);
     this.#paintChrome();
     document.addEventListener("visibilitychange", this.#onVisibility);
+    this.#visible = !("IntersectionObserver" in globalThis);
     if ("IntersectionObserver" in globalThis) {
       this.#observer = new IntersectionObserver(this.#onIntersection, {
         threshold: 0.35,
@@ -610,26 +713,53 @@ export class MatineeElement extends HTMLElementBase {
   }
 
   disconnectedCallback() {
+    this.pause("offscreen");
+    this.#visible = false;
     this.#cancel();
     document.removeEventListener("visibilitychange", this.#onVisibility);
     this.#observer?.disconnect();
     this.#observer = undefined;
   }
 
-  attributeChangedCallback(name) {
+  attributeChangedCallback(name, previous, next) {
+    if (previous === next) return;
+    if (name === "reward-detail") {
+      this.#paintChrome();
+      return;
+    }
+    if (name !== "disabled" && this.#status !== "idle") this.reset();
+    if (name === "src") this.#refs.notice.hidden = true;
     if (name === "src" || name === "poster") this.#syncMedia();
     this.#paintChrome();
     if (this.disabled && this.#status === "playing") this.pause("disabled");
   }
 
   start() {
-    if (this.disabled || this.#status === "playing") return;
+    if (
+      this.disabled ||
+      document.hidden ||
+      !this.isConnected ||
+      this.#status === "playing"
+    )
+      return;
     if (this.#status === "paused") {
       this.resume();
       return;
     }
     this.#cancel();
     this.#elapsedMs = 0;
+    if (!this.getAttribute("src") && !this.children.length) {
+      this.#notice("No creative available.");
+      return;
+    }
+    this.#activeMs = 0;
+    this.#muted = true;
+    this.#paintSound();
+    this.#refs.notice.hidden = true;
+    if (this.getAttribute("src")) {
+      if (this.#refs.video.error) this.#refs.video.load();
+      else if (this.#refs.video.currentTime) this.#resetVideo();
+    }
     this.#startedAt = Date.now();
     this.#claim = null;
     this.#attempt += 1;
@@ -641,7 +771,7 @@ export class MatineeElement extends HTMLElementBase {
     this.#paintProgress();
     this.#playVideo();
     this.#announce(
-      `Sponsored film started. ${Math.round(this.durationMs / 1000)} seconds.`,
+      `Sponsored placement started. ${Math.round(this.durationMs / 1000)} seconds.`,
     );
     emit(this, "matinee:started", {
       adId: this.adId,
@@ -652,10 +782,12 @@ export class MatineeElement extends HTMLElementBase {
     this.#schedule();
   }
 
-  /** @param {"user" | "hidden" | "offscreen" | "disabled"} [reason] */
+  /** @param {"user" | "hidden" | "offscreen" | "disabled" | "media"} [reason] */
   pause(reason = "user") {
     if (this.#status !== "playing") return;
+    this.#advance();
     this.#cancel();
+    this.#refs.notice.hidden = true;
     this.#status = "paused";
     this.#setStatus("paused");
     this.#paintProgress();
@@ -676,7 +808,13 @@ export class MatineeElement extends HTMLElementBase {
   }
 
   resume() {
-    if (this.disabled || this.#status !== "paused") return;
+    if (
+      this.disabled ||
+      document.hidden ||
+      !this.isConnected ||
+      this.#status !== "paused"
+    )
+      return;
     this.#status = "playing";
     this.#lastFrame = performance.now();
     this.#setStatus("playing");
@@ -692,6 +830,10 @@ export class MatineeElement extends HTMLElementBase {
   reset() {
     this.#cancel();
     this.#status = "idle";
+    this.#muted = true;
+    this.#refs.video.muted = true;
+    this.#paintSound();
+    this.#refs.notice.hidden = true;
     this.#elapsedMs = 0;
     this.#claim = null;
     this.#sessionId = `ses_${randomToken(12)}`;
@@ -708,12 +850,43 @@ export class MatineeElement extends HTMLElementBase {
     this.#paintSound();
   }
 
-  #tick = () => {
-    if (this.#status !== "playing") return;
+  #advance() {
     const now = performance.now();
     const delta = Math.min(1000, Math.max(0, now - this.#lastFrame));
     this.#lastFrame = now;
-    this.#elapsedMs += delta;
+    const video = this.#refs.video;
+    if (!this.getAttribute("src")) {
+      if (!this.children.length) return;
+      this.#elapsedMs = Math.min(this.durationMs, this.#elapsedMs + delta);
+      return;
+    }
+    if (!this.#running || video.error || video.seeking) return;
+    this.#activeMs += delta;
+    this.#elapsedMs = Math.min(
+      this.durationMs,
+      this.#activeMs,
+      video.currentTime * 1000,
+    );
+  }
+
+  #tick = () => {
+    if (this.#status !== "playing") return;
+    if (document.hidden) return this.pause("hidden");
+    if (!this.#visible) return this.pause("offscreen");
+    if (!this.getAttribute("src") && !this.children.length) return this.reset();
+    this.#advance();
+    const now = performance.now();
+    const video = this.#refs.video;
+    if (this.getAttribute("src") && video.error) return this.#mediaFailure();
+    if (this.getAttribute("src") && video.ended) {
+      // Allow one final timer boundary only after the full media has played.
+      if (
+        video.currentTime * 1000 < this.durationMs ||
+        this.#elapsedMs < this.durationMs - 150
+      )
+        return this.#mediaFailure();
+      this.#elapsedMs = this.durationMs;
+    }
     if (this.#elapsedMs >= this.durationMs) {
       this.#elapsedMs = this.durationMs;
       this.#paintProgress();
@@ -766,19 +939,25 @@ export class MatineeElement extends HTMLElementBase {
   };
 
   #onIntersection = (entries) => {
-    const entry = entries[0];
+    const entry = entries.at(-1);
     if (!entry) return;
-    if (!entry.isIntersecting && this.#status === "playing")
-      this.pause("offscreen");
+    this.#visible = entry.isIntersecting && entry.intersectionRatio >= 0.35;
+    if (!this.#visible && this.#status === "playing") this.pause("offscreen");
   };
 
-  #onVideoError = () => {
-    this.#refs.video.hidden = true;
-    this.#refs.fallback.hidden = false;
-    this.#paintChrome();
-  };
+  #notice(message) {
+    this.#refs.notice.textContent = message;
+    this.#refs.notice.hidden = false;
+  }
+
+  #mediaFailure() {
+    this.reset();
+    this.#notice("Film unavailable. Press play to retry.");
+  }
 
   #cancel() {
+    this.#playRequest++;
+    this.#running = false;
     if (this.#timer !== undefined) clearTimeout(this.#timer);
     this.#timer = undefined;
   }
@@ -787,12 +966,10 @@ export class MatineeElement extends HTMLElementBase {
     const video = this.#refs.video;
     if (!video.getAttribute("src")) return;
     video.muted = this.#muted;
-    const playing = video.play();
-    if (playing && typeof playing.catch === "function")
-      playing.catch(() => {
-        this.#refs.live.textContent =
-          "The film could not start. Check the video source.";
-      });
+    const request = ++this.#playRequest;
+    video.play().catch(() => {
+      if (request === this.#playRequest) this.#mediaFailure();
+    });
   }
 
   #pauseVideo() {
@@ -813,6 +990,7 @@ export class MatineeElement extends HTMLElementBase {
   #setStatus(status) {
     this.#status = status;
     this.dataset["status"] = status;
+    const focused = this.#root.activeElement;
     this.#refs.video.classList.toggle("is-idle", status === "idle");
     this.#refs.idle.classList.toggle("hidden", status !== "idle");
     this.#refs.paused.classList.toggle("hidden", status !== "paused");
@@ -822,8 +1000,18 @@ export class MatineeElement extends HTMLElementBase {
       status !== "playing" && status !== "paused",
     );
     this.#refs.play.disabled = this.disabled;
+    this.#refs.pause.hidden = this.#status === "paused";
     this.#refs.replay.disabled = this.disabled;
     this.#refs.limit.hidden = !this.disabled || status !== "idle";
+    if (focused && !focused.getClientRects().length) {
+      const target = {
+        idle: this.#refs.play,
+        playing: this.#refs.pause,
+        paused: this.#refs.pausedPlay,
+        completed: this.#refs.replay,
+      }[status];
+      target.focus({ preventScroll: true });
+    }
   }
 
   #syncMedia() {
@@ -859,19 +1047,32 @@ export class MatineeElement extends HTMLElementBase {
 
   #paintChrome() {
     const seconds = Math.round(this.durationMs / 1000);
-    this.#refs.tag.textContent = formatClock(seconds);
+    this.#refs.sponsor.textContent = `Sponsored · ${this.sponsor}`;
+    const detail = this.getAttribute("reward-detail")?.trim();
+    const reward = `${this.reward} credits${detail ? ` · ${detail}` : ""}`;
+    this.#refs.reward.textContent = `+${reward}`;
+    this.#refs.posterTitle.textContent =
+      this.getAttribute("src") && this.getAttribute("poster")
+        ? this.getAttribute("title")
+        : "";
+    this.#refs.mute.hidden = !this.getAttribute("src");
+    this.#refs.fallbackTitle.textContent = this.#title;
+    this.#refs.pausedPlay.disabled = this.disabled;
     this.#refs.play.disabled = this.disabled;
+    this.#refs.pause.hidden = this.#status === "paused";
     this.#refs.replay.disabled = this.disabled;
     this.#refs.limit.hidden = !this.disabled || this.#status !== "idle";
     this.#refs.video.setAttribute(
       "aria-label",
-      `${this.sponsor} sponsored film. ${this.#title}. ${seconds} seconds. Earn ${this.reward} credits.`,
+      `${this.sponsor} sponsored film. ${this.#title}. ${seconds} seconds. Earn ${reward}.`,
     );
     this.#refs.play.setAttribute(
       "aria-label",
-      `Play ${this.sponsor} film. Earn ${this.reward} credits.`,
+      `Play sponsored ${this.getAttribute("src") ? "film" : "placement"} from ${this.sponsor}. ${seconds} seconds. Earn ${reward}.`,
     );
     this.#refs.play.setAttribute("title", "Play");
+    this.#refs.pause.setAttribute("aria-label", "Pause sponsored placement");
+    this.#refs.replay.setAttribute("aria-label", `Watch ${this.sponsor} again`);
     this.#paintSound();
     this.#paintProgress();
   }
@@ -881,7 +1082,10 @@ export class MatineeElement extends HTMLElementBase {
       "aria-label",
       this.#muted ? "Turn sound on" : "Turn sound off",
     );
-    this.#refs.mute.setAttribute("title", this.#muted ? "Sound off" : "Sound on");
+    this.#refs.mute.setAttribute(
+      "title",
+      this.#muted ? "Sound off" : "Sound on",
+    );
     this.#refs.mute.setAttribute("aria-pressed", String(!this.#muted));
   }
 
@@ -889,9 +1093,16 @@ export class MatineeElement extends HTMLElementBase {
     const progress =
       this.durationMs > 0 ? this.#elapsedMs / this.durationMs : 0;
     const percent = clamp(progress * 100, 0, 100);
+    const remaining = Math.ceil((this.durationMs - this.#elapsedMs) / 1000);
+    const clock = formatClock(remaining);
+    if (this.#refs.tag.textContent !== clock) {
+      this.#refs.tag.textContent = clock;
+      const time = `${remaining} ${remaining === 1 ? "second" : "seconds"} remaining`;
+      this.#refs.meter.setAttribute("aria-valuetext", time);
+      this.#refs.pausedPlay.setAttribute("aria-label", `Resume sponsored placement. ${time}.`);
+    }
     this.#refs.meterFill.style.width = `${percent}%`;
     this.#refs.meter.setAttribute("aria-valuenow", String(Math.round(percent)));
-
   }
 
   #announce(message) {

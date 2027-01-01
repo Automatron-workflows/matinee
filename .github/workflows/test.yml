@@ -32,3 +32,5 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run check
+      - run: npm run demo:verifier
+      - run: npm run demo:campaign

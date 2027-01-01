@@ -64,7 +64,7 @@ export const MATINEE_VERSION = 1;
 /**
  * @typedef {"claim_invalid" | "signature_invalid" | "receipt_invalid" |
  *   "receipt_used" | "session_cap" | "reward_mismatch" | "ad_mismatch" |
- *   "insufficient_credits" | "invalid_amount"} MatineeErrorCode
+ *   "insufficient_credits" | "invalid_amount" | "unknown_model"} MatineeErrorCode
  */
 
 export class MatineeError extends Error {
@@ -88,6 +88,7 @@ function fail(code, message) {
   throw new MatineeError(code, message);
 }
 
+const TIMER_TOLERANCE_MS = 250;
 const CLAIM_FRESHNESS_MS = 5 * 60 * 1000;
 const CLOCK_SKEW_MS = 60 * 1000;
 const SESSION_ID = /^[a-zA-Z0-9_-]{8,64}$/;
@@ -134,7 +135,7 @@ export function assertValidClaim(claim, definition, now = Date.now()) {
     fail("claim_invalid", "The claim completed before it started.");
   if (
     !Number.isFinite(claim.elapsedMs) ||
-    claim.elapsedMs < definition.durationMs - 250
+    claim.elapsedMs < definition.durationMs - TIMER_TOLERANCE_MS
   )
     fail(
       "claim_invalid",
@@ -145,8 +146,10 @@ export function assertValidClaim(claim, definition, now = Date.now()) {
       "claim_invalid",
       "The claim duration does not match the sponsored message.",
     );
-  // Active watch time cannot exceed the wall clock window that contains it.
-  if (claim.completedAt - claim.startedAt < claim.elapsedMs - 5_000)
+  // Apply one timer boundary to both clocks, never one discount per clock.
+  const requiredWindow =
+    Math.max(claim.elapsedMs, definition.durationMs) - TIMER_TOLERANCE_MS;
+  if (claim.completedAt - claim.startedAt < requiredWindow)
     fail("claim_invalid", "The claim timestamps do not cover the watch.");
   // Wall clock drift is possible, but a claim from the future is not.
   if (claim.completedAt - now > CLOCK_SKEW_MS)
@@ -297,5 +300,54 @@ export function canSpend(state, cost) {
 export function formatCredits(value) {
   return new Intl.NumberFormat("en", { maximumFractionDigits: 0 }).format(
     value,
+  );
+}
+
+// A wallet shares receipt history and the watch cap across model balances.
+// Model names and placement definitions come from the host.
+export function createWallet(startingBalances) {
+  const balances = Object.fromEntries(
+    Object.entries(startingBalances).map(([model, amount]) => {
+      if (!model.trim()) fail("unknown_model", "A model name is required.");
+      return [model, createLedger(amount).balance];
+    }),
+  );
+  return { balances, adsWatched: 0, entries: [], usedReceipts: [] };
+}
+
+export function modelBalance(wallet, model) {
+  if (typeof model !== "string" || !Object.hasOwn(wallet.balances, model))
+    fail("unknown_model", "This model has no wallet balance.");
+  return wallet.balances[model];
+}
+
+function updateModel(wallet, model, operation) {
+  const { balances, ...history } = wallet;
+  const result = operation({
+    ...history,
+    balance: modelBalance(wallet, model),
+  });
+  const { balance, ...next } = result.state;
+  const entry = { ...result.entry, model };
+  return {
+    state: {
+      ...next,
+      balances: { ...balances, [model]: balance },
+      entries: [entry, ...wallet.entries],
+    },
+    entry,
+  };
+}
+
+// The host must verify the signature before calling this pure operation.
+export function creditWallet(wallet, receipt, placement, options) {
+  return updateModel(wallet, placement.model, (ledger) =>
+    creditReceipt(ledger, receipt, placement, options),
+  );
+}
+
+export function spendWallet(wallet, model, cost, label, at = Date.now()) {
+  return updateModel(wallet, model, (ledger) =>
+    spendCredits(ledger, cost, label, at),
   );
 }

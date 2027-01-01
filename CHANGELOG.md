@@ -1,5 +1,89 @@
 # Changelog
 
+## Local founder walkthrough
+
+* Simplified the header and format picker. The action bar shows remaining
+  rewrites. The balance and reply price reflow with larger text.
+* Added receipt replay to the placement review. Developer keeps the result
+  beside the button. The publisher returns focus to the balance after a
+  grant or dismissal and pauses while the transcript is opened.
+* Added a repository skill and a local Chrome review for placement timing,
+  keyboard recovery and the writing example. The 320 pixel toolbar keeps
+  **Dismiss & clear** visible and the player labels the remaining time.
+* Added a separate scripted writing example with four drafts and one sponsor report.
+* Added a minimal publisher host and prerequisite checks with a dated local report.
+* Added an architecture guide, starter contributions and a 30 day pilot decision guide.
+
+## Closed beta preview
+
+* Added a cinema walkthrough with a keyboard accessible filmstrip, the current
+  model balance and a simulated payment during link closure. The local server
+  supports precise video seeking.
+* Advertisers can inspect watch times and signed report history on the invoice.
+  The portal calls out missing events and the size of timing differences.
+* Added developer onboarding, a cofounder walkthrough, an updated recording
+  and `npm run check:poc`.
+  The new verifier rehearsal checks missing proof, successful redemption and
+  rejection of a repeated receipt against a temporary local server.
+* Limited the development server to the static site allowlist and added
+  direct links to the walkthrough and placement study. The sponsor report
+  now distinguishes a grant from the remaining balance after spending.
+* Added a local comparison at `?placement=limit`. The chat keeps the price
+  visible while typing, labels Resume and restores a dismissed offer from
+  one action above the composer.
+* Added a partner chat starting at zero. One credited film opens the same
+  sponsor report as the cinema demo. The report explains the hold, correction,
+  link expiry, simulated payment and publisher payout.
+* Retire affected Checkout links even after measurement recovers. Persist
+  retries and require review for payments received during retirement.
+
+* Added transactional watch timing checks, signed report history, separate
+  report verification keys and a measurement hold before collection.
+* Added local financial statement comparison and campaign totals that count
+  a payment once across invoiced watches.
+* Added a filmstrip comparison to the screening demo and a Chrome observer
+  that measures playback separately from the SDK clock.
+
+* Added a partner portal with one time access codes, campaign controls,
+  onboarding, invoice comparisons, refund requests and dispute deadlines.
+* Added operator review and signed local payment fixtures. Independent
+  invoice reports compare event identity, visibility and playback time.
+* Added a cinema view with a timed filmstrip and simulated payment cases.
+
+* Added invitation redemption, independent provider callbacks and signed
+  observation reconciliation on invoice lines.
+* Added optional sandbox onboarding, batched advertiser Checkout, destination
+  charges and publisher payout events.
+* Reworked the studio around a timed filmstrip and a one watch billing demo.
+
+## 0.6.0 · Review
+
+- Added authenticated publisher and advertiser service accounts, scheduled
+  delivery, reserved SDK placements, usage invoices and the billing demo.
+
+- Added provider event reconciliation, pilot pricing and an exportable
+  comparison of modeled publisher contribution in Campaign Studio.
+
+- Added the standalone publisher SDK, local campaign studio, portable campaign
+  definitions and durable SQLite verification with a synthetic rehearsal.
+
+- Added voluntary dismissal and recovery. The poster shows how many replies a watch earns.
+
+- Added credit activity to the model chip and Start over to an exhausted session.
+- Verified real tab switching in Chrome with native focus behavior.
+- Added an optional server proof callback and an isolated synthetic signer.
+- Added a transactional verifier store with isolated snapshots, a 30 minute
+  idle deadline and concurrency tests. Custom stores now implement `transact`.
+- Added a muted walkthrough, a watch countdown and compact landscape layouts.
+- Applied a single 250ms timer tolerance to active and wall time.
+- Added a model scoped wallet with shared replay protection and a session cap.
+- Fixed a missing film awarding credits. Playback, visible area and active time
+  now govern the watch. A failed film offers a retry.
+- Refined the chat, disclosure dialogs, film controls, completion and host previews.
+  The poster names Still, the duration and the reward. The header names Sage Mini.
+- Added browser coverage for recovery, keyboard playback, static creatives,
+  three watches, reduced motion and responsive layouts.
+
 ## 0.5.5
 
 - Restored the red play mark.

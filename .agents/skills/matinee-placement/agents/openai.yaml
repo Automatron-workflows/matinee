@@ -1,0 +1,4 @@
+interface:
+  display_name: "Matinee Placement Review"
+  short_description: "Simplify and verify Matinee film and credit flows"
+  default_prompt: "Use $matinee-placement to simplify the offer at the free limit, then verify dismissal, recovery, spending and receipt replay on desktop and mobile."

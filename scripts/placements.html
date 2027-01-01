@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Matinee · Placement review</title>
+  <style>
+    * { box-sizing: border-box }
+    :root {
+      --ink: #1d2722;
+      --muted: #65665a;
+      --red: #bf4835;
+      --line: #dedbd1;
+      --sage: #1f3a2f;
+      --serif: "Iowan Old Style", Georgia, serif;
+      font: 14px/1.4 "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink);
+      background: #fcfbf7;
+    }
+    body { margin: auto; padding: 0 clamp(16px, 4vw, 64px) 20px; max-width: 1540px }
+    header, .title, .identity, .screens, .legend, .steps, .switch {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header, .title, .legend { justify-content: space-between }
+    header { min-height: 76px; border-bottom: 1px solid var(--line); padding-block: 14px }
+    .identity { gap: 9px; font-size: 21px; font-weight: 650; letter-spacing: -.05em }
+    h1 { font-size: 14px; letter-spacing: 0; font-weight: 500; border-left: 1px solid var(--line); padding-left: 16px; margin: 0 0 0 7px; color: var(--muted) }
+    h2 { font: 400 clamp(29px, 3vw, 40px)/1.12 var(--serif); letter-spacing: -.034em; margin: 0 0 6px }
+    p { margin: 0; color: var(--muted) }
+    .title { margin: clamp(18px, 2.5vh, 30px) 0 14px; align-items: end }
+    .switch { padding: 3px; border-radius: 12px; background: #efede5; gap: 1px }
+    label { position: relative; display: grid; flex: 1; cursor: pointer }
+    input { position: absolute; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+    label span { text-align: center; padding: 9px 16px; font-weight: 500; color: var(--muted); border-radius: 9px; white-space: nowrap }
+    input:hover + span { color: var(--ink); background: #e6e3d8 }
+    input:checked + span { color: white; background: var(--sage) }
+    input:focus-visible + span, a:focus-visible { outline: 2px solid var(--red); outline-offset: 3px }
+    .screens { align-items: start; gap: 2.4%; justify-content: center }
+    main { max-width: max(804px, (100svh - 342px) * 2.07); margin: auto }
+    figure { margin: 0; min-width: 0 }
+    .wide { flex: 1.528 }
+    .small { flex: .5 }
+    /* Fit both phone captures to the desktop height without resizing it. */
+    .small:has([value="390"]:checked) a { width: calc(100% * 390 / 844 * 640 / 320); margin: auto }
+    .legend { color: var(--muted); font-size: 13px; margin-bottom: 10px; height: 34px }
+    .legend .switch { padding: 0; background: none; gap: 0 }
+    .legend label span { padding: 7px 8px; border-radius: 6px; font-variant-numeric: tabular-nums }
+    .legend input:checked + span { background: #e5ece2; color: var(--sage); font-weight: 600 }
+    a { display: block; cursor: zoom-in; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px #281a0709, 0 0 0 1px #31200416 }
+    img { display: block; width: 100%; height: auto }
+    .steps { gap: 0; margin-top: 18px }
+    .steps span { padding: 12px 4px 8px; border-radius: 0; border-top: 3px solid var(--line) }
+    .steps input:checked + span { border-color: var(--red); color: var(--red); background: none; font-weight: 600 }
+    .steps input:hover + span { background: #f2efe7 }
+    [hidden] { display: none }
+    .stamp { font-size: 12px; color: var(--muted); margin-top: 10px; text-align: center; text-wrap: balance }
+    @media (max-height: 800px) and (min-width: 721px) {
+      header { min-height: 62px; padding-block: 9px }
+      .title { margin: 14px 0 8px }
+      h2 { font-size: 31px }
+      main { max-width: max(770px, (100svh - 292px) * 2.07) }
+      .steps { margin-top: 14px }
+      .stamp { margin-top: 8px }
+    }
+    @media (max-width: 960px) {
+      main { max-width: 100% }
+      .small .legend > span { display: none }
+      .small .legend { justify-content: center }
+      .steps { font-size: 13px }
+    }
+    @media (max-width: 720px) {
+      header { flex-wrap: wrap; gap: 16px }
+      header .switch { width: 100% }
+      header label span { padding-inline: 5px }
+      .screens { flex-direction: column-reverse; gap: 16px; align-items: center }
+      .small { width: min(100%, 320px) }
+      .small .legend > span { display: inline }
+      .small .legend { justify-content: space-between }
+      .steps { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 0 16px; row-gap: 6px }
+      .steps:has([value="reply"]:disabled) { grid-template-columns: repeat(4, 1fr) }
+      .steps span { padding: 8px 0; font-size: 12px }
+      main { display: flex; flex-direction: column }
+      .title { min-height: 84px; margin-block: 14px; align-items: center }
+      .screens { order: 1 }
+      .stamp { order: 2 }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="identity">
+      <svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true">
+        <rect width="64" height="64" rx="18" fill="#c94f3d"/>
+        <path d="M26 20 L46 32 L26 44 Z" fill="#fff8ec"/>
+      </svg>
+      matinee
+      <h1>Placement review</h1>
+    </div>
+    <div class="switch" role="radiogroup" aria-label="Walkthrough">
+      <label><input type="radio" name="route" value="arrival" checked><span>On arrival</span></label>
+      <label><input type="radio" name="route" value="limit"><span>At the limit</span></label>
+      <label><input type="radio" name="route" value="writing"><span>Writing</span></label>
+    </div>
+  </header>
+  <main>
+    <div class="title" aria-live="polite" aria-atomic="true">
+      <div><h2></h2><p id="note"></p></div>
+    </div>
+    <div class="screens">
+      <figure class="wide">
+        <figcaption class="legend"><span>Desktop</span><span>1360 × 890</span></figcaption>
+        <a><img width="1360" height="890" alt="Desktop capture"></a>
+      </figure>
+      <figure class="small">
+        <figcaption class="legend">
+          <span>Phone</span>
+          <div class="switch" role="radiogroup" aria-label="Phone width in pixels">
+            <label><input type="radio" name="size" value="390" checked><span>390 px</span></label>
+            <label><input type="radio" name="size" value="320"><span>320 px</span></label>
+          </div>
+        </figcaption>
+        <a><img width="390" height="844" alt="Phone capture"></a>
+      </figure>
+    </div>
+    <div class="steps" role="radiogroup" aria-label="Captured state"></div>
+    <p class="stamp">Local Chrome captures · Reduced motion · <time>{{captured}} UTC</time></p>
+  </main>
+  <script>
+    const frames = {
+      first: ["First view", {
+        arrival: "Still offers four replies. The starting balance already covers one.",
+        limit: "Sage Mini has enough credit for one reply. The offer waits.",
+        writing: "The draft is visible. A rewrite needs 10 credits."
+      }],
+      reply: ["First reply", {
+        arrival: "The first reply uses 10 credits. The dismissed offer stays hidden.",
+        limit: "The first reply uses 10 credits. The offer appears and waits for play."
+      }],
+      paused: ["Paused", "Resume keeps your place. Dismiss & clear starts the next watch from the beginning."],
+      cleared: ["Dismissed", "Watch progress is cleared. Show offer brings the card back."],
+      restored: ["Restored", "All eight seconds remain. The film waits for Play."],
+      earned: ["Earned", "One complete film adds 40 credits to Sage Mini."],
+      spent: ["Spent", {
+        arrival: "One more reply costs 10 credits. Three replies remain.",
+        limit: "One more reply costs 10 credits. Three replies remain.",
+        writing: "The edit cuts 20 words to eight. Three rewrites remain."
+      }],
+      history: ["History", "The grant and spend leave 30 credits in Sage Mini."],
+      replay: ["Replay", "The host rejects the same receipt. Sage Mini still has 30 credits."]
+    };
+    const get = selector => document.querySelector(selector);
+    for (const [value, [name]] of Object.entries(frames)) {
+      const label = document.createElement("label");
+      const radio = document.createElement("input");
+      Object.assign(radio, { type: "radio", name: "state", value, checked: value === "first" });
+      const caption = document.createElement("span");
+      caption.textContent = name;
+      label.append(radio, caption);
+      get(".steps").append(label);
+    }
+    function render() {
+      const route = get("[name=route]:checked").value;
+      const reply = get("[value=reply]");
+      reply.disabled = reply.parentElement.hidden = route === "writing";
+      if (reply.disabled && reply.checked) get("[value=first]").checked = true;
+      const state = get("[name=state]:checked").value;
+      const [title, note] = frames[state];
+      get("h2").textContent = title;
+      get("#note").textContent = typeof note === "string" ? note : note[route];
+      const phone = Number(get("[name=size]:checked").value);
+      const height = phone === 390 ? 844 : 640;
+      for (const [selector, width, h] of [[".wide", 1360, 890], [".small", phone, height]]) {
+        const link = get(selector + " a");
+        const img = link.querySelector("img");
+        img.width = width;
+        img.height = h;
+        img.alt = get("[name=route]:checked + span").textContent + " · " + title + " · Open full capture at " + width + " pixels";
+        link.href = img.src = route + "-" + state + "-" + width + ".png";
+      }
+    }
+    document.addEventListener("change", render);
+    render();
+  </script>
+</body>
+</html>
