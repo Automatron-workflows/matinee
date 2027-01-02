@@ -16,3 +16,10 @@ the product and the destination are fictional.
 
 The ambient bed is generated with ffmpeg. The end card, titles and edit are
 original to this repository. The film is a demo, not a real campaign.
+
+The image placement uses a title free crop of the home office shot from
+the finished cut. Export it from the repository root with this command.
+
+```sh
+ffmpeg -ss 5.65 -i assets/still-matinee.mp4 -an -vf 'crop=1024:576:256:0' -frames:v 1 -q:v 2 assets/still-morning.jpg
+```

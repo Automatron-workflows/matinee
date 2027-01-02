@@ -35,6 +35,7 @@ const required = [
   "assets/matinee-og.png",
   "assets/still-matinee.mp4",
   "assets/still-matinee.jpg",
+  "assets/still-morning.jpg",
   "assets/still-sequence.jpg",
   "assets/demo.png",
   "assets/demo-mobile.png",

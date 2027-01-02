@@ -40,19 +40,28 @@ const FILM = {
 };
 
 const CREATIVES = {
-  logo: `<div class="mt-creative mt-creative-logo" role="img" aria-label="Still brand mark">
-  <span class="mt-creative-mark">still</span>
-  <span class="mt-creative-copy">A quieter way to start.</span>
-</div>`,
-  image: `<div class="mt-creative mt-creative-image" role="img" aria-label="Still campaign frame"></div>`,
+  logo: `<div class="mt-creative mt-creative-logo" role="img" aria-label="Still wordmark with a golden sun above the i">
+    <svg class="mt-still-mark" viewBox="0 0 174 100" fill="currentColor" aria-hidden="true">
+      <path d="M37 39l1 14h-3c-2-9-6-13-15-13-6 0-10 4-10 9 0 13 31 11 31 30 0 10-9 17-22 17-6 0-12-1-17-4L1 76h3c2 11 8 16 16 16 7 0 11-4 11-10 0-13-30-10-30-30 0-9 8-16 20-16 6 0 11 1 16 3Z"/>
+      <path d="M43 40c8-2 14-9 17-20h3v18h16l-1 5H63v35q0 17 16 9l2 3c-13 11-30 7-30-9V43h-8Z"/>
+      <path d="M82 41l19-5v48q0 7 9 7v3H80v-3q9 0 9-7V52q0-8-7-8ZM112 9l20-6v81q0 7 9 7v3h-30v-3q9 0 9-7V20q0-8-8-8ZM144 9l20-6v81q0 7 9 7v3h-30v-3q9 0 9-7V20q0-8-8-8Z"/>
+      <circle cx="95" cy="17" r="7.5" fill="#ffda91"/>
+    </svg>
+  </div>`,
+  image: `<div class="mt-creative mt-creative-image">
+    <span role="status">Loading image…</span>
+    <img hidden src="assets/still-morning.jpg" alt="A woman at her desk in the morning light." />
+  </div>`,
   text: `<div class="mt-creative mt-creative-text">
-  <span class="mt-creative-copy">A quieter way to start.</span>
-</div>`,
+    <span class="mt-line">One <em>task.</em></span>
+    <span class="mt-line">One <em>hour.</em></span>
+    <span class="mt-line">A <em>quieter</em> <span>way to start.</span></span>
+  </div>`,
 };
 
 const COPY = {
   replies: {
-    cost: "10 credits per reply. A film earns 40.",
+    cost: "10 credits per reply. A full watch earns 40.",
     why: "A sponsor covers the model. You watch. The ledger moves.",
     verify: "The claim is checked. The receipt is single use.",
     fallback: "This demo answers from a script.",
@@ -111,6 +120,10 @@ let messageId = 0;
 let startedAtEpoch = Date.now();
 let startedAtMono = performance.now();
 let milestone = -1;
+const requestedFormat = params.get("format");
+const initialFormat = !partner && Object.hasOwn(CREATIVES, requestedFormat)
+  ? requestedFormat
+  : "film";
 let format = "film";
 
 const formatOffset = (value) => `+${(Math.max(0, value) / 1000).toFixed(1)}s`;
@@ -475,7 +488,7 @@ function renderChrome() {
 }
 
 function setFormat(next) {
-  if (!CREATIVES[next] && next !== "film") return;
+  if (next !== "film" && !Object.hasOwn(CREATIVES, next)) return;
   if (busy || next === format) return;
   el.player.reset();
   $("#transcript").hidden = next !== "film";
@@ -489,6 +502,16 @@ function setFormat(next) {
     el.player.innerHTML = CREATIVES[format];
     el.player.removeAttribute("src");
     el.player.removeAttribute("poster");
+    if (format === "image") {
+      const photo = el.player.querySelector("img");
+      const status = el.player.querySelector('[role="status"]');
+      photo.decode().then(() => {
+        status.remove();
+        photo.hidden = false;
+      }, () => {
+        status.textContent = "Image unavailable. Choose another format.";
+      });
+    }
   }
   $("#format").value = format;
   addTrace("format:changed", format);
@@ -732,8 +755,8 @@ function reset() {
   offer = INITIAL_OFFER;
   placementIndex = 0;
   inView = true;
-  if (format === "film") el.player.reset();
-  else setFormat("film");
+  if (format === initialFormat) el.player.reset();
+  else setFormat(initialFormat);
   showReceiptStatus("idle", "Session reset. Complete a watch to test receipt replay.");
   addTrace("demo:reset", "balance restored");
   renderThread();
@@ -821,6 +844,7 @@ $("#format").addEventListener("change", (event) => {
 
 el.player.addEventListener("matinee:started", (event) => {
   updateDismiss();
+  el.player.style.setProperty("--watch", `${event.detail.durationMs}ms`);
   milestone = -1;
   addTrace(
     "matinee:started",
@@ -851,7 +875,7 @@ el.player.addEventListener("matinee:completed", (event) => {
 });
 el.player.addEventListener("matinee:reset", () => {
   updateDismiss();
-  addTrace("matinee:reset", "film returned to start");
+  addTrace("matinee:reset", "placement returned to start");
 });
 
 el.player.setAttribute(
@@ -862,5 +886,6 @@ addTrace(
   "component:mounted",
   `${START_BALANCE} credits · ${MAX_ADS} ${MAX_ADS === 1 ? "watch" : "watches"}`,
 );
+setFormat(initialFormat);
 renderThread();
 renderChrome();

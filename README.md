@@ -176,8 +176,13 @@ node bin/matinee.mjs credit claim.json
 It never changes a balance. It can play a film through `src` and `poster`, or
 accept a host supplied creative in the default slot.
 
-The same contract can be shown as a film, a logo card, an image or a text
-creative. The demo swaps between them with a small format switcher.
+The [film](https://automatron-workflows.github.io/matinee/),
+[logo](https://automatron-workflows.github.io/matinee/?format=logo),
+[image](https://automatron-workflows.github.io/matinee/?format=image) and
+[text](https://automatron-workflows.github.io/matinee/?format=text) share
+one watch contract. Each link opens a stopped offer in chat. Choose another
+format below the card to clear unfinished progress. Reduced motion holds
+the artwork still while the same visible watch runs.
 
 Place it between turns, not inside a model answer:
 
