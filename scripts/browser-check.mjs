@@ -103,7 +103,7 @@ try {
   });
   assert.equal(adChrome.sponsor, "Still");
   assert.equal(await text("#player .sponsor"), "Sponsored · Still");
-  assert.equal(await text("#player .poster-title"), "A quieter way to start.");
+  assert.equal(await text("#player .caption"), "+40 credits · 4 replies");
   assert.equal(await text("#player .reward"), "+40 credits · 4 replies");
   assert.equal(adChrome.duration, "0:08");
   assert.match(adChrome.playLabel, /Earn 40 credits · 4 replies/);
@@ -229,7 +229,7 @@ try {
     { timeout: 10_000 },
   );
   assert.equal((await videoState()).paused, false);
-  assert.ok(await page.locator("#player .poster-title").isHidden());
+  assert.ok(await page.locator("#player .caption").isHidden());
 
   assert.equal(
     await page.locator("#player video").evaluate((v) => v.muted),
@@ -248,7 +248,7 @@ try {
       "paused",
   );
   assert.equal((await videoState()).paused, true);
-  assert.equal(await text("#player .paused-play"), "Resume");
+  assert.ok(await page.getByRole("button", { name: /^Resume sponsored placement/ }).isVisible());
   assert.ok(await page.locator("#player .sponsor").isVisible());
   assert.ok(await page.locator("#discard").isVisible());
   await page.screenshot({ path: `${output}/desktop-paused.png` });
@@ -275,6 +275,7 @@ try {
     ),
   );
   assert.equal(credited, true);
+  assert.equal(await text("#thread .mt-system"), "+40 Sage Mini credits");
   assert.match(await text("#announcer"), /Receipt verified/);
   assert.ok(await page.locator("#announcer").evaluate((node) =>
     node.offsetWidth <= 1 && node.offsetHeight <= 1
@@ -463,8 +464,16 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator("#app").scrollIntoViewIfNeeded();
   const formatPicker = page.locator("#format");
+  const waitForFormat = (name) => page.waitForFunction(
+    (value) => document.querySelector("#player").dataset.format === value, name,
+  );
+  async function chooseFormat(name) {
+    await formatPicker.selectOption(name);
+    await waitForFormat(name);
+  }
   assert.match(await text('#format [value="logo"]'), /clears watch progress/);
   await formatPicker.press("l");
+  await waitForFormat("logo");
   assert.equal(await formatPicker.inputValue(), "logo");
   assert.ok(await page.locator(".mt-format-logo").isVisible());
   assert.equal(
@@ -475,9 +484,9 @@ try {
   assert.equal(await page.locator(".mt-creative-logo").count(), 1);
   await page.screenshot({ path: `${output}/desktop-logo.png` });
 
-  await formatPicker.selectOption("text");
+  await chooseFormat("text");
   assert.equal(await page.locator(".mt-creative-text").count(), 1);
-  await formatPicker.selectOption("film");
+  await chooseFormat("film");
   assert.equal(
     await page.locator("matinee-card").getAttribute("src"),
     "assets/still-matinee.mp4",
@@ -496,7 +505,7 @@ try {
     assert.equal(await adStatus(), "paused");
     if (id === "why") assert.match(await text("#why-dialog"), /no targeting/);
     if (id === "transcript")
-      assert.match(await text("#film-lines"), /still.example/);
+      assert.match(await text("#film-lines"), /desk in the morning light[.].*No dialogue/s);
     await page.keyboard.press("Escape");
     assert.equal(await page.evaluate(() => document.activeElement.id), id);
     assert.equal(await adStatus(), "paused");
@@ -538,14 +547,14 @@ try {
       const box = (selector) =>
         document.querySelector(selector).getBoundingClientRect();
       const card = document.querySelector("#player").shadowRoot;
-      const title = card.querySelector(".poster-title").getBoundingClientRect();
+      const reward = card.querySelector(".reward").getBoundingClientRect();
       const play = card.querySelector(".play").getBoundingClientRect();
       const input = document.querySelector("#message");
       const context = document.createElement("canvas").getContext("2d");
       context.font = getComputedStyle(input).font;
       return (
         document.documentElement.scrollWidth <= innerWidth &&
-        (!title.height || title.top > play.bottom) &&
+        reward.right + 4 <= play.left &&
         context.measureText(input.placeholder).width <= input.clientWidth &&
         box(".mt-toolbar").top >= box("#player").bottom &&
         box("#dismiss").right <= box("#composer").right + 1 &&
@@ -600,7 +609,7 @@ try {
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     for (const format of ["logo", "image", "text"]) {
-      await formatPicker.selectOption(format);
+      await chooseFormat(format);
       assert.ok(await page.locator(".mt-format-" + format).isVisible());
       const card = page.locator("#player");
       const withinFrame = (element) => {
@@ -625,6 +634,43 @@ try {
   }
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
+  // Walk all twelve directed changes with the player and controls anchored.
+  for (const width of [320, 390, 1360]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(server.url);
+    const geometry = () => page.locator("#player").evaluate((card) => {
+      const box = (node) => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return [x, y, width, height];
+      };
+      const play = card.shadowRoot.querySelector(".play");
+      return [box(card), play.offsetLeft, play.offsetTop, box(document.querySelector("#format"))];
+    });
+    const mounted = await page.locator("#player").elementHandle();
+    const before = await geometry();
+    for (const name of ["logo", "image", "text", "film", "image", "logo",
+                        "text", "image", "film", "text", "logo", "film"]) {
+      await chooseFormat(name);
+      await page.locator("#player .play").waitFor();
+      assert.equal(await mounted.evaluate((card) => document.querySelector("#player") === card), true);
+      assert.deepEqual(await geometry(), before, name + " moved the controls at " + width);
+      assert.equal(await adStatus(), "idle");
+      assert.equal(await text("#balance"), "10");
+    }
+    // A quick second choice may arrive before the first snapshot is ready.
+    await formatPicker.evaluate((picker) => {
+      for (const value of ["logo", "image", "text"]) {
+        picker.value = value;
+        picker.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+    await waitForFormat("text");
+    assert.equal(await formatPicker.inputValue(), "text");
+    assert.equal(await page.locator("#player .mt-line").count(), 1);
+    assert.deepEqual(await geometry(), before);
+    await mounted.dispose();
+  }
+
   // The host art follows the mounted player through keyboard pause and resume.
   for (const width of [320, 390, 1360]) {
     await page.setViewportSize({ width, height: 844 });
@@ -639,7 +685,7 @@ try {
         const control = button.getBoundingClientRect();
         return [...player.querySelectorAll(".mt-still-mark, .mt-line")].every((item) => {
           const box = item.getBoundingClientRect();
-          return box.width && box.right + 4 <= control.left;
+          return box.width && (box.right + 4 <= control.left || box.bottom + 4 <= control.top);
         });
       };
       assert.ok(await card.locator(".play").evaluate(clear), format + " poster " + width);
@@ -657,17 +703,8 @@ try {
       const paused = await art.evaluate(times);
       assert.ok(paused.length && paused.every(([state, ms]) => state === "paused" && ms > 0));
       if (format === "text") {
-        await art.evaluate((node) => {
-          const animations = node.getAnimations({ subtree: true });
-          const times = animations.map((animation) => animation.currentTime);
-          for (const ms of [1999, 2000, 2001, 3999, 4000, 4001]) {
-            for (const animation of animations) animation.currentTime = ms;
-            const lines = [...node.querySelectorAll(".mt-line")];
-            const visible = lines.filter((line) => +getComputedStyle(line).opacity > .7);
-            if (visible.length !== 1) throw Error("Unreadable text cut at " + ms);
-          }
-          animations.forEach((animation, i) => animation.currentTime = times[i]);
-        });
+        assert.equal(await art.locator(".mt-line").count(), 1);
+        assert.equal(await art.innerText().then((value) => value.replace(/\s+/g, " ")), "A quieter way to start.");
       }
       await page.waitForTimeout(100);
       assert.deepEqual(await art.evaluate(times), paused);
@@ -723,7 +760,7 @@ try {
     await page.locator("#player").evaluate((card) => card.elapsedMs),
     buffered,
   );
-  await formatPicker.selectOption("logo");
+  await chooseFormat("logo");
   assert.equal(await adStatus(), "idle");
   assert.equal(await text("#balance"), "10");
   assert.equal(
@@ -780,7 +817,7 @@ try {
     ["image", "90"],
     ["text", "130"],
   ]) {
-    await formatPicker.selectOption(format);
+    await chooseFormat(format);
     assert.ok(await page.locator(".mt-format-" + format).isVisible());
     await page.locator("#player .play").click();
     await page.waitForFunction(
@@ -1347,7 +1384,7 @@ try {
     const stage = box(".stage");
     return box("[data-action=pause]").left > stage.left + stage.width * 0.6 &&
       box(".meter").top >= box(".sound").bottom;
-  }), "The phone controls must clear the film titles");
+  }), "The phone controls must clear the progress bar");
   await openReport.waitFor({ timeout: 18000 });
   assert.equal(await text("#balance"), "40");
   assert.ok(await action.isEnabled());
@@ -1500,6 +1537,7 @@ try {
       "placement review at 1360, 390 and 320 pixels with visible dismissal cost, keyboard recovery, stopped poster and reconciled balance",
       "inline sponsored film sits in the conversation",
       "one format picker with four creatives and a progress warning",
+      "all twelve format changes keep the player mounted and the controls in place at three widths",
       "logo, image and text pause in place, resume from the keyboard and respect reduced motion",
       "double size balance and price with the full offer in view at 320, 390 and 1360 pixels",
       "keyboard access to integration code, host comparisons and publisher transcript",

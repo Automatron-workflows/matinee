@@ -27,7 +27,7 @@ in context.
 - The chat header keeps the model and balance in one chip. Two icons open
   How it works and Developer. Project links live in Examples and source.
 - The conversation shows one short exchange, then the sponsored placement.
-- One native picker above the card switches between film, logo, image and
+- One native picker below the card switches between film, logo, image and
   text. The current icon stays visible. During a watch, each alternative
   warns that switching clears unfinished progress.
 - One primary action at each stage: watch the film, resume it, or send a reply.
@@ -60,7 +60,7 @@ The price stays beside Send while typing. At zero, a lock replaces Send and
 the film has the only play control. The partner walkthrough starts at zero
 regardless of placement timing.
 
-Pause holds the countdown and puts **Resume** on the frame. The clock labels
+Pause holds the countdown and changes the button to **Resume**. The clock labels
 the time left during playback and pause. **Dismiss & clear** clears an
 unfinished watch. At 320 pixels the label wraps inside the toolbar so
 the consequence stays visible and the frame stays in place. One
@@ -104,25 +104,16 @@ The studio opens the same report from cinema view after its own watch.
 
 ## The film
 
-The working film is an 8 second fictional spot for **Still**, a focus app. It
-moves from a coffee pour to handwriting to a home office, then lands on a
-designed end card. The cut is graded warm and neutral, with a quiet ambient bed.
-The source clips are licensed Coverr footage; see
-[assets/film/SOURCES.md](../assets/film/SOURCES.md).
+The camera follows three moments in a morning. Coffee pours, a hand
+writes and a woman settles at her desk. Each shot holds for 64 frames at
+24 frames per second. A quiet ambient bed connects the cuts. See the
+[footage and edit notes](../assets/film/SOURCES.md).
 
-The poster is a clean frame. The component sets the title above the reward
-only while idle and hides it on short frames. The title uses `--mt-display`.
-The film carries its own titles during playback.
-
-The player is a real `<video>` element with:
-
-- a play button over the poster;
-- a small sponsored marker and a duration tag;
-- a custom progress bar, pause control and sound control;
-- a small completion check and replay button beside the end titles.
-
-The poster shows Sponsored · Still, the duration and the reward. The host
-confirms the grant after verification. The composer states the reply cost.
+The poster matches the first frame. The upper corners carry the sponsorship
+and time. The reward gives way to sound at the lower left. Play, Pause,
+Resume and Replay share the lower right corner. A thin progress line runs
+along the bottom. The last shot stays in chat while the host confirms
+the credit below it. The composer still shows the reply price.
 
 The film starts muted. The sound control is explicit. The player pauses when the
 document is hidden, when visibility drops below 35 percent and when the host disables it.
@@ -161,14 +152,16 @@ The palette is warm paper, ink, cinema red and deep green:
 - gold `#c9a55c`
 
 Red identifies the Matinee play mark. Green belongs to Sage and the Still
-end card. The gold is used sparingly for the
-credit chip and the film's rules. The host shells use their own surface, type,
-radius and accent.
+wordmark background. Gold picks out the dot on the mark and one word in
+the text ad. The host shells use their own surface, type, radius and accent.
 
 ## Motion
 
-The film is the motion. The page itself does not animate on load, and the app
-does not use decorative transitions. The player's progress bar and the pause and
+The page stays still on load. Changing formats dissolves the picture in
+place over 320 milliseconds where supported. The outgoing lettering clears
+before the next line or wordmark appears. Reduced motion switches directly.
+
+The player's progress bar and the pause and
 resume states explain what is happening. The duration counts down with the
 watch clock and holds while paused. A subtle change in the surrounding paper
 tone draws attention to playback. The film and composer share a column sized
@@ -237,5 +230,5 @@ paragraph, feature pills or numbered contract section.
   reset, offscreen pause, the host previews and the 390 pixel layout.
 - It does not establish first time visitor comprehension.
 - Chrome was also checked at 200 percent zoom. VoiceOver remains untested.
-- The film is licensed stock footage and a designed end card, not a real
-  campaign. The sponsor and the destination are fictional.
+- The film uses licensed stock footage. The campaign, sponsor and
+  destination are fictional.

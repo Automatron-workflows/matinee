@@ -41,24 +41,25 @@ This review records design decisions and local checks. Visitor comprehension rem
 
 ## Latest design pass
 
-* **One subject per format.** The logo drops the repeated tagline. Light
-  moves across a single wordmark. The image uses the desk shot from the
-  film, cropped above the titles, with a slow move toward the subject.
-  The text pairs the film's two short lines with its closing thought.
-  Pause holds the current frame. The static text frame carries the full
-  closing line. The paper dims for each format and returns after the watch.
+* **One subject per format.** The film uses three shots without titles,
+  a stripe or a closing slate. The logo catches a little light. The image
+  moves slowly toward the woman at her desk. The text holds a single
+  sentence throughout. Each is readable at rest.
+* **A steady frame.** All twelve format changes keep the same bounds,
+  picker and Play target. The image dissolves in place. The wordmark
+  clears before the headline appears, and vice versa.
 * **Film first.** Play follows the draft or last reply. The format picker,
   transcript, ad disclosure and dismissal sit below the frame. The sidebar
   keeps the Matinee mark and three quiet lines of history. Empty statements
   wait until the first credit movement.
-* **Playback.** The poster dissolves into the first shot. The paper darkens
-  around the mounted film and stays dim on pause. On a phone the controls
-  sit on the right, clear of the titles. The progress bar follows the lower
-  edge. Reduced motion removes the fades and movement. The watch still
-  requires explicit play.
+* **Playback.** The poster matches the first shot. The paper darkens
+  during playback and stays dim on pause. Sound sits at the left. The
+  watch controls stay at the right. Reduced motion skips the fades and
+  holds the silent formats still. Play remains explicit.
 * **Return to the task.** After a verified grant the writing view replaces
   the one available film with its receipt. The draft, report and Rewrite
-  stay together. The chat keeps the film for another watch. Keyboard focus
+  stay together. Chat holds the last shot and confirms the amount and model
+  in one line beneath it. Keyboard focus
   moves from the player to the available action. A person using another
   control keeps focus there.
 * **One picker for four formats.** An icon shows the current format. The

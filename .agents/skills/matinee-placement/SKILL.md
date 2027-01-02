@@ -63,21 +63,24 @@ receipt and balance in addition to the message.
   stopped poster. Only deliberate play can earn a grant.
 * Test keyboard travel through the transition with Tab, Shift+Tab, Enter
   and Space. Clicking a locator or focusing it directly skips the question
-  of where focus went. Check that the film, controls and titles stay clear
-  at playback size. Double the root text size and recheck the balance,
-  reply price and full poster. Inspect reduced motion separately.
-* At normal speed, compare the poster, first shot, pause, closing title
-  and return to the draft. The film bounds must stay fixed. Inspect a frame
-  during the return for clipped text. On phones keep the controls clear
-  of the titles. With reduced motion the same decisions work immediately.
+  of where focus went. Double the root text size and recheck
+  the balance, reply price and full poster. Inspect reduced motion separately.
+* Compare the poster with the opening shot. Inspect every cut and the last
+  live frame. Keep titles, stripes and closing slates out of the picture.
+  Check the sponsor label, countdown and controls against the lightest shot.
+  During the return to chat inspect the balance and composer for contrast.
+  Keep the result below the frame. With reduced motion skip the fades.
   Follow Play through the controls below the film. After the writing grant
   check that the receipt replaces the film and Rewrite has keyboard focus.
 * Open `/?format=logo`, `/?format=image` and `/?format=text`. Check one
   subject per frame. Keep the mark, photograph and line of type clear of
-  Play and Resume. Pause between lines and inspect the frame. Check that
+  Play and Resume. Keep the text to a single thought. Check that
   light, type and framing stop, then continue on explicit resume. Repeat
   with reduced motion. The poster should carry the message by itself.
-  Changing format clears unfinished time and leaves the balance alone.
+* Check all twelve directed switches on desktop and phones. Compare the
+  frame, picker and Play positions before and after each change. Inspect
+  the middle of the dissolve for overlapping type. A quick second choice
+  must win. Switching clears unfinished time and leaves the balance alone.
 * Keep the public demo key, fictional sponsor and scripted evidence clearly
   identified. Leave the issuer and model wallet outside the player. Consult
   [the protocol](../../../docs/PROTOCOL.md) before any claim or ledger work.

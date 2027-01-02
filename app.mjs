@@ -20,6 +20,7 @@ import {
 
 registerMatinee();
 
+const motion = matchMedia("(prefers-reduced-motion: no-preference)");
 const params = new URLSearchParams(location.search);
 const partner = params.has("partner");
 const writing = partner && params.get("task") === "rewrite";
@@ -53,8 +54,6 @@ const CREATIVES = {
     <img hidden src="assets/still-morning.jpg" alt="A woman at her desk in the morning light." />
   </div>`,
   text: `<div class="mt-creative mt-creative-text">
-    <span class="mt-line">One <em>task.</em></span>
-    <span class="mt-line">One <em>hour.</em></span>
     <span class="mt-line">A <em>quieter</em> <span>way to start.</span></span>
   </div>`,
 };
@@ -228,8 +227,7 @@ function renderThread({ scroll = false } = {}) {
         };
         row.replaceChildren(grant, report);
       } else {
-        row.setAttribute("aria-label", message.body);
-        row.title = message.body;
+        row.setAttribute("aria-label", message.tone === "credit" ? COPY.credited : message.body);
       }
       target.append(row);
       continue;
@@ -557,7 +555,7 @@ function showOffer() {
   const restored = offer === "dismissed";
   offer = "visible";
   inView = true;
-  // Keep the end card beside its receipt. A fresh offer follows the latest turn.
+  // Keep the last frame beside its receipt. A fresh offer follows the latest turn.
   if (el.player.status !== "completed") placementIndex = messages.length;
   renderThread();
   renderBalance();
@@ -674,7 +672,7 @@ async function onClaim(claim) {
     const filmReceipt = partner && format === "film" ? nextReceipt : null;
     const resultText = filmReceipt
       ? `+${nextReceipt.reward} credits earned`
-      : COPY.credited;
+      : `+${nextReceipt.reward} ${MODEL} credits`;
     el.announcer.textContent = filmReceipt
       ? COPY.credited + ` Four ${actions} added.`
       : COPY.credited;
@@ -686,7 +684,7 @@ async function onClaim(claim) {
     renderThread({ scroll: !writing });
     renderChrome();
     if (writing) el.messages.scrollTop = 0;
-    if (writing && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+    if (writing && motion.matches) {
       // Move the scroll container with its content so no line clips on entry.
       el.messages.animate(
         [{ transform: "translateY(-16px)", opacity: 0 }, { transform: "none", opacity: 1 }],
@@ -836,13 +834,25 @@ for (const dialog of document.querySelectorAll("dialog")) {
   });
 }
 
-$("#format").addEventListener("change", (event) => {
-  setFormat(event.target.value);
-  event.target.value = format;
-  updateDismiss();
+// Only the card dissolves. Keep the picker, conversation and focus live.
+// A later choice supersedes an earlier frame capture.
+let formatChange;
+$("#format").addEventListener("change", ({ target }) => {
+  const next = target.value;
+  formatChange?.skipTransition();
+  const apply = () => {
+    if (target.value !== next) return;
+    setFormat(next);
+    target.value = format;
+    updateDismiss();
+  };
+  if (!motion.matches || !document.startViewTransition || busy) return apply();
+  if (el.player.status === "playing") el.player.pause("user");
+  formatChange = document.startViewTransition(apply);
 });
 
 el.player.addEventListener("matinee:started", (event) => {
+  formatChange?.skipTransition();
   updateDismiss();
   el.player.style.setProperty("--watch", `${event.detail.durationMs}ms`);
   milestone = -1;
