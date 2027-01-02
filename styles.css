@@ -495,7 +495,7 @@ matinee-card {
 }
 .mt-page:not(.host-page) {
   background: var(--paper);
-  transition: background-color 480ms ease;
+  transition: background-color 420ms ease-in-out;
 }
 .mt-page:has(#player) {
   .mt-app, .mt-main, .mt-sidebar, .mt-chat-head, .mt-ad, .mt-credit-chip,
@@ -504,8 +504,8 @@ matinee-card {
   #rewrite, #price, .mt-send, .mt-composer-row input, .mt-composer-row input::placeholder,
   .mt-msg-user .mt-msg-body, .mt-app-name {
     /* Switch ink at the midpoint instead of fading through grey on grey. */
-    transition: background-color 360ms ease-in-out, color 0s linear 180ms,
-      border-color 360ms ease-in-out, box-shadow 360ms ease-in-out;
+    transition: background-color 420ms ease-in-out, color 0s linear 210ms,
+      border-color 420ms ease-in-out, box-shadow 420ms ease-in-out;
   }
 }
 .mt-page:has(#player:is([data-status="playing"], [data-status="paused"])) {
@@ -537,7 +537,7 @@ matinee-card {
     color: #bdb9ac;
   }
   .mt-composer-row input, .mt-composer-row input::placeholder, #price { color: #d3cec2; }
-  .mt-composer-row:focus-within { outline-color: #9ebb9e; }
+  .mt-composer-row:focus-within { --focus: #9ebb9e; }
   .mt-send { background-color: #dce8d9; color: var(--green); }
   .mt-send:disabled { background-color: #41433c; color: #e4e0d6; }
   #dismiss:hover { background-color: #48302a; color: #ffddd4; }
@@ -791,8 +791,11 @@ matinee-card {
   cursor: not-allowed;
 }
 .mt-composer-row:focus-within {
-  outline: 2px solid var(--green);
-  outline-offset: 2px;
+  border-color: var(--focus, var(--green));
+  box-shadow: inset 0 0 0 1px var(--focus, var(--green));
+}
+@media (forced-colors: active) {
+  .mt-composer-row:focus-within { outline: 2px solid Highlight; }
 }
 .mt-toolbar,
 .mt-context {
@@ -880,7 +883,7 @@ matinee-card {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin: 3px auto 5px;
+  margin: 3px auto 2px;
   padding: 0;
   background: none;
   color: #395844;
@@ -1871,7 +1874,7 @@ matinee-card {
     transform: translateX(2px) rotate(45deg);
   }
   .mt-page:not(.writing) .mt-thread-live .mt-system:only-child {
-    animation: mt-reveal 300ms 180ms cubic-bezier(.2,.7,.2,1) backwards;
+    animation: mt-dissolve 220ms 210ms ease-out backwards;
   }
   #result:not([hidden]), .mt-dialog[open] .mt-dialog-body {
     animation: mt-reveal 260ms ease-out;

@@ -49,6 +49,15 @@ const adAction = (action) =>
       ?.shadowRoot?.querySelector(`[data-action=${name}]`)
       ?.click();
   }, action);
+const waitForControls = (tab, visible) => tab.waitForFunction((shown) => {
+  const root = document.querySelector("#player").shadowRoot;
+  const opacity = (node) => getComputedStyle(node).opacity;
+  return [...root.querySelectorAll(".control, .tag")].every((node) =>
+    opacity(node) === (shown ? "1" : "0")
+  ) && [".sponsor", ".meter"].every((selector) =>
+    root.querySelector(selector).checkVisibility({ checkOpacity: true })
+  );
+}, visible, { timeout: 5000 });
 const videoState = () =>
   page.evaluate(() => {
     const video = document
@@ -235,12 +244,12 @@ try {
     await page.locator("#player video").evaluate((v) => v.muted),
     true,
   );
-  await page.waitForFunction(
-    () => document.querySelector("#player").elapsedMs > 1100,
-  );
+  await waitForControls(page, false);
   const countdown = await text("#player .tag");
   assert.match(countdown, /^0:0[1-7]$/);
   await page.screenshot({ path: `${output}/desktop-playing.png` });
+  await page.locator("#player").hover();
+  await waitForControls(page, true);
   await page.locator("#player [data-action=pause]").click();
   await page.waitForFunction(
     () =>
@@ -717,6 +726,38 @@ try {
       assert.equal(await text("#balance"), "10");
     }
   }
+
+  // A tap on the picture pauses immediately, even over the former sound
+  // target. Keyboard playback keeps the controls visible through inactivity.
+  const phone = await browser.newPage({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+  });
+  phone.on("pageerror", (error) => errors.push(`phone: ${error.message}`));
+  await phone.goto(server.url);
+  const phoneCard = phone.locator("#player");
+  const phoneSound = phoneCard.locator(".sound");
+  const frameBefore = await phoneCard.boundingBox();
+  await phoneCard.locator(".play").tap();
+  await waitForControls(phone, false);
+  const speaker = await phoneSound.boundingBox();
+  await phone.touchscreen.tap(speaker.x + speaker.width / 2, speaker.y + speaker.height / 2);
+  assert.equal(await phoneCard.getAttribute("data-status"), "paused");
+  await waitForControls(phone, true);
+  assert.equal(await phoneSound.getAttribute("aria-pressed"), "false");
+  await phoneSound.tap();
+  assert.equal(await phoneSound.getAttribute("aria-pressed"), "true");
+  assert.equal(await phoneCard.getAttribute("data-status"), "paused");
+  await phone.keyboard.press("Shift+Tab");
+  assert.equal(await phoneCard.locator(".paused-play:focus").count(), 1);
+  await phone.keyboard.press("Enter");
+  await phone.waitForFunction(() => document.querySelector("#player").elapsedMs > 4300);
+  assert.equal(await phoneCard.locator("[data-action=pause]:focus-visible").count(), 1);
+  await waitForControls(phone, true);
+  await phone.waitForFunction(() => document.querySelector("#balance").textContent === "50");
+  await phone.waitForTimeout(500);
+  assert.deepEqual(await phoneCard.boundingBox(), frameBefore);
+  assert.equal(await phone.locator("#message:focus").count(), 1);
+  await phone.close();
 
   // Headless Chrome keeps its tab visible. Exercise the browser event handler
   // explicitly and check that returning to the page never resumes playback.
@@ -1538,6 +1579,7 @@ try {
       "inline sponsored film sits in the conversation",
       "one format picker with four creatives and a progress warning",
       "all twelve format changes keep the player mounted and the controls in place at three widths",
+      "idle controls clear the picture, pointer movement restores them, one tap pauses and keyboard focus stays visible",
       "logo, image and text pause in place, resume from the keyboard and respect reduced motion",
       "double size balance and price with the full offer in view at 320, 390 and 1360 pixels",
       "keyboard access to integration code, host comparisons and publisher transcript",

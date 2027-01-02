@@ -72,6 +72,12 @@ receipt and balance in addition to the message.
   Keep the result below the frame. With reduced motion skip the fades.
   Follow Play through the controls below the film. After the writing grant
   check that the receipt replaces the film and Rewrite has keyboard focus.
+* Start with touch and let the controls fade. Only the sponsor and progress
+  line should remain over the artwork. Tap the old sound position. The
+  watch must pause and stay muted. Check that pointer movement restores
+  the controls, keyboard focus keeps them visible and the first frame
+  still gets the full control interval after a slow load. Compare the
+  player and composer positions before Play and after the first grant.
 * Open `/?format=logo`, `/?format=image` and `/?format=text`. Check one
   subject per frame. Keep the mark, photograph and line of type clear of
   Play and Resume. Keep the text to a single thought. Check that

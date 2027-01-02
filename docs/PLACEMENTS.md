@@ -50,7 +50,9 @@ The host styles these creatives in the slot. Animation never grants credit.
 - A single subject, wordmark or line of copy.
 - The action: watch and earn, resume, or watched and earned.
 - The reward and the model scope.
-- A custom progress bar and a pause control while playing.
+- A persistent progress line. One tap on the playing picture pauses it.
+- Controls that return on pointer movement and stay visible on keyboard
+  focus or pause. An invisible sound button must never unmute a film.
 - A sound control for the film, which starts muted.
 - A transcript for the film.
 - A result that remains visible after completion.

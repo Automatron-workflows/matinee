@@ -84,7 +84,8 @@ assumes **$0.02 per completion**. Neither figure is a customer quote.
 
 ## Chat behavior
 
-Pause to keep your place. The clock shows how much time is left.
+Tap the playing picture to pause and see how much time is left. Press
+**Resume** to continue. Move the pointer or use Tab to reveal the controls.
 **Dismiss & clear** discards unfinished progress and keeps earned credits.
 **Show offer** above the composer restores the poster and waits for you
 to press play.
@@ -119,8 +120,9 @@ the last shot, with no titles or closing slate. See the [footage and edit
 notes](assets/film/SOURCES.md).
 
 The sponsor, duration and reward appear before Play. The film starts muted.
-Sound sits at the lower left. Play, Pause, Resume and Replay share one spot
-at the lower right. The chat confirms the grant below the picture.
+Sound sits at the lower left. Play, Pause, Resume and Replay share the lower
+right. During uninterrupted playback the controls fade, leaving the sponsor
+and a thin progress line. Chat confirms the grant below the last frame.
 
 Use the picker below the card to try the logo, image or text. All four
 formats share a frame so the conversation stays in place. Switching clears

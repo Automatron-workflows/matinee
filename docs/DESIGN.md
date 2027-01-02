@@ -60,8 +60,8 @@ The price stays beside Send while typing. At zero, a lock replaces Send and
 the film has the only play control. The partner walkthrough starts at zero
 regardless of placement timing.
 
-Pause holds the countdown and changes the button to **Resume**. The clock labels
-the time left during playback and pause. **Dismiss & clear** clears an
+Tapping the picture pauses the watch. The remaining time stays visible with
+**Resume** until the person continues. **Dismiss & clear** clears an
 unfinished watch. At 320 pixels the label wraps inside the toolbar so
 the consequence stays visible and the frame stays in place. One
 **Show offer** action stays above the composer even after a reply. Restoring
@@ -161,10 +161,15 @@ The page stays still on load. Changing formats dissolves the picture in
 place over 320 milliseconds where supported. The outgoing lettering clears
 before the next line or wordmark appears. Reduced motion switches directly.
 
-The player's progress bar and the pause and
-resume states explain what is happening. The duration counts down with the
-watch clock and holds while paused. A subtle change in the surrounding paper
-tone draws attention to playback. The film and composer share a column sized
+The controls recede after 1.4 seconds of playback without interaction.
+The sponsor and a two pixel progress line remain. Pointer movement brings
+the controls back. Keyboard focus, pause and buffering keep them visible.
+The player uses elapsed watch time so a delayed first frame costs no time
+with the controls. The picture never starts or resumes from a background tap.
+
+The paper brightens over 420 milliseconds as the last frame holds. The
+confirmation fades into the conversation and the composer takes focus
+with a single border. The film and composer share a column sized
 to the available height. Short landscape windows omit the opening greeting
 while preserving the question, answer and placement.
 

@@ -167,8 +167,14 @@ sponsored node stable while the conversation appends.
 ```
 
 `src` and `poster` are local paths. The component creates a real `<video>`
-element, starts muted, and exposes a sound control. The poster should be a clean
-frame, not a frame with the film's titles baked in.
+element, starts muted, and exposes a sound control. Match the poster to
+the opening shot.
+
+The player keeps its sponsorship and progress visible. Pointer movement
+reveals the controls. A tap on the playing picture pauses the watch.
+Use native interactive elements for actions inside a custom creative so
+the player leaves those clicks to the host. Resume always requires
+an explicit action.
 
 The slot is still available for a host supplied logo, image or text:
 
