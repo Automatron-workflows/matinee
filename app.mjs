@@ -848,7 +848,15 @@ $("#format").addEventListener("change", ({ target }) => {
   };
   if (!motion.matches || !document.startViewTransition || busy) return apply();
   if (el.player.status === "playing") el.player.pause("user");
-  formatChange = document.startViewTransition(apply);
+  const transition = document.startViewTransition(apply);
+  formatChange = transition;
+  // Skipping a pending capture rejects ready even though the update still runs.
+  transition.ready.catch((error) => {
+    if (error.name !== "AbortError") throw error;
+  });
+  transition.finished.then(() => {
+    if (formatChange === transition) formatChange = undefined;
+  });
 });
 
 el.player.addEventListener("matinee:started", (event) => {
