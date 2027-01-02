@@ -644,8 +644,12 @@ try {
       await page.keyboard.press("Space");
       assert.equal(await adStatus(), "paused");
       assert.ok(await card.locator(".paused-play:focus").evaluate(clear), format + " pause " + width);
-      const times = (node) => node.getAnimations({ subtree: true })
-        .map((animation) => [animation.playState, animation.currentTime]);
+      const times = async (node) => {
+        // Chrome applies a requested pause on the next compositor frame.
+        const shots = node.getAnimations({ subtree: true });
+        await Promise.all(shots.map((animation) => animation.ready));
+        return shots.map((animation) => [animation.playState, animation.currentTime]);
+      };
       const paused = await art.evaluate(times);
       assert.ok(paused.length && paused.every(([state, ms]) => state === "paused" && ms > 0));
       if (format === "text") {
