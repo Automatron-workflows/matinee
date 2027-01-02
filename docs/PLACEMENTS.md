@@ -12,7 +12,7 @@ endorses it.
 | Logo   | A compact sponsorship credit.                     | One wordmark and an accessible name.                        |
 | Image  | A product, editorial photograph or campaign frame. | A local photograph and alt text.                            |
 | Film   | A short brand film or product moment.              | A local video, a clean poster, a transcript and a duration. |
-| Text   | A short typographic placement.                    | One line at a time and a complete line at rest.             |
+| Text   | A short typographic placement.                    | One complete thought, readable at rest.                    |
 
 The component is format agnostic. The host supplies a film through `src` and
 `poster`, or a custom creative in the default slot. The component owns the
@@ -37,8 +37,8 @@ The host styles these creatives in the slot. Animation never grants credit.
 6. Do not use conversation content to target an ad in the demo. A production
    policy must state what context, if any, may inform a placement.
 7. Keep the placement frequency bounded. One card at a time, with a session cap.
-8. Keep the card readable at 390 pixels. The film is 16:9 at every width; the
-   card copy and the composer stack without horizontal overflow.
+8. Keep the card readable at 390 pixels. All formats share a 16:9 frame.
+   Keep the controls in place when switching formats.
 9. Do not autoplay with credits. The demo requires an explicit watch, so passive
    scrolling cannot earn.
 
@@ -63,14 +63,13 @@ it is. It should not copy the bubble shape, avatar or voice of the assistant.
 
 - The film is local to the host. Do not inject remote HTML or an untrusted
   iframe.
-- The poster is a clean frame. Do not bake the film title into the poster; the
-  player chrome and the card copy already carry it.
+- Match the poster to the opening shot. Keep the disclosure in the player.
+  Leave the footage clear of titles, stripes and repeated sponsor marks.
 - The film starts muted. Sound is an explicit choice.
 - The player pauses when the tab is hidden, when less than 35 percent remains visible and
   when the host disables it. It does not auto resume.
 - A background tab cannot earn credits.
-- The end card should include the brand and a destination. The receipt toast
-  must not cover it.
+- End on a live shot. Put the result in the conversation below the frame.
 
 ## Reward rules
 
@@ -125,7 +124,7 @@ for those.
 - Placement: after the sample assistant answer and before the user's next turn.
   Abstract lines represent a scripted exchange.
 - Sponsor: **Still**, a fictional focus app.
-- Film: an 8 second cut from licensed Coverr footage and a designed end card.
+- Film: three shots from licensed Coverr footage over eight seconds.
 - Player: a real local `<video>` with a clean poster, pause, sound and progress.
 - Reward: 40 credits, scoped to Sage Mini.
 - Reply cost: 10 credits.

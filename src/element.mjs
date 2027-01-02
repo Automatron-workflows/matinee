@@ -53,7 +53,8 @@ const template = `
   }
   .stage {
     position: relative;
-    --inset: clamp(13px, 3.5cqw, 26px);
+    --inset: clamp(12px, 3.4cqw, 24px);
+    --target: clamp(44px, 7cqw, 50px);
     /* A minimum height on a wide creative must never widen its stage. */
     width: 100%;
     aspect-ratio: var(--mt-stage-ratio);
@@ -112,17 +113,11 @@ const template = `
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: linear-gradient(
-      180deg,
-      #00000080 0%,
-      transparent 24%,
-      transparent 50%,
-      #080807e6 100%
-    );
+    background: linear-gradient(#050604b3, transparent 29%, transparent 62%, #050604ce);
+    transition: opacity 320ms ease;
   }
-  :host([data-status="playing"]) .shade,
-  :host([data-status="paused"]) .shade {
-    background: linear-gradient(#000b, #0007 11%, transparent 28%);
+  :host(:is([data-status="playing"], [data-status="paused"], [data-status="completed"])) .shade {
+    opacity: .76;
   }
   .chrome {
     position: absolute;
@@ -138,187 +133,98 @@ const template = `
     font: 500 clamp(min(.75rem, 5.7cqw), 2.1cqw, .875rem)/1.3 var(--mt-font);
     text-shadow: 0 1px 5px #000;
   }
-  .tag {
-    font-variant-numeric: tabular-nums;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  :host(:is([data-status="playing"], [data-status="paused"])) .tag::after {
-    content: "left";
-    margin-left: -3px;
-  }
+  .tag, .reward { font-variant-numeric: tabular-nums; }
   .caption, .notice, .limit {
     position: absolute;
-    bottom: clamp(11px, 3cqw, 22px);
+    bottom: var(--inset);
     inset-inline: var(--inset);
     font: 500 clamp(min(.75rem, 6cqw), 2cqw, .875rem)/1.3 var(--mt-font);
     text-shadow: 0 1px 5px #000;
   }
-  .poster-title {
-    display: block;
-    margin-bottom: clamp(2px, 1cqw, 7px);
-    font: 400 clamp(18px, 5cqw, 34px)/1.15 var(--mt-display, Georgia, serif);
-    letter-spacing: -.035em;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    overflow: hidden;
+  .caption {
+    inset-inline-end: calc(var(--inset) + var(--target) + 10px);
+    min-height: var(--target);
+    display: flex;
+    align-items: center;
   }
-  .poster-title:empty, .notice:not([hidden]) ~ .idle .caption { display: none; }
-  @container (max-height: 169px) {
-    .poster-title { display: none; }
-  }
-  .reward { font-weight: 550; font-variant-numeric: tabular-nums; }
+  .notice:not([hidden]) ~ .idle .caption { display: none; }
+  .reward { font-weight: 550; }
   .notice {
     z-index: 2;
-    inset: auto 0 0;
-    padding: 10px;
+    inset-inline-end: calc(var(--inset) + var(--target) + 10px);
+    min-height: var(--target);
+    display: flex;
+    align-items: center;
     pointer-events: none;
-    text-align: center;
-    background: #151411ed;
   }
-  :host([data-status="playing"]) .notice { bottom: 50px; }
+  :host([data-status="playing"]) .notice {
+    inset-inline-start: calc(var(--inset) + var(--target) + 10px);
+    justify-content: center;
+  }
   .limit { margin: 0; }
   :host([disabled]) .caption, :host([disabled]) button,
-  :host([data-status="completed"]) .shade { display: none; }
-  :host([data-status="completed"]) .chrome {
-    inset: auto auto 10px 12px;
-    background: #17241fdb;
-    border-radius: 20px;
-    padding: 6px 10px;
-    font-size: 11px;
-    text-shadow: none;
-  }
   :host([data-status="completed"]) .tag { display: none; }
-  .idle {
+
+  /* Keep the same thumb target from the first frame through replay. */
+  .idle, .paused, .complete, .controls {
     position: absolute;
     inset: 0;
-    container-type: size;
-    display: grid;
-    place-items: center;
     pointer-events: none;
   }
-  .play {
+  .play, .paused-play, .complete-replay, .control {
+    position: absolute;
+    bottom: var(--inset);
+    right: var(--inset);
     display: grid;
     place-items: center;
-    width: 64px;
-    height: 64px;
+    width: var(--target);
+    height: var(--target);
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: #fffdf8;
-    color: #17150f;
-    box-shadow: 0 4px 24px #0005;
     cursor: pointer;
     pointer-events: auto;
-    transition: transform .2s ease, background .2s ease;
+    transition: transform 180ms ease, background 180ms ease;
+  }
+  .play, .paused-play {
+    color: #17150f;
+    background: #fffdf8;
+    box-shadow: 0 3px 16px #0003;
   }
   @media (hover: hover) {
-    .play:hover { transform: scale(1.05); }
+    .play:hover, .paused-play:hover { transform: scale(1.05); }
+    .control:hover, .complete-replay:hover { background: #080907cc; }
   }
-  .play:active { transform: scale(.98); }
+  .play:active, .paused-play:active { transform: scale(.97); }
   .play-icon {
     width: 0;
     height: 0;
     margin-left: 4px;
-    border-top: 10px solid transparent;
-    border-bottom: 10px solid transparent;
-    border-left: 16px solid currentColor;
+    border-top: 8px solid transparent;
+    border-bottom: 8px solid transparent;
+    border-left: 13px solid currentColor;
   }
-  .paused {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    background: #08080740;
-    pointer-events: none;
-  }
-  .paused-play {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    min-height: clamp(40px, 8cqw, 48px);
-    padding: 0 20px;
-    border: 0;
-    border-radius: 32px;
-    background: #fffdf8;
-    color: #17150f;
-    font-size: 14px;
-    font-weight: 600;
-    box-shadow: 0 4px 18px #0004;
-    cursor: pointer;
-    pointer-events: auto;
-  }
-  .paused-play .play-icon {
-    margin: 0;
-    border-width: 7px 0 7px 11px;
-  }
-  .complete {
-    position: absolute;
-    right: 12px;
-    bottom: 12px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 2px;
-    border-radius: 24px;
-    background: #152520dc;
+  .complete-replay, .control {
+    background: #0b0c0a99;
     color: #fffdf8;
-    font-size: 14px;
-  }
-  :host([disabled]) .complete { padding: 7px 10px; }
-  :host(:not([disabled])) .complete-check { display: none; }
-  .complete-replay {
-    display: grid;
-    place-items: center;
-    margin-left: auto;
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    border: 1px solid #ffffff33;
-    border-radius: 50%;
-    background: transparent;
-    color: #f7f1e3;
-    cursor: pointer;
-    pointer-events: auto;
   }
   .complete-replay svg {
-    width: 15px;
-    height: 15px;
+    width: 18px;
+    height: 18px;
   }
-  .controls {
-    position: absolute;
-    inset: auto 0 0;
-    min-height: 40px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 26px 14px 10px;
-    background: linear-gradient(transparent, #080807d9);
-    color: #f7f1e3;
-    pointer-events: auto;
-  }
-  .control {
-    display: grid;
-    place-items: center;
-    min-width: 34px;
-    min-height: 34px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-    font: 500 9px/1 ui-monospace, Menlo, monospace;
-    letter-spacing: .04em;
+  .sound {
+    right: auto;
+    left: var(--inset);
   }
   .pause-icon {
-    width: 10px;
-    height: 12px;
+    width: 11px;
+    height: 14px;
     border-left: 3px solid currentColor;
     border-right: 3px solid currentColor;
   }
   .meter {
-    flex: 1;
+    position: absolute;
+    inset: auto 0 0;
     height: 3px;
     overflow: hidden;
     border-radius: 999px;
@@ -333,8 +239,8 @@ const template = `
   }
   :host(:not([data-status="playing"])) .meter span { transition: none; }
   .sound svg {
-    width: 15px;
-    height: 15px;
+    width: 18px;
+    height: 18px;
   }
   .sound[aria-pressed="false"] svg path:last-child { display: none; }
   .sound[aria-pressed="false"]::after {
@@ -343,50 +249,6 @@ const template = `
     width: 18px;
     border-top: 1.5px solid;
     transform: rotate(45deg);
-  }
-  @container (max-width: 460px) {
-    .play { width: 46px; height: 46px; }
-    .play-icon { border-width: 8px 0 8px 13px; }
-    .controls { padding: 4px 6px 0; }
-    /* Leave the lower left of the film clear for its titles. */
-    :host([src]) .controls {
-      justify-content: flex-end;
-      gap: 2px;
-      padding: 0 5px 5px;
-      background: linear-gradient(transparent, #08080780);
-    }
-    :host([src]) .meter {
-      position: absolute;
-      inset: auto 0 0;
-      height: 3px;
-    }
-    :host([src]) .control {
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      background: #10100ed9;
-    }
-    .complete { right: 6px; bottom: 6px; }
-  }
-  :host([data-format="logo"]) .stage,
-  :host([data-format="text"]) .stage { min-height: 164px; }
-  :host([data-format="logo"]) :is(.idle, .paused),
-  :host([data-format="text"]) :is(.idle, .paused) {
-    justify-items: end;
-    padding-right: var(--inset);
-  }
-  :host([data-format="logo"]) .play,
-  :host([data-format="text"]) .play { width: 46px; height: 46px; }
-  /* Keep the middle of a compact creative clear for its artwork. */
-  @container (max-width: 680px) {
-    :host(:is([data-format="logo"], [data-format="text"], [data-format="image"])) .paused-play {
-      justify-content: center;
-      width: 46px;
-      height: 46px;
-      padding: 0;
-      font-size: 0;
-      gap: 0;
-    }
   }
   .sr-only {
     position: absolute;
@@ -413,15 +275,12 @@ const template = `
       animation: settle 280ms ease-out;
     }
     .paused:not(.hidden) .paused-play { animation: settle 180ms ease-out; }
-    :host(:is([data-format="logo"], [data-format="image"], [data-format="text"])) ::slotted(*) {
-      animation: dissolve 280ms ease-out;
-    }
     @keyframes dissolve { from { opacity: 0; } }
     @keyframes settle { from { opacity: 0; transform: translateY(4px); } }
   }
   @media (prefers-reduced-motion: reduce) {
-    .play, .paused-play, .complete-replay, .meter span { transition: none; }
-    .play:hover, .play:active { transform: none; }
+    *, *::before, *::after { transition: none !important; }
+    button:hover, button:active { transform: none !important; }
   }
 </style>
 <div class="frame" part="frame">
@@ -441,7 +300,6 @@ const template = `
     <div class="notice" role="status" hidden></div>
     <div class="idle" part="idle">
       <div class="caption">
-        <span class="poster-title"></span>
         <span class="reward"></span>
       </div>
       <button class="play" type="button" data-action="start" aria-label="Play sponsored film">
@@ -451,12 +309,11 @@ const template = `
     </div>
     <div class="paused hidden">
       <button class="paused-play" type="button" data-action="resume" title="Resume" aria-label="Resume sponsored placement">
-        <span class="play-icon" aria-hidden="true"></span>Resume
+        <span class="play-icon" aria-hidden="true"></span>
       </button>
 
     </div>
     <div class="complete hidden">
-      <span class="complete-check" aria-hidden="true">✓</span>
       <button class="complete-replay" type="button" data-action="replay" aria-label="Watch again" title="Watch again">
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
@@ -468,7 +325,7 @@ const template = `
       <button class="control" type="button" data-action="pause" aria-label="Pause sponsored film">
         <span class="pause-icon" aria-hidden="true"></span>
       </button>
-      <div class="meter" role="progressbar" aria-label="Sponsored film progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="meter" role="progressbar" aria-label="Sponsored placement progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <span></span>
       </div>
       <button class="control sound" type="button" data-action="mute" aria-label="Turn sound on" title="Sound">
@@ -558,7 +415,6 @@ export class MatineeElement extends HTMLElementBase {
     this.#refs = {
       notice: query(".notice"),
       sponsor: query(".sponsor"),
-      posterTitle: query(".poster-title"),
       reward: query(".reward"),
       frame: query(".frame"),
       stage: query(".stage"),
@@ -1082,10 +938,6 @@ export class MatineeElement extends HTMLElementBase {
     const detail = this.getAttribute("reward-detail")?.trim();
     const reward = `${this.reward} credits${detail ? ` · ${detail}` : ""}`;
     this.#refs.reward.textContent = `+${reward}`;
-    this.#refs.posterTitle.textContent =
-      this.getAttribute("src") && this.getAttribute("poster")
-        ? this.getAttribute("title")
-        : "";
     this.#refs.mute.hidden = !this.getAttribute("src");
     this.#refs.fallbackTitle.textContent = this.#title;
     this.#refs.pausedPlay.disabled = this.disabled;

@@ -464,14 +464,28 @@ matinee-card {
   display: block;
   width: 100%;
   --mt-radius: 15px;
-  --mt-display: var(--display);
   --mt-line: #24251e14;
   --mt-stage-ratio: 16 / 9;
   --mt-accent: var(--red);
 }
-matinee-card[data-format="logo"],
-matinee-card[data-format="text"] {
-  --mt-stage-ratio: 3 / 1;
+/* The crossfade is confined to the card. Equal bounds keep the picker still. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:has(#player) { view-transition-name: none; }
+  #player { view-transition-name: placement; }
+  .mt-still-mark { view-transition-name: wordmark; }
+  .mt-line { view-transition-name: headline; }
+  ::view-transition { pointer-events: none; }
+  ::view-transition-group(placement) { animation-duration: 320ms; }
+  ::view-transition-old(placement), ::view-transition-new(placement) {
+    animation-timing-function: cubic-bezier(.4, 0, .2, 1);
+  }
+  /* The two kinds of lettering must never crossfade over each other. */
+  ::view-transition-old(wordmark), ::view-transition-old(headline) {
+    animation: mt-dissolve 130ms ease-in reverse both;
+  }
+  ::view-transition-new(wordmark), ::view-transition-new(headline) {
+    animation: mt-dissolve 190ms 130ms ease-out both;
+  }
 }
 /* Dim the room around the mounted placement. Nothing covers the controls,
    intercepts input or changes the player's measured position. */
@@ -481,16 +495,17 @@ matinee-card[data-format="text"] {
 }
 .mt-page:not(.host-page) {
   background: var(--paper);
-  transition: background-color 520ms ease;
+  transition: background-color 480ms ease;
 }
-.mt-page:has(#player[data-status]:not([data-status="idle"])) {
+.mt-page:has(#player) {
   .mt-app, .mt-main, .mt-sidebar, .mt-chat-head, .mt-ad, .mt-credit-chip,
   .mt-ad-tools, .mt-icon-btn, .mt-example, #rewrite-bar, #rewrite-price,
   .mt-draft, .mt-draft-head, .mt-model, .mt-composer-row, .mt-bar,
   #rewrite, #price, .mt-send, .mt-composer-row input, .mt-composer-row input::placeholder,
   .mt-msg-user .mt-msg-body, .mt-app-name {
-    transition: background-color 420ms ease, color 420ms ease,
-      border-color 420ms ease, box-shadow 420ms ease;
+    /* Switch ink at the midpoint instead of fading through grey on grey. */
+    transition: background-color 360ms ease-in-out, color 0s linear 180ms,
+      border-color 360ms ease-in-out, box-shadow 360ms ease-in-out;
   }
 }
 .mt-page:has(#player:is([data-status="playing"], [data-status="paused"])) {
@@ -582,29 +597,25 @@ matinee-card[data-format="text"] {
   color: #fff5dc;
 }
 .mt-creative-logo {
-  background:
-    radial-gradient(ellipse at 47% 65%, #30564c, transparent 70%),
-    linear-gradient(118deg, #0b1513, #18372e 64%, #091612);
+  background: #10251f;
 }
 .mt-creative-logo::before,
 .mt-creative-text::before {
   content: "";
   position: absolute;
-  inset: -35%;
+  inset: -18%;
   z-index: -1;
-  background: linear-gradient(123deg,
-    transparent 31%, #fff8ac14 39%, #ffe1a440 42%, #ffe5b419 45%,
-    transparent 47%, #fff0c51f 49%, transparent 52%);
-  filter: blur(7px);
+  background: center / cover no-repeat url("assets/still-matinee.jpg");
+  opacity: .46;
+  filter: blur(clamp(14px, 4cqw, 30px));
 }
 .mt-still-mark {
-  width: clamp(110px, 27cqw, 178px);
+  width: clamp(86px, 30cqw, 200px);
   overflow: visible;
-  filter: drop-shadow(0 3px 12px #09110c66);
 }
 .mt-still-mark circle {
   transform-origin: 95px 17px;
-  filter: drop-shadow(0 0 8px #ffcf63aa);
+  filter: drop-shadow(0 0 6px #ffcf6355);
 }
 #player:has(.mt-creative-image img[hidden])::part(idle) {
   display: none;
@@ -631,35 +642,25 @@ matinee-card[data-format="text"] {
     radial-gradient(ellipse at 46% 0, #ffdb8d38, transparent 65%);
 }
 .mt-creative-text {
-  font: 400 min(6cqw, 42px)/1.07 var(--display);
+  font: 400 min(6.6cqw, 48px)/1.07 var(--display);
   text-align: center;
   letter-spacing: -.04em;
-  background:
-    radial-gradient(ellipse 75% 160% at 12% 100%, #9d5833, transparent 86%),
-    linear-gradient(127deg, #5f3723, #291814 66%, #170f10);
+  background: #321708;
 }
 .mt-creative-text::before {
-  background: radial-gradient(ellipse 42% 34% at 30% 82%, #ffc06d88, transparent);
+  background-image: url("assets/still-morning.jpg");
+  opacity: .35;
+  filter: blur(clamp(12px, 3cqw, 22px)) saturate(1.7);
+  transform: scaleX(-1);
 }
-.mt-line {
-  grid-area: 1 / 1;
-  white-space: nowrap;
-  text-shadow: 0 2px 16px #2b0f0399;
-}
-.mt-line em {
-  color: #ffda9d;
-}
-.mt-line:not(:last-child) {
-  font-size: 1.24em;
-  opacity: 0;
-}
+.mt-line { text-shadow: 0 2px 14px #200f0477; }
+.mt-line em { color: #ffdda6; }
 @container (max-width: 560px) {
-  .mt-creative-text { font-size: clamp(22px, 8cqw, 34px); }
+  .mt-creative-text { font-size: min(8cqw, 36px); }
   .mt-line span { display: block; }
 }
 
-/* Only a deliberate watch sets these shots in motion. Each lands on a
-   composed frame. Pause freezes the light and type along with the subject. */
+/* The artwork follows the watch. Each shot holds its last frame. */
 @media (prefers-reduced-motion: no-preference) {
   #player:is([data-status="playing"], [data-status="paused"]) {
     --play-state: running;
@@ -673,49 +674,28 @@ matinee-card[data-format="text"] {
     .mt-creative-image img { --shot: push-in; }
     .mt-creative-image::after { --shot: exposure; }
     .mt-creative-text::before { --shot: dawn; }
-    .mt-line:nth-child(1) { --shot: task; }
-    .mt-line:nth-child(2) { --shot: hour; }
-    .mt-line:last-child { --shot: tagline; }
+    .mt-line { --shot: breathe; }
   }
   #player[data-status="paused"] { --play-state: paused; }
-  #player[data-status="completed"] .mt-creative-image img { transform: scale(1.13); }
+  #player[data-status="completed"] .mt-creative-image img { transform: scale(1.1); }
   @keyframes window-light {
-    50% { transform: translateX(17%); }
+    50% { transform: translateX(12%); opacity: .72; }
   }
   @keyframes breathe {
-    52% { transform: scale(1.08); }
+    52% { transform: scale(1.045); }
   }
   @keyframes sun {
-    43% { transform: translateY(-9px) scale(1.35); filter: drop-shadow(0 0 13px #ffc14d); }
+    43% { transform: translateY(-6px); filter: drop-shadow(0 0 10px #ffc14d); }
   }
   @keyframes push-in {
     from { transform: scale(1); }
-    to { transform: scale(1.13); }
+    to { transform: scale(1.1); }
   }
   @keyframes exposure {
     44% { opacity: .2; }
   }
   @keyframes dawn {
-    60% { transform: translate(32%, -18%); opacity: .55; }
-  }
-  /* Match cuts keep one line legible even when paused on the edit. */
-  @keyframes task {
-    0% { opacity: .8; transform: translateY(.13em); }
-    8%, 22% { opacity: 1; transform: none; }
-    25% { opacity: .8; animation-timing-function: step-start; }
-    100% { opacity: 0; }
-  }
-  @keyframes hour {
-    0% { opacity: 0; animation-timing-function: step-end; }
-    25% { opacity: .8; transform: translateY(.13em); }
-    33%, 47% { opacity: 1; transform: none; }
-    50% { opacity: .8; animation-timing-function: step-start; }
-    100% { opacity: 0; }
-  }
-  @keyframes tagline {
-    0% { opacity: 0; animation-timing-function: step-end; }
-    50% { opacity: .8; transform: translateY(.13em); }
-    60%, 100% { opacity: 1; transform: none; }
+    55% { transform: translate(10%, -8%) scaleX(-1); opacity: .54; }
   }
 }
 
@@ -893,9 +873,29 @@ matinee-card[data-format="text"] {
 .mt-thread-live:not(:empty) {
   padding-top: 12px;
 }
+.mt-thread-live:has(> [data-tone="credit"]:first-child) {
+  padding-top: 0;
+}
+.mt-system[data-tone="credit"]:not(.mt-grant) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 3px auto 5px;
+  padding: 0;
+  background: none;
+  color: #395844;
+  font-weight: 500;
+}
+.mt-system[data-tone="credit"]:not(.mt-grant)::before {
+  content: "";
+  width: 9px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 0 1.6px 1.6px;
+  transform: translateY(-1px) rotate(-45deg);
+}
 #film-lines {
   white-space: pre-line;
-  font: 400 21px/1.45 var(--display);
 }
 .mt-dialog-body :is(.mt-dialog-note, .mt-trace-detail, .mt-trace-time) {
   color: #6b655b;
@@ -1870,8 +1870,10 @@ matinee-card[data-format="text"] {
   .mt-grant button:hover::after {
     transform: translateX(2px) rotate(45deg);
   }
-  #result:not([hidden]), .mt-page:not(.writing) .mt-thread-live .mt-system:only-child,
-  .mt-dialog[open] .mt-dialog-body {
+  .mt-page:not(.writing) .mt-thread-live .mt-system:only-child {
+    animation: mt-reveal 300ms 180ms cubic-bezier(.2,.7,.2,1) backwards;
+  }
+  #result:not([hidden]), .mt-dialog[open] .mt-dialog-body {
     animation: mt-reveal 260ms ease-out;
   }
   .mt-dialog[open]::backdrop { animation: mt-dissolve 180ms ease-out; }

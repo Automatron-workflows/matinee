@@ -113,21 +113,22 @@ for the design decisions and their limits.
 
 ## The film
 
-The working film is an 8 second fictional spot for **Still**, a focus app. It
-moves from a coffee pour to handwriting to a home office, then lands on a
-designed end card. It is cut from licensed Coverr footage; the source and
-license notes are in [assets/film/SOURCES.md](assets/film/SOURCES.md).
+The Still spot lasts eight seconds. Coffee pours, a hand writes and a woman
+settles at her desk. The poster matches the first frame. The film ends on
+the last shot, with no titles or closing slate. See the [footage and edit
+notes](assets/film/SOURCES.md).
 
-The player is a real `<video>` element with a poster, a custom progress bar, a
-pause control and a sound control. The film starts muted. The poster shows
-the sponsor, duration and reward. The title clears when playback begins.
-The header names the model and its balance. The price stays visible as you type.
-**Film transcript** and **Why this ad?** sit above the card. In chat, use
-the picker on the left to change formats. Choosing another format clears
-unfinished watch time and leaves earned credits intact.
+The sponsor, duration and reward appear before Play. The film starts muted.
+Sound sits at the lower left. Play, Pause, Resume and Replay share one spot
+at the lower right. The chat confirms the grant below the picture.
+
+Use the picker below the card to try the logo, image or text. All four
+formats share a frame so the conversation stays in place. Switching clears
+unfinished watch time and keeps earned credits. **Film transcript** and
+**Why this ad?** are also below the card.
 The creative is local. The page keeps `media-src 'self'` and `connect-src 'none'`.
 
-The sponsor, the product and `still.example` are fictional.
+The sponsor and the product are fictional.
 
 ## Host previews
 
@@ -206,7 +207,7 @@ Place it between turns, not inside a model answer:
 | ---------- | ------------------------- | ------------------------------------------------- |
 | `ad-id`    | `sponsored-message`       | The ad identity the claim is bound to.            |
 | `sponsor`  | `Sponsor`                 | The sponsor label in the chrome.                  |
-| `title`    | `A short sponsored film.` | The idle headline and fallback title.             |
+| `title`    | `A short sponsored film.` | Video description and fallback title.            |
 | `src`      | absent                    | Local video source. The component renders a film. |
 | `poster`   | absent                    | Poster frame shown before playback.               |
 | `duration` | `15`                      | Seconds. Clamped to 5 through 120.                |
