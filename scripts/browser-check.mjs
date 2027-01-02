@@ -275,6 +275,10 @@ try {
     ),
   );
   assert.equal(credited, true);
+  assert.match(await text("#announcer"), /Receipt verified/);
+  assert.ok(await page.locator("#announcer").evaluate((node) =>
+    node.offsetWidth <= 1 && node.offsetHeight <= 1
+  ), "The receipt announcement should not occupy space over the creative");
   assert.equal(await adStatus(), "completed");
   assert.equal((await videoState()).paused, true);
   assert.equal(await page.locator("#replay").isEnabled(), true);
@@ -595,7 +599,7 @@ try {
   // the clipped edge. Exercise the real pointer targets on narrow screens.
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
-    for (const format of ["logo", "text"]) {
+    for (const format of ["logo", "image", "text"]) {
       await formatPicker.selectOption(format);
       assert.ok(await page.locator(".mt-format-" + format).isVisible());
       const card = page.locator("#player");
@@ -609,6 +613,9 @@ try {
       assert.ok(await card.locator(".tag").evaluate(withinFrame));
       assert.ok(await card.locator(".play").evaluate(withinFrame));
       await card.locator(".play").click();
+      assert.equal(await card.locator(".mt-creative").evaluate(
+        (art) => art.getAnimations({ subtree: true }).length,
+      ), 0, "Reduced motion should hold a single composed frame");
       await card.locator('[data-action="pause"]').click();
       assert.ok(await card.locator(".paused-play").evaluate(withinFrame));
       await card.locator(".paused-play").click();
@@ -618,10 +625,66 @@ try {
   }
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
+  // The host art follows the mounted player through keyboard pause and resume.
+  for (const width of [320, 390, 1360]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const format of ["logo", "image", "text"]) {
+      await page.goto(server.url + "?format=" + format);
+      assert.equal(await formatPicker.inputValue(), format);
+      const card = page.locator("#player");
+      const art = card.locator(".mt-creative");
+      if (format === "image") await art.locator("img").waitFor();
+      const clear = (button) => {
+        const player = button.getRootNode().host;
+        const control = button.getBoundingClientRect();
+        return [...player.querySelectorAll(".mt-still-mark, .mt-line")].every((item) => {
+          const box = item.getBoundingClientRect();
+          return box.width && box.right + 4 <= control.left;
+        });
+      };
+      assert.ok(await card.locator(".play").evaluate(clear), format + " poster " + width);
+      await card.locator(".play").press("Enter");
+      await page.waitForFunction(() => document.querySelector("#player").elapsedMs > 550);
+      await page.keyboard.press("Space");
+      assert.equal(await adStatus(), "paused");
+      assert.ok(await card.locator(".paused-play:focus").evaluate(clear), format + " pause " + width);
+      const times = async (node) => {
+        // Chrome applies a requested pause on the next compositor frame.
+        const shots = node.getAnimations({ subtree: true });
+        await Promise.all(shots.map((animation) => animation.ready));
+        return shots.map((animation) => [animation.playState, animation.currentTime]);
+      };
+      const paused = await art.evaluate(times);
+      assert.ok(paused.length && paused.every(([state, ms]) => state === "paused" && ms > 0));
+      if (format === "text") {
+        await art.evaluate((node) => {
+          const animations = node.getAnimations({ subtree: true });
+          const times = animations.map((animation) => animation.currentTime);
+          for (const ms of [1999, 2000, 2001, 3999, 4000, 4001]) {
+            for (const animation of animations) animation.currentTime = ms;
+            const lines = [...node.querySelectorAll(".mt-line")];
+            const visible = lines.filter((line) => +getComputedStyle(line).opacity > .7);
+            if (visible.length !== 1) throw Error("Unreadable text cut at " + ms);
+          }
+          animations.forEach((animation, i) => animation.currentTime = times[i]);
+        });
+      }
+      await page.waitForTimeout(100);
+      assert.deepEqual(await art.evaluate(times), paused);
+      await page.keyboard.press("Enter");
+      assert.equal(await adStatus(), "playing");
+      await page.waitForTimeout(150);
+      assert.ok((await art.evaluate(times)).every(([state, ms], i) =>
+        state === "running" && ms > paused[i][1]
+      ));
+      assert.equal(await text("#balance"), "10");
+    }
+  }
+
   // Headless Chrome keeps its tab visible. Exercise the browser event handler
   // explicitly and check that returning to the page never resumes playback.
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.reload();
+  await page.goto(server.url);
   await page.locator("#player .play").click();
   await page.waitForFunction(
     () => document.querySelector("#player").elapsedMs > 250,
@@ -709,7 +772,7 @@ try {
   assert.equal(await broken.locator("#balance").innerText(), "10");
   await broken.close();
 
-  // A real film plus two explicit static watches use the whole session.
+  // A real film plus two explicit creative watches use the whole session.
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.reload();
   for (const [format, balance] of [
@@ -1437,6 +1500,7 @@ try {
       "placement review at 1360, 390 and 320 pixels with visible dismissal cost, keyboard recovery, stopped poster and reconciled balance",
       "inline sponsored film sits in the conversation",
       "one format picker with four creatives and a progress warning",
+      "logo, image and text pause in place, resume from the keyboard and respect reduced motion",
       "double size balance and price with the full offer in view at 320, 390 and 1360 pixels",
       "keyboard access to integration code, host comparisons and publisher transcript",
       "visible replay result and unchanged model balance in every placement review",

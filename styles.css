@@ -67,9 +67,11 @@ input:focus-visible {
    with long messages and large type, without adding scrollable width. */
 .mt-sr-only {
   position: absolute;
-  max-width: 100%;
-  margin: 0;
-  overflow-wrap: anywhere;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
   clip-path: inset(50%);
   pointer-events: none;
 }
@@ -467,17 +469,11 @@ matinee-card {
   --mt-stage-ratio: 16 / 9;
   --mt-accent: var(--red);
 }
-matinee-card[data-format="film"],
-matinee-card[data-format="image"] {
-  --mt-stage-ratio: 16 / 9;
-}
-matinee-card[data-format="logo"] {
-  --mt-stage-ratio: 4 / 1;
-}
+matinee-card[data-format="logo"],
 matinee-card[data-format="text"] {
   --mt-stage-ratio: 3 / 1;
 }
-/* Dim the room around the mounted film. Nothing covers the controls,
+/* Dim the room around the mounted placement. Nothing covers the controls,
    intercepts input or changes the player's measured position. */
 .mt-ad {
   border-radius: 15px;
@@ -497,7 +493,7 @@ matinee-card[data-format="text"] {
       border-color 420ms ease, box-shadow 420ms ease;
   }
 }
-.mt-page:has(#player[data-format="film"]:is([data-status="playing"], [data-status="paused"])) {
+.mt-page:has(#player:is([data-status="playing"], [data-status="paused"])) {
   background-color: #111310;
   .mt-app, .mt-sidebar, .mt-main {
     background-color: #191b18;
@@ -577,44 +573,150 @@ matinee-card[data-format="text"] {
 #format:has([value="text"]:checked) ~ .mt-format-text {
   display: block;
 }
+/* Still. One subject, with room for the player on either side. */
 .mt-creative {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  padding-inline: clamp(13px, 3.5cqw, 26px) max(30%, 142px);
-  background: #20201c;
-  color: #f7f1e3;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff5dc;
 }
 .mt-creative-logo {
-  background: var(--green);
-}
-.mt-creative-mark {
-  color: #f3dfb2;
-  font: 400 clamp(30px, 7cqw, 48px) / 1 var(--display);
-  letter-spacing: -0.06em;
-}
-.mt-creative-copy {
-  font-size: clamp(12px, 2.4cqw, 16px);
-  line-height: 1.3;
-}
-.mt-creative-text .mt-creative-copy {
-  font: 400 clamp(20px, 5cqw, 36px) / 1.1 var(--display);
-  letter-spacing: -0.03em;
-  text-wrap: balance;
-}
-@container (max-width: 430px) {
-  .mt-creative-logo {
-    flex-direction: column;
-    align-items: start;
-    justify-content: center;
-    gap: 4px;
-  }
-}
-.mt-creative-image {
-  padding: 0;
   background:
-    linear-gradient(180deg, #00000024, #00000080),
-    url("./assets/still-matinee.jpg") center / cover no-repeat;
+    radial-gradient(ellipse at 47% 65%, #30564c, transparent 70%),
+    linear-gradient(118deg, #0b1513, #18372e 64%, #091612);
+}
+.mt-creative-logo::before,
+.mt-creative-text::before {
+  content: "";
+  position: absolute;
+  inset: -35%;
+  z-index: -1;
+  background: linear-gradient(123deg,
+    transparent 31%, #fff8ac14 39%, #ffe1a440 42%, #ffe5b419 45%,
+    transparent 47%, #fff0c51f 49%, transparent 52%);
+  filter: blur(7px);
+}
+.mt-still-mark {
+  width: clamp(110px, 27cqw, 178px);
+  overflow: visible;
+  filter: drop-shadow(0 3px 12px #09110c66);
+}
+.mt-still-mark circle {
+  transform-origin: 95px 17px;
+  filter: drop-shadow(0 0 8px #ffcf63aa);
+}
+#player:has(.mt-creative-image img[hidden])::part(idle) {
+  display: none;
+}
+.mt-creative-image [role="status"] {
+  padding-inline: 24px;
+  font-size: .875rem;
+  text-align: center;
+}
+.mt-creative-image img {
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform-origin: 74% 44%;
+}
+.mt-creative-image::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 65% 47%, transparent 32%, #190e0570 98%),
+    radial-gradient(ellipse at 46% 0, #ffdb8d38, transparent 65%);
+}
+.mt-creative-text {
+  font: 400 min(6cqw, 42px)/1.07 var(--display);
+  text-align: center;
+  letter-spacing: -.04em;
+  background:
+    radial-gradient(ellipse 75% 160% at 12% 100%, #9d5833, transparent 86%),
+    linear-gradient(127deg, #5f3723, #291814 66%, #170f10);
+}
+.mt-creative-text::before {
+  background: radial-gradient(ellipse 42% 34% at 30% 82%, #ffc06d88, transparent);
+}
+.mt-line {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+  text-shadow: 0 2px 16px #2b0f0399;
+}
+.mt-line em {
+  color: #ffda9d;
+}
+.mt-line:not(:last-child) {
+  font-size: 1.24em;
+  opacity: 0;
+}
+@container (max-width: 560px) {
+  .mt-creative-text { font-size: clamp(22px, 8cqw, 34px); }
+  .mt-line span { display: block; }
+}
+
+/* Only a deliberate watch sets these shots in motion. Each lands on a
+   composed frame. Pause freezes the light and type along with the subject. */
+@media (prefers-reduced-motion: no-preference) {
+  #player:is([data-status="playing"], [data-status="paused"]) {
+    --play-state: running;
+    .mt-creative::before, .mt-creative::after, .mt-still-mark, .mt-still-mark circle,
+    .mt-creative-image img, .mt-line {
+      animation: var(--shot) var(--watch) ease-in-out both var(--play-state);
+    }
+    .mt-creative-logo::before { --shot: window-light; }
+    .mt-still-mark { --shot: breathe; }
+    .mt-still-mark circle { --shot: sun; }
+    .mt-creative-image img { --shot: push-in; }
+    .mt-creative-image::after { --shot: exposure; }
+    .mt-creative-text::before { --shot: dawn; }
+    .mt-line:nth-child(1) { --shot: task; }
+    .mt-line:nth-child(2) { --shot: hour; }
+    .mt-line:last-child { --shot: tagline; }
+  }
+  #player[data-status="paused"] { --play-state: paused; }
+  #player[data-status="completed"] .mt-creative-image img { transform: scale(1.13); }
+  @keyframes window-light {
+    50% { transform: translateX(17%); }
+  }
+  @keyframes breathe {
+    52% { transform: scale(1.08); }
+  }
+  @keyframes sun {
+    43% { transform: translateY(-9px) scale(1.35); filter: drop-shadow(0 0 13px #ffc14d); }
+  }
+  @keyframes push-in {
+    from { transform: scale(1); }
+    to { transform: scale(1.13); }
+  }
+  @keyframes exposure {
+    44% { opacity: .2; }
+  }
+  @keyframes dawn {
+    60% { transform: translate(32%, -18%); opacity: .55; }
+  }
+  /* Match cuts keep one line legible even when paused on the edit. */
+  @keyframes task {
+    0% { opacity: .8; transform: translateY(.13em); }
+    8%, 22% { opacity: 1; transform: none; }
+    25% { opacity: .8; animation-timing-function: step-start; }
+    100% { opacity: 0; }
+  }
+  @keyframes hour {
+    0% { opacity: 0; animation-timing-function: step-end; }
+    25% { opacity: .8; transform: translateY(.13em); }
+    33%, 47% { opacity: 1; transform: none; }
+    50% { opacity: .8; animation-timing-function: step-start; }
+    100% { opacity: 0; }
+  }
+  @keyframes tagline {
+    0% { opacity: 0; animation-timing-function: step-end; }
+    50% { opacity: .8; transform: translateY(.13em); }
+    60%, 100% { opacity: 1; transform: none; }
+  }
 }
 
 /* Composer */

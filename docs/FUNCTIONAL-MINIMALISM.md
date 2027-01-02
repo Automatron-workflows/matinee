@@ -41,6 +41,12 @@ This review records design decisions and local checks. Visitor comprehension rem
 
 ## Latest design pass
 
+* **One subject per format.** The logo drops the repeated tagline. Light
+  moves across a single wordmark. The image uses the desk shot from the
+  film, cropped above the titles, with a slow move toward the subject.
+  The text pairs the film's two short lines with its closing thought.
+  Pause holds the current frame. The static text frame carries the full
+  closing line. The paper dims for each format and returns after the watch.
 * **Film first.** Play follows the draft or last reply. The format picker,
   transcript, ad disclosure and dismissal sit below the frame. The sidebar
   keeps the Matinee mark and three quiet lines of history. Empty statements

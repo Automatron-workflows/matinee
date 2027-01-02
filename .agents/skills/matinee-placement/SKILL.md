@@ -72,6 +72,12 @@ receipt and balance in addition to the message.
   of the titles. With reduced motion the same decisions work immediately.
   Follow Play through the controls below the film. After the writing grant
   check that the receipt replaces the film and Rewrite has keyboard focus.
+* Open `/?format=logo`, `/?format=image` and `/?format=text`. Check one
+  subject per frame. Keep the mark, photograph and line of type clear of
+  Play and Resume. Pause between lines and inspect the frame. Check that
+  light, type and framing stop, then continue on explicit resume. Repeat
+  with reduced motion. The poster should carry the message by itself.
+  Changing format clears unfinished time and leaves the balance alone.
 * Keep the public demo key, fictional sponsor and scripted evidence clearly
   identified. Leave the issuer and model wallet outside the player. Consult
   [the protocol](../../../docs/PROTOCOL.md) before any claim or ledger work.

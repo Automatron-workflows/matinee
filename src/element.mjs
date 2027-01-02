@@ -377,6 +377,17 @@ const template = `
   }
   :host([data-format="logo"]) .play,
   :host([data-format="text"]) .play { width: 46px; height: 46px; }
+  /* Keep the middle of a compact creative clear for its artwork. */
+  @container (max-width: 680px) {
+    :host(:is([data-format="logo"], [data-format="text"], [data-format="image"])) .paused-play {
+      justify-content: center;
+      width: 46px;
+      height: 46px;
+      padding: 0;
+      font-size: 0;
+      gap: 0;
+    }
+  }
   .sr-only {
     position: absolute;
     width: 1px;
@@ -428,7 +439,7 @@ const template = `
       <span class="tag"></span>
     </div>
     <div class="notice" role="status" hidden></div>
-    <div class="idle">
+    <div class="idle" part="idle">
       <div class="caption">
         <span class="poster-title"></span>
         <span class="reward"></span>
@@ -439,7 +450,7 @@ const template = `
       <p class="limit" role="img" aria-label="Session limit reached" title="Session limit reached" hidden>Session limit reached</p>
     </div>
     <div class="paused hidden">
-      <button class="paused-play" type="button" data-action="resume" aria-label="Resume sponsored film">
+      <button class="paused-play" type="button" data-action="resume" title="Resume" aria-label="Resume sponsored placement">
         <span class="play-icon" aria-hidden="true"></span>Resume
       </button>
 

@@ -9,16 +9,22 @@ endorses it.
 
 | Format | Use                                                | What the host supplies                                      |
 | ------ | -------------------------------------------------- | ----------------------------------------------------------- |
-| Logo   | A compact brand suggestion or sponsorship credit.  | A wordmark or logo, a short line and a destination.         |
-| Image  | A product, editorial photograph or campaign frame. | An image, alt text, a short line and a destination.         |
+| Logo   | A compact sponsorship credit.                     | One wordmark and an accessible name.                        |
+| Image  | A product, editorial photograph or campaign frame. | A local photograph and alt text.                            |
 | Film   | A short brand film or product moment.              | A local video, a clean poster, a transcript and a duration. |
-| Text   | A plain sponsored line in a dense conversation.    | Sponsor, line, label and destination.                       |
+| Text   | A short typographic placement.                    | One line at a time and a complete line at rest.             |
 
 The component is format agnostic. The host supplies a film through `src` and
 `poster`, or a custom creative in the default slot. The component owns the
 watch window, the progress and the completion claim. The card shows the sponsor, duration and
 reward. The chip names the model and balance. The demo
 uses a real 8 second Still film.
+
+Open `/?format=logo`, `/?format=image` or `/?format=text` for the other
+chat formats. The film remains the default. The writing example keeps its
+film. Each card waits for Play. Pausing freezes the artwork and watch
+together. Reduced motion keeps a single frame for the three silent formats.
+The host styles these creatives in the slot. Animation never grants credit.
 
 ## Placement rules
 
@@ -40,12 +46,12 @@ uses a real 8 second Still film.
 
 - Sponsor and **Sponsored** label.
 - A clean poster with a play button.
-- A local film with a visible duration.
-- One line of brand copy.
+- A local creative with a visible duration.
+- A single subject, wordmark or line of copy.
 - The action: watch and earn, resume, or watched and earned.
 - The reward and the model scope.
 - A custom progress bar and a pause control while playing.
-- A sound control. The film starts muted.
+- A sound control for the film, which starts muted.
 - A transcript for the film.
 - A result that remains visible after completion.
 - A **Why this ad?** disclosure.
