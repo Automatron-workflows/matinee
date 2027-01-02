@@ -113,11 +113,17 @@ const template = `
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: linear-gradient(#050604b3, transparent 29%, transparent 62%, #050604ce);
-    transition: opacity 320ms ease;
+    background: linear-gradient(#050604b3, transparent 29%);
   }
-  :host(:is([data-status="playing"], [data-status="paused"], [data-status="completed"])) .shade {
-    opacity: .76;
+  .shade::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(transparent 62%, #050604ce);
+    transition: opacity 260ms ease;
+  }
+  :host([data-status="completed"]) .shade::after {
+    background: radial-gradient(ellipse 29% 42% at 94% 92%, #05060480, transparent);
   }
   .chrome {
     position: absolute;
@@ -184,7 +190,7 @@ const template = `
     border-radius: 50%;
     cursor: pointer;
     pointer-events: auto;
-    transition: transform 180ms ease, background 180ms ease;
+    transition: transform 180ms ease, background-color 180ms ease;
   }
   .play, .paused-play {
     color: #17150f;
@@ -193,7 +199,7 @@ const template = `
   }
   @media (hover: hover) {
     .play:hover, .paused-play:hover { transform: scale(1.05); }
-    .control:hover, .complete-replay:hover { background: #080907cc; }
+    .stage button:is(.control, .complete-replay):hover { background: #08090770; }
   }
   .play:active, .paused-play:active { transform: scale(.97); }
   .play-icon {
@@ -205,8 +211,23 @@ const template = `
     border-left: 13px solid currentColor;
   }
   .complete-replay, .control {
-    background: #0b0c0a99;
+    background: transparent;
     color: #fffdf8;
+    filter: drop-shadow(0 1px 3px #000b);
+  }
+  /* The label and progress remain visible. Never hide a keyboard target,
+     a paused watch or a media notice. */
+  .tag, .control {
+    transition: opacity 160ms ease, background-color 180ms ease;
+  }
+  :host([data-status="playing"]) .stage { cursor: pointer; }
+  .stage.quiet:not(:has(button:focus-visible, .notice:not([hidden]))) {
+    cursor: none;
+    .control, .tag, .shade::after {
+      pointer-events: none;
+      opacity: 0;
+      transition-duration: 280ms;
+    }
   }
   .complete-replay svg {
     width: 18px;
@@ -225,7 +246,8 @@ const template = `
   .meter {
     position: absolute;
     inset: auto 0 0;
-    height: 3px;
+    height: 2px;
+    pointer-events: none;
     overflow: hidden;
     border-radius: 999px;
     background: #ffffff3d;
@@ -272,11 +294,10 @@ const template = `
     /* The poster remains behind the first frames. Pause never restarts the cut. */
     .media:not(.is-idle) { animation: dissolve 440ms ease-out; }
     .controls:not(.hidden), .complete:not(.hidden) {
-      animation: settle 280ms ease-out;
+      animation: dissolve 200ms ease-out;
     }
-    .paused:not(.hidden) .paused-play { animation: settle 180ms ease-out; }
+    .paused:not(.hidden) .paused-play { animation: dissolve 140ms ease-out; }
     @keyframes dissolve { from { opacity: 0; } }
-    @keyframes settle { from { opacity: 0; transform: translateY(4px); } }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; }
@@ -328,7 +349,7 @@ const template = `
       <div class="meter" role="progressbar" aria-label="Sponsored placement progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <span></span>
       </div>
-      <button class="control sound" type="button" data-action="mute" aria-label="Turn sound on" title="Sound">
+      <button class="control sound" type="button" data-action="mute" aria-label="Turn sound on">
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="M4 6.4h2.4L10 3.4v9.2L6.4 9.6H4z" fill="currentColor"/>
           <path d="M11.8 6.2a2.6 2.6 0 0 1 0 3.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
@@ -382,6 +403,7 @@ export class MatineeElement extends HTMLElementBase {
   /** @type {import("./protocol.mjs").CompletionClaim | null} */
   #claim = null;
   #timer;
+  #controlsUntilMs = 0;
   #lastFrame = 0;
   #lastPaint = 0;
   #lastEmit = 0;
@@ -442,7 +464,22 @@ export class MatineeElement extends HTMLElementBase {
     this.#refs.pausedPlay.addEventListener("click", () => this.resume());
     this.#refs.replay.addEventListener("click", () => this.start());
     this.#refs.pause.addEventListener("click", () => this.pause("user"));
-    this.#refs.mute.addEventListener("click", () => this.toggleMute());
+    this.#refs.mute.addEventListener("click", () => {
+      this.toggleMute();
+      this.#showControls();
+    });
+    this.#refs.stage.addEventListener("pointermove", (event) => {
+      if (this.#status === "playing" && event.pointerType !== "touch") this.#showControls();
+    });
+    this.#refs.stage.addEventListener("click", (event) => {
+      // One tap pauses even when the controls have faded. Leave buttons and
+      // interactive content supplied through the slot to their own handlers.
+      if (
+        this.#status !== "playing" || event.defaultPrevented ||
+        event.target.closest("button, a, input, select, textarea, [role=button], [contenteditable]")
+      ) return;
+      this.pause("user");
+    });
     const video = this.#refs.video;
     video.addEventListener("error", () => {
       if (video.error && this.getAttribute("src")) this.#mediaFailure();
@@ -873,10 +910,17 @@ export class MatineeElement extends HTMLElementBase {
     }
   }
 
+  #showControls() {
+    // Measure the grace period in playback time. Loading must not consume it.
+    this.#controlsUntilMs = this.#elapsedMs + 1400;
+    this.#refs.stage.classList.remove("quiet");
+  }
+
   /** @param {"idle" | "playing" | "paused" | "completed"} status */
   #setStatus(status) {
     this.#status = status;
     this.dataset["status"] = status;
+    this.#showControls();
     const focused = this.#root.activeElement;
     this.#refs.video.classList.toggle("is-idle", status === "idle");
     this.#refs.idle.classList.toggle("hidden", status !== "idle");
@@ -965,14 +1009,14 @@ export class MatineeElement extends HTMLElementBase {
       "aria-label",
       this.#muted ? "Turn sound on" : "Turn sound off",
     );
-    this.#refs.mute.setAttribute(
-      "title",
-      this.#muted ? "Sound off" : "Sound on",
-    );
     this.#refs.mute.setAttribute("aria-pressed", String(!this.#muted));
   }
 
   #paintProgress() {
+    this.#refs.stage.classList.toggle(
+      "quiet",
+      this.#status === "playing" && this.#elapsedMs >= this.#controlsUntilMs,
+    );
     const progress =
       this.durationMs > 0 ? this.#elapsedMs / this.durationMs : 0;
     const percent = clamp(progress * 100, 0, 100);

@@ -52,10 +52,11 @@ This review records design decisions and local checks. Visitor comprehension rem
   transcript, ad disclosure and dismissal sit below the frame. The sidebar
   keeps the Matinee mark and three quiet lines of history. Empty statements
   wait until the first credit movement.
-* **Playback.** The poster matches the first shot. The paper darkens
-  during playback and stays dim on pause. Sound sits at the left. The
-  watch controls stay at the right. Reduced motion skips the fades and
-  holds the silent formats still. Play remains explicit.
+* **Playback.** The sponsor and progress line stay visible while the
+  countdown, controls and lower shade recede. Pointer movement reveals
+  the controls. A single tap pauses even at the former sound position.
+  Keyboard focus keeps the controls visible. Reduced motion skips fades
+  and holds the silent formats still.
 * **Return to the task.** After a verified grant the writing view replaces
   the one available film with its receipt. The draft, report and Rewrite
   stay together. Chat holds the last shot and confirms the amount and model
