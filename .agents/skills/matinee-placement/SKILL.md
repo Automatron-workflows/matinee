@@ -66,6 +66,12 @@ receipt and balance in addition to the message.
   of where focus went. Check that the film, controls and titles stay clear
   at playback size. Double the root text size and recheck the balance,
   reply price and full poster. Inspect reduced motion separately.
+* At normal speed, compare the poster, first shot, pause, closing title
+  and return to the draft. The film bounds must stay fixed. Inspect a frame
+  during the return for clipped text. On phones keep the controls clear
+  of the titles. With reduced motion the same decisions work immediately.
+  Follow Play through the controls below the film. After the writing grant
+  check that the receipt replaces the film and Rewrite has keyboard focus.
 * Keep the public demo key, fictional sponsor and scripted evidence clearly
   identified. Leave the issuer and model wallet outside the player. Consult
   [the protocol](../../../docs/PROTOCOL.md) before any claim or ledger work.

@@ -106,6 +106,24 @@
         padding-block: 6px;
         font-weight: 500;
       }
+      @media (prefers-reduced-motion: no-preference) {
+        body, main, h1 span, .actions, footer, footer a {
+          transition: background-color 420ms ease, color 420ms ease, border-color 420ms ease;
+        }
+      }
+      body:has(matinee-card:is([data-status="playing"], [data-status="paused"])) {
+        background: #111310;
+        color: #fffdf8;
+        main {
+          background: #191b18;
+          border-color: #31332e;
+        }
+        h1 span, .actions, footer, footer a {
+          color: #d3cec2;
+          border-color: #41433c;
+        }
+        button:hover, summary:hover { color: #fffdf8; }
+      }
       :focus-visible {
         outline: 2px solid #a83f30;
         outline-offset: 3px;

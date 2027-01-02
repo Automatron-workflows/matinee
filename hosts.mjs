@@ -99,7 +99,7 @@ function render() {
           <div class="host-msg host-user"><div class="host-bubble">${SAMPLE.question}</div></div>
           <div class="host-msg host-assistant">
             <span class="host-msg-avatar">${host.initial}</span>
-            <div class="host-answer"><p>${SAMPLE.answer}</p><span>Illustrative response</span></div>
+            <div class="host-answer"><p>${SAMPLE.answer}</p></div>
           </div>
           <div class="host-ad">${native ? nativeCard() : genericCard()}</div>
         </div>

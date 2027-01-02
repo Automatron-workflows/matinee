@@ -122,7 +122,7 @@ const template = `
   }
   :host([data-status="playing"]) .shade,
   :host([data-status="paused"]) .shade {
-    background: linear-gradient(#0009, transparent 22%);
+    background: linear-gradient(#000b, #0007 11%, transparent 28%);
   }
   .chrome {
     position: absolute;
@@ -148,12 +148,6 @@ const template = `
     content: "left";
     margin-left: -3px;
   }
-  .tag::before {
-    content: "";
-    width: 1em;
-    height: 1em;
-    background: center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='1.4' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.6'/%3E%3Cpath d='M8 4v4l2.5 1.5'/%3E%3C/svg%3E");
-  }
   .caption, .notice, .limit {
     position: absolute;
     bottom: clamp(11px, 3cqw, 22px);
@@ -164,7 +158,7 @@ const template = `
   .poster-title {
     display: block;
     margin-bottom: clamp(2px, 1cqw, 7px);
-    font: 400 clamp(18px, 5.8cqw, 42px)/1.15 var(--mt-display, Georgia, serif);
+    font: 400 clamp(18px, 5cqw, 34px)/1.15 var(--mt-display, Georgia, serif);
     letter-spacing: -.035em;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -174,15 +168,7 @@ const template = `
   @container (max-height: 169px) {
     .poster-title { display: none; }
   }
-  .reward { display: flex; align-items: center; gap: 7px; }
-  .reward::before {
-    content: "";
-    width: .9em;
-    height: .9em;
-    background: linear-gradient(135deg, #fff2cf, #d6ad5c);
-    box-shadow: inset 0 0 0 1px #fff3cc, inset 0 0 0 2px #b58b3d;
-    border-radius: 50%;
-  }
+  .reward { font-weight: 550; font-variant-numeric: tabular-nums; }
   .notice {
     z-index: 2;
     inset: auto 0 0;
@@ -222,12 +208,14 @@ const template = `
     border-radius: 50%;
     background: #fffdf8;
     color: #17150f;
-    box-shadow: 0 0 0 5px #fff3, 0 0 0 6px #fff5, 0 10px 28px #0005;
+    box-shadow: 0 4px 24px #0005;
     cursor: pointer;
     pointer-events: auto;
     transition: transform .2s ease, background .2s ease;
   }
-  .play:hover { transform: scale(1.05); }
+  @media (hover: hover) {
+    .play:hover { transform: scale(1.05); }
+  }
   .play:active { transform: scale(.98); }
   .play-icon {
     width: 0;
@@ -272,13 +260,14 @@ const template = `
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 3px 3px 3px 10px;
+    padding: 2px;
     border-radius: 24px;
     background: #152520dc;
     color: #fffdf8;
     font-size: 14px;
   }
   :host([disabled]) .complete { padding: 7px 10px; }
+  :host(:not([disabled])) .complete-check { display: none; }
   .complete-replay {
     display: grid;
     place-items: center;
@@ -359,6 +348,24 @@ const template = `
     .play { width: 46px; height: 46px; }
     .play-icon { border-width: 8px 0 8px 13px; }
     .controls { padding: 4px 6px 0; }
+    /* Leave the lower left of the film clear for its titles. */
+    :host([src]) .controls {
+      justify-content: flex-end;
+      gap: 2px;
+      padding: 0 5px 5px;
+      background: linear-gradient(transparent, #08080780);
+    }
+    :host([src]) .meter {
+      position: absolute;
+      inset: auto 0 0;
+      height: 3px;
+    }
+    :host([src]) .control {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: #10100ed9;
+    }
     .complete { right: 6px; bottom: 6px; }
   }
   :host([data-format="logo"]) .stage,
@@ -387,6 +394,19 @@ const template = `
     outline: 2px solid #fffdf8;
     outline-offset: -3px;
     background: #191816cc;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* The poster remains behind the first frames. Pause never restarts the cut. */
+    .media:not(.is-idle) { animation: dissolve 440ms ease-out; }
+    .controls:not(.hidden), .complete:not(.hidden) {
+      animation: settle 280ms ease-out;
+    }
+    .paused:not(.hidden) .paused-play { animation: settle 180ms ease-out; }
+    :host(:is([data-format="logo"], [data-format="image"], [data-format="text"])) ::slotted(*) {
+      animation: dissolve 280ms ease-out;
+    }
+    @keyframes dissolve { from { opacity: 0; } }
+    @keyframes settle { from { opacity: 0; transform: translateY(4px); } }
   }
   @media (prefers-reduced-motion: reduce) {
     .play, .paused-play, .complete-replay, .meter span { transition: none; }

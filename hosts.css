@@ -23,6 +23,8 @@
   padding: 4px 0 8px;
 }
 .host-controls {
+  max-width: 1040px;
+  margin: 0 auto 16px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -58,7 +60,16 @@
 .host-compare button:hover {
   color: var(--ink);
 }
-.host-rail button[aria-pressed="true"],
+.host-rail {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.host-rail button[aria-pressed="true"] {
+  color: var(--ink);
+  font-weight: 600;
+  background: #e7e1d5;
+}
 .host-compare button[aria-pressed="true"] {
   background: var(--ink);
   color: #fff8ec;
@@ -77,12 +88,6 @@
 }
 .host-dot[data-host-dot="gemini"] {
   background: #4f7df3;
-}
-.host-caption {
-  min-height: 16px;
-  margin: 10px 0 12px;
-  color: var(--muted);
-  font: 400 13px/1.4 var(--sans);
 }
 .host-stage {
   max-width: 1040px;
@@ -366,14 +371,6 @@
   color: var(--host-ink);
   font-size: 12.5px;
   line-height: 1.55;
-}
-.host-answer > span {
-  display: block;
-  margin-top: 4px;
-  color: var(--host-muted);
-  font: 500 7px/1.2 var(--host-font);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .host-ad {
   margin-top: 2px;
@@ -659,6 +656,7 @@
   }
   .host-rail button,
   .host-compare button {
+    min-height: 40px;
     flex: 1;
     padding: 0 6px;
   }
