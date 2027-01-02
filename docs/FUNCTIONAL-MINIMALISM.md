@@ -41,6 +41,20 @@ This review records design decisions and local checks. Visitor comprehension rem
 
 ## Latest design pass
 
+* **Film first.** Play follows the draft or last reply. The format picker,
+  transcript, ad disclosure and dismissal sit below the frame. The sidebar
+  keeps the Matinee mark and three quiet lines of history. Empty statements
+  wait until the first credit movement.
+* **Playback.** The poster dissolves into the first shot. The paper darkens
+  around the mounted film and stays dim on pause. On a phone the controls
+  sit on the right, clear of the titles. The progress bar follows the lower
+  edge. Reduced motion removes the fades and movement. The watch still
+  requires explicit play.
+* **Return to the task.** After a verified grant the writing view replaces
+  the one available film with its receipt. The draft, report and Rewrite
+  stay together. The chat keeps the film for another watch. Keyboard focus
+  moves from the player to the available action. A person using another
+  control keeps focus there.
 * **One picker for four formats.** An icon shows the current format. The
   native menu names all four options. Switching during a watch warns about
   lost progress. The two remaining header icons open How it works and

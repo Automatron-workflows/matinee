@@ -71,17 +71,6 @@
             <span class="mt-bar w-70"></span>
             <span class="mt-bar w-50 is-active"></span>
             <span class="mt-bar w-60"></span>
-            <span class="mt-bar w-40"></span>
-          </div>
-          <div class="mt-sidebar-foot">
-            <div class="mt-plan">
-              <span class="mt-plan-dot"></span>
-              <span class="mt-bar w-40"></span>
-            </div>
-            <div class="mt-profile">
-              <span class="mt-avatar-sm" aria-hidden="true"></span>
-              <span class="mt-bar w-30"></span>
-            </div>
           </div>
         </aside>
 
@@ -98,7 +87,6 @@
               >
                 <span class="mt-model-mark" aria-hidden="true"></span>
                 <span class="mt-model">Sage Mini</span>
-                <span class="mt-coin" aria-hidden="true"></span>
                 <span class="mt-credit-value">
                   <b id="balance"></b> credits
                   <span id="available" hidden></span>
@@ -220,11 +208,6 @@
               >
                 <div class="mt-draft-head">
                   <label class="mt-example">
-                    <svg width="18" height="18" viewBox="0 0 20 20" fill="none"
-                      stroke="currentColor" stroke-width="1.45" stroke-linecap="round"
-                      stroke-linejoin="round" aria-hidden="true">
-                      <path d="M5 2h7l4 4v10.5A1.5 1.5 0 0 1 14.5 18H5a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 5 2Z M11.5 2v4.5H16M7 10h5.5M7 13h4"/>
-                    </svg>
                     <select id="example" aria-label="Choose a writing example"></select>
                   </label>
                   <span>Scripted example</span>
@@ -250,6 +233,25 @@
                 </div>
               </section>
               <div id="earlier"></div>
+              <article
+                id="placement"
+                class="mt-ad"
+                tabindex="-1"
+                aria-label="Sponsored placement"
+                hidden
+              >
+                <matinee-card
+                  id="player"
+                  data-format="film"
+                  ad-id="still-matinee"
+                  sponsor="Still"
+                  title="A quieter way to start."
+                  src="assets/still-matinee.mp4"
+                  poster="assets/still-matinee.jpg"
+                  duration="8"
+                  reward="40"
+                ></matinee-card>
+              </article>
               <div class="mt-toolbar" hidden>
                 <label class="mt-ad-tools" title="Change placement format">
                   <select id="format" aria-label="Placement format">
@@ -372,25 +374,6 @@
                   </button>
                 </div>
               </div>
-              <article
-                id="placement"
-                class="mt-ad"
-                tabindex="-1"
-                aria-label="Sponsored placement"
-                hidden
-              >
-                <matinee-card
-                  id="player"
-                  data-format="film"
-                  ad-id="still-matinee"
-                  sponsor="Still"
-                  title="A quieter way to start."
-                  src="assets/still-matinee.mp4"
-                  poster="assets/still-matinee.jpg"
-                  duration="8"
-                  reward="40"
-                ></matinee-card>
-              </article>
 
               <div class="mt-thread-live" id="thread"></div>
             </div>
@@ -433,7 +416,7 @@
                   aria-describedby="price"
                   autocomplete="off"
                   spellcheck="false"
-                  placeholder="Message Sage"
+                  placeholder="Message"
                 />
                 <span id="price">10 credits per reply</span>
                 <button
@@ -544,16 +527,15 @@
       </div>
       <div class="mt-dialog-body">
         <p>
-          Everyone sees the same fictional campaign for Still. The host places
-          it between turns. Sage Mini does not select or endorse it.
+          The app shows everyone the same fictional Still campaign. Sage Mini
+          does not select or endorse it.
         </p>
         <p>
-          Your messages stay on this page. There is no targeting, tracking or
-          advertiser connection.
+          Your text stays here. There is no targeting, tracking or connection
+          to an advertiser.
         </p>
         <p>
-          Pause to keep your progress. Dismissing clears an unfinished watch.
-          You can bring the offer back whenever you choose.
+          Pause to save your place. Dismiss to clear an unfinished watch.
         </p>
         <p class="mt-dialog-note" id="remaining"></p>
       </div>
@@ -595,36 +577,19 @@
         </button>
       </div>
       <div class="mt-dialog-body">
-        <dl class="mt-how">
-          <div>
-            <dt>Placement</dt>
-            <dd>
-              The host places a sponsored card between turns. Watching is
-              optional.
-            </dd>
-          </div>
-          <div>
-            <dt>Watch</dt>
-            <dd>
-              Play for 8 seconds. Leaving the tab or scrolling away pauses the
-              watch.
-            </dd>
-          </div>
-          <div>
-            <dt>Verify</dt>
-            <dd>The host checks the claim and signs a receipt.</dd>
-          </div>
-          <div>
-            <dt>Credit</dt>
-            <dd id="exchange">
-              Each watch adds 40 Sage Mini credits. Each reply costs 10. A
-              receipt is single use.
-            </dd>
-          </div>
-        </dl>
+        <p id="exchange">
+          Watch for 8 seconds to earn 40 Sage Mini credits. Each reply costs 10.
+        </p>
+        <p>
+          The app offers a sponsored card between turns. You can dismiss it or
+          pause and come back. Switching tabs or scrolling away pauses playback.
+        </p>
+        <p>
+          The app checks each completed watch and signs a single use receipt.
+        </p>
         <p class="mt-dialog-note">
-          Replies follow a script. Still is fictional. The demo signs receipts
-          locally with a key anyone can use. Credits have no cash value.
+          Still is fictional. This demo uses scripted responses and a public
+          signing key. Credits have no cash value.
           <a
             href="https://github.com/Automatron-workflows/matinee/blob/main/docs/PROTOCOL.md"
             >Protocol ↗</a

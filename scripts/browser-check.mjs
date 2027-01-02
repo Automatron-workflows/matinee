@@ -431,7 +431,9 @@ try {
   await page.reload();
 
   // Leaving the viewport pauses the clock. It does not auto resume.
-  await page.setViewportSize({ width: 390, height: 320 });
+  // The secondary controls now follow the film. Use a short viewport
+  // and verify that scrolling actually takes the film below 35 percent.
+  await page.setViewportSize({ width: 390, height: 250 });
   await page.locator("matinee-card").scrollIntoViewIfNeeded();
   await adAction("start");
   await page.waitForFunction(
@@ -439,7 +441,11 @@ try {
       document.querySelector("matinee-card")?.getAttribute("data-status") ===
       "playing",
   );
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  assert.ok(await page.locator("#player").evaluate((card) => {
+    const { top, height } = card.getBoundingClientRect();
+    return innerHeight - top < height * 0.35;
+  }), "The film must leave the visible area");
   await page.waitForFunction(
     () =>
       document.querySelector("matinee-card")?.getAttribute("data-status") ===
@@ -530,9 +536,14 @@ try {
       const card = document.querySelector("#player").shadowRoot;
       const title = card.querySelector(".poster-title").getBoundingClientRect();
       const play = card.querySelector(".play").getBoundingClientRect();
+      const input = document.querySelector("#message");
+      const context = document.createElement("canvas").getContext("2d");
+      context.font = getComputedStyle(input).font;
       return (
         document.documentElement.scrollWidth <= innerWidth &&
         (!title.height || title.top > play.bottom) &&
+        context.measureText(input.placeholder).width <= input.clientWidth &&
+        box(".mt-toolbar").top >= box("#player").bottom &&
         box("#dismiss").right <= box("#composer").right + 1 &&
         box("#dismiss").width >= 32 &&
         box("#how").width >= 32 &&
@@ -1248,6 +1259,10 @@ try {
   const action = page.locator("#rewrite");
   const picker = page.locator("#example");
   assert.equal(await text("#balance"), "0");
+  await page.locator("#credits").click();
+  assert.ok(await page.locator(".mt-statement").isHidden());
+  assert.ok(await page.locator("#wallet-history").isHidden());
+  await page.keyboard.press("Escape");
   assert.ok(await action.isDisabled());
   assert.equal(await text("#before"), rewrites[0].before);
   assert.equal(await text("#after"), "");
@@ -1260,10 +1275,21 @@ try {
   await page.locator("#restore").click();
   assert.equal(await adStatus(), "idle");
   await page.screenshot({ path: output + "/writing-phone.png" });
+  const frame = await page.locator("#player").boundingBox();
   await play.press("Enter");
+  await page.waitForFunction(() => document.querySelector("#player").elapsedMs > 700);
+  assert.deepEqual(await page.locator("#player").boundingBox(), frame);
+  assert.ok(await page.locator("#player").evaluate((card) => {
+    const box = (selector) => card.shadowRoot.querySelector(selector).getBoundingClientRect();
+    const stage = box(".stage");
+    return box("[data-action=pause]").left > stage.left + stage.width * 0.6 &&
+      box(".meter").top >= box(".sound").bottom;
+  }), "The phone controls must clear the film titles");
   await openReport.waitFor({ timeout: 18000 });
   assert.equal(await text("#balance"), "40");
   assert.ok(await action.isEnabled());
+  assert.ok(await page.locator("#placement").isHidden());
+  assert.ok(await page.locator(".mt-toolbar").isHidden());
   assert.ok(await page.locator("#available").isHidden());
   await checkEarnedLayout();
   assert.equal(await text("#rewrite-price"), "4 rewrites left · 10 credits each");

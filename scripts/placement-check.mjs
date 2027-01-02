@@ -127,7 +127,7 @@ async function journey(browser, url, route, [width, height]) {
       if (route === "arrival") await press("Enter");
       await focused("#placement");
     } else {
-      await page.locator("#dismiss").focus();
+      await page.locator("#example").focus();
     }
     await press("Tab");
     await focused("#player .play");
@@ -146,7 +146,22 @@ async function journey(browser, url, route, [width, height]) {
     );
     await capture("paused", "#player", "#dismiss", "#discard");
     assert.equal(await card.evaluate((player) => player.elapsedMs), held);
+    // The film comes first, then its secondary controls in reading order.
+    await press("Tab");
+    await focused("#player .sound");
+    if (!writing) {
+      await press("Tab");
+      await focused("#format");
+    }
+    await press("Tab");
+    await focused("#transcript");
+    await press("Tab");
+    await focused("#why");
+    await press("Tab");
+    await focused("#dismiss");
     await press("Shift+Tab");
+    await focused("#why");
+    await press("Tab");
     await focused("#dismiss");
     await press("Enter");
     await focused("#restore");
@@ -188,11 +203,12 @@ async function journey(browser, url, route, [width, height]) {
       writing ? "#rewrite" : "#price",
     );
     if (writing) {
+      assert.ok(await card.isHidden());
+      assert.ok(await page.locator(".mt-toolbar").isHidden());
       await focused("#rewrite");
       await press("Enter");
       assert.equal(await page.locator("#after-count").innerText(), "8 words");
     } else {
-      await press("Tab");
       await focused("#message");
       await page.keyboard.type("One more reply");
       await press("Enter");

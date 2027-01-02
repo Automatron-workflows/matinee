@@ -40,7 +40,9 @@ terminal running while you use the local links below.
 ## Writing demo
 
 The [writing example](examples/rewrites.mjs) starts at zero. One film
-earns four rewrites for Sage Mini. **Rewrite** spends 10 credits and cuts
+earns four rewrites for Sage Mini. The screen dims during playback. Once
+the host verifies the watch, the receipt replaces the film and the draft
+returns to focus. **Rewrite** spends 10 credits and cuts
 the first email from 20 words to eight. **Copy** takes only the revised
 sentence. **Next example** selects an unused draft for free. Revisit
 completed edits from the menu without spending again. After four edits,

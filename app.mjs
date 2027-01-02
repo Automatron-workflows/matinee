@@ -300,7 +300,7 @@ if (writing) {
   $("#wallet-label").textContent = "Rewrites";
   $("#snippet-cap").textContent = MAX_ADS;
   $("#exchange").textContent =
-    "One watch adds 40 Sage Mini credits. Each scripted rewrite costs 10. A receipt is single use.";
+    "Watch for 8 seconds to earn 40 Sage Mini credits. Each rewrite costs 10.";
   for (const item of rewrites) {
     example.add(new Option(item.name));
   }
@@ -323,8 +323,7 @@ if (writing) {
     ledger = spendWallet(ledger, MODEL, MESSAGE_COST, "Rewrite").state;
     addTrace("ledger:spent", `-${MESSAGE_COST} · rewrite`);
     finished.add(index);
-    offer = "finished";
-    // Once the writer spends, the balance is current and the grant is history.
+    // After spending, keep the sponsor report beside the draft.
     if (finished.size === 1) renderThread();
     renderBalance();
     el.messages.scrollTop = 0;
@@ -355,7 +354,7 @@ function renderBalance() {
   $("#price").hidden = locked;
   $("#remaining").textContent =
     `${left} of ${MAX_ADS} sponsored watches remaining this session.`;
-  el.message.placeholder = "Message Sage";
+  el.message.placeholder = "Message";
   if (locked)
     el.message.placeholder = left
       ? `${MESSAGE_COST} credits needed for a reply`
@@ -411,6 +410,9 @@ function renderCredits() {
     row.insertCell().textContent = signedCredits(amount);
     row.insertCell().textContent = formatCredits(running);
   }
+  $(".mt-statement").hidden = entries.length === 0;
+  $("#wallet-watches").parentElement.hidden = earned === 0;
+  $("#wallet-uses").parentElement.hidden = spent === 0;
   $("#wallet-history").hidden = entries.length === 0;
   $("#wallet-total").textContent = formatCredits(balance);
   $("#wallet-count").textContent = count;
@@ -643,14 +645,9 @@ async function onClaim(claim) {
       "ledger:credited",
       `+${nextReceipt.reward} · ${nextReceipt.receiptId}`,
     );
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-      el.balance.parentElement.animate(
-        [
-          { backgroundColor: "#d5e8d5", transform: "scale(1.04)" },
-          { transform: "scale(1)" },
-        ],
-        { duration: 650, easing: "ease-out" },
-      );
+    // The writer returns to the draft only after the grant is verified.
+    const playerFocused = document.activeElement === el.player;
+    if (writing) offer = "finished";
     const filmReceipt = partner && format === "film" ? nextReceipt : null;
     const resultText = filmReceipt
       ? `+${nextReceipt.reward} credits earned`
@@ -663,10 +660,19 @@ async function onClaim(claim) {
       addTrace("session:cap", `${MAX_ADS} of ${MAX_ADS}`);
       appendMessage("system", COPY.cap);
     }
-    renderThread({ scroll: true });
+    renderThread({ scroll: !writing });
     renderChrome();
-    if (writing && !document.querySelector("dialog[open]"))
-      rewrite.focus({ preventScroll: true });
+    if (writing) el.messages.scrollTop = 0;
+    if (writing && matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+      // Move the scroll container with its content so no line clips on entry.
+      el.messages.animate(
+        [{ transform: "translateY(-16px)", opacity: 0 }, { transform: "none", opacity: 1 }],
+        { duration: 420, easing: "cubic-bezier(.2,.7,.2,1)" },
+      );
+    }
+    if (playerFocused && !document.querySelector("dialog[open]")) {
+      (writing ? rewrite : el.message).focus({ preventScroll: true });
+    }
   } catch (error) {
     if (generation !== current || claim !== el.player.claim) return;
     const code = error?.code ? String(error.code) : "claim_invalid";
@@ -852,6 +858,9 @@ el.player.setAttribute(
   "reward-detail",
   `${AD.reward / MESSAGE_COST} ${actions}`,
 );
-addTrace("component:mounted", `${START_BALANCE} credits · ${MAX_ADS} watches`);
+addTrace(
+  "component:mounted",
+  `${START_BALANCE} credits · ${MAX_ADS} ${MAX_ADS === 1 ? "watch" : "watches"}`,
+);
 renderThread();
 renderChrome();
