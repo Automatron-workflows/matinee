@@ -67,9 +67,11 @@ input:focus-visible {
    with long messages and large type, without adding scrollable width. */
 .mt-sr-only {
   position: absolute;
-  max-width: 100%;
-  margin: 0;
-  overflow-wrap: anywhere;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
   clip-path: inset(50%);
   pointer-events: none;
 }

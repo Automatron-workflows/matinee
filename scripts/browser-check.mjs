@@ -275,6 +275,10 @@ try {
     ),
   );
   assert.equal(credited, true);
+  assert.match(await text("#announcer"), /Receipt verified/);
+  assert.ok(await page.locator("#announcer").evaluate((node) =>
+    node.offsetWidth <= 1 && node.offsetHeight <= 1
+  ), "The receipt announcement should not occupy space over the creative");
   assert.equal(await adStatus(), "completed");
   assert.equal((await videoState()).paused, true);
   assert.equal(await page.locator("#replay").isEnabled(), true);
